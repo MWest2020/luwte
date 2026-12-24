@@ -1,0 +1,113 @@
+// The carer's settings, kept on this device only (localStorage; nothing leaves the device). Two levels:
+// - the device: which profile is in use and the optional 4-digit pincode for the carer screen (one pincode for the
+//   device, not per profile: the mockups' open point);
+// - per profile (four anonymous profiles, a symbol each, no names): every sensory and access setting and the scene.
+// Every value read back is checked and clamped, so a damaged or old store never breaks the play screen. Pure apart
+// from the `storage` passed in; tests/unit/settings.test.mjs.
+import { clampScan, SCAN_DEFAULT } from './scan.js';
+import { LENGTHS, FADES } from './session.js';
+
+export const KEY = 'luwte.v1';
+export const PROFILES = Object.freeze(['maan', 'blad', 'golf', 'steen']);
+export const SCENES = Object.freeze(['water', 'zand']);
+export const ACCESS = Object.freeze(['geen', 'schakelaar', 'twee', 'toetsenbord']);
+export const CONTRASTS = Object.freeze(['normaal', 'hoog']);
+export const MOTIONS = Object.freeze(['stil', 'langzaam', 'normaal']);
+export const BUSY = Object.freeze(['weinig', 'meer']);
+export const BRIGHT_MIN = 0.5;
+/** Keys a switch may not use: the carer's Escape hold, and Tab (focus). */
+export const RESERVED_KEYS = Object.freeze(['Escape', 'Tab']);
+
+/** The calm end: soft, dimmed, slow, few things; contrast starts at normal (low vision; design-v0 principle 6). */
+export const DEFAULTS = Object.freeze({
+  scene: 'water',
+  sound: true,
+  volume: 0.4,
+  brightness: 0.85,
+  contrast: 'normaal',
+  motion: 'langzaam',
+  busy: 'weinig',
+  access: 'geen',
+  scanSeconds: SCAN_DEFAULT,
+  key1: { code: 'Space', label: 'Spatie' },
+  key2: { code: 'Enter', label: 'Enter' },
+  session: 20,
+  fade: 60,
+});
+
+const pick = (v, list, d) => (list.includes(v) ? v : d);
+const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, Number(v))) : d);
+const keyOk = (k, d) => (k && typeof k.code === 'string' && k.code && !RESERVED_KEYS.includes(k.code) ? { code: k.code, label: String(k.label || k.code).slice(0, 24) } : { ...d });
+
+/** A profile's settings, every field checked (unknown fields dropped). */
+export function cleanProfile(p = {}) {
+  const d = DEFAULTS;
+  return {
+    scene: pick(p.scene, SCENES, d.scene),
+    sound: typeof p.sound === 'boolean' ? p.sound : d.sound,
+    volume: num(p.volume, 0, 1, d.volume),
+    brightness: num(p.brightness, BRIGHT_MIN, 1, d.brightness),
+    contrast: pick(p.contrast, CONTRASTS, d.contrast),
+    motion: pick(p.motion, MOTIONS, d.motion),
+    busy: pick(p.busy, BUSY, d.busy),
+    access: pick(p.access, ACCESS, d.access),
+    scanSeconds: p.scanSeconds === undefined ? d.scanSeconds : clampScan(p.scanSeconds),
+    key1: keyOk(p.key1, d.key1),
+    key2: keyOk(p.key2, d.key2),
+    session: pick(Number(p.session), LENGTHS, d.session),
+    fade: pick(Number(p.fade), FADES, d.fade),
+  };
+}
+
+const pinOk = (p) => (typeof p === 'string' && /^\d{4}$/.test(p) ? p : '');
+
+/** The whole store: { device: { profile, pin }, profiles: { maan: {...}, ... } }. */
+export function cleanState(s = {}) {
+  const profiles = {};
+  for (const id of PROFILES) profiles[id] = cleanProfile(s.profiles?.[id]);
+  return { device: { profile: pick(s.device?.profile, PROFILES, PROFILES[0]), pin: pinOk(s.device?.pin) }, profiles };
+}
+
+export function load(storage) {
+  try {
+    const raw = storage?.getItem(KEY);
+    return cleanState(raw ? JSON.parse(raw) : {});
+  } catch {
+    return cleanState({});
+  }
+}
+
+export function save(storage, state) {
+  try {
+    storage?.setItem(KEY, JSON.stringify(cleanState(state)));
+    return true;
+  } catch {
+    return false; // private mode or full: the settings still hold for this visit
+  }
+}
+
+/** The settings in use: the active profile's. */
+export const current = (state) => state.profiles[state.device.profile];
+
+/** Change the active profile's settings (a new state; the patch is checked). */
+export function update(state, patch) {
+  const id = state.device.profile;
+  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...state.profiles[id], ...patch }) } };
+}
+
+export function useProfile(state, id) {
+  return PROFILES.includes(id) ? { ...state, device: { ...state.device, profile: id } } : state;
+}
+
+/** The device's pincode: four digits, or '' for none. */
+export function setPin(state, pin) {
+  return { ...state, device: { ...state.device, pin: pinOk(pin) } };
+}
+
+export const pinMatches = (state, typed) => !state.device.pin || state.device.pin === String(typed);
+
+/** Beweging as numbers for the scenes: reduced (nothing travels) and a speed factor. */
+export function motionOf(motion, prefersReduced = false) {
+  if (prefersReduced || motion === 'stil') return { reduced: true, speed: 0 };
+  return { reduced: false, speed: motion === 'normaal' ? 1 : 0.6 };
+}

@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Luwte's speed: frames per second of both scenes in headless Chromium with the CPU slowed 4 times (CDP
+Emulation.setCPUThrottlingRate), as a stand-in for a cheap tablet, on a tablet (1180x820, dpr 2) and a phone (390x844,
+dpr 3), both touch. Follows Bazibo's tools/rusttafel-fps.py (MIT, same maker). The app itself (web/ served here, ?test),
+each moment measured over SECONDS by the app's own frame clock (window.__luwte.stats(): requestAnimationFrame timestamps
+and the script's time in each frame), always with hands moving:
+
+  water  rings (three hands touching and moving), scan (one-switch scanning, a press every second, fish following)
+  zand   rake (two hands raking), scan (switch presses raking arcs round the stones)
+
+    uv run --with playwright python tools/luwte-fps.py [--rate 4] [--seconds 3]
+
+Prints one line per screen, scene and moment, and a Markdown table. Not part of CI.
+"""
+import argparse
+import functools
+import http.server
+import json
+import math
+import os
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB = ROOT / "web"
+CHROME = os.environ.get("CHROME")
+CALIB = "(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x = (x + i * 7) % 1000003; return performance.now() - t + (x < 0 ? 1 : 0); })()"
+SCREENS = (("tablet 1180x820", 1180, 820, 2), ("phone 390x844", 390, 844, 3))
+HOOK = "window.__luwte"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def touch(cdp, kind, pts):
+    cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": k + 1} for k, (x, y) in enumerate(pts)]})
+
+
+def moving(page, cdp, w, h, starts, seconds, path):
+    pts = [(fx * w, fy * h) for fx, fy in starts]
+    touch(cdp, "touchStart", pts)
+    page.wait_for_timeout(100)
+    page.evaluate(f"{HOOK}.resetStats()")
+    for k in range(int(seconds * 20)):
+        touch(cdp, "touchMove", [(x + path(k, i)[0], y + path(k, i)[1]) for i, (x, y) in enumerate(pts)])
+        page.wait_for_timeout(50)
+    out = page.evaluate(f"{HOOK}.stats()")
+    touch(cdp, "touchEnd", [])
+    page.wait_for_timeout(150)
+    return out
+
+
+def switching(page, seconds):
+    page.evaluate(f"{HOOK}.resetStats()")
+    for _ in range(int(seconds)):
+        page.keyboard.press("Space")
+        page.wait_for_timeout(1000)
+    return page.evaluate(f"{HOOK}.stats()")
+
+
+def start(page, url, scene):
+    page.evaluate("s => localStorage.setItem('luwte.v1', JSON.stringify({device: {profile: 'maan'}, profiles: {maan: {scene: s, access: 'schakelaar', scanSeconds: 1.5, motion: 'normaal', busy: 'meer'}}}))", scene)
+    page.goto(url)
+    page.wait_for_selector("html[data-ready='1']")
+    page.wait_for_timeout(500)
+
+
+def run(rate, seconds):
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(WEB)))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_address[1]}/index.html?test"
+    rows = []
+    sway = lambda amp: (lambda k, i: (amp * math.sin(k / 6 + i), amp * 0.4 * math.cos(k / 9 + i)))
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME) if CHROME else p.chromium.launch()
+        for name, w, h, dpr in SCREENS:
+            ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=dpr, is_mobile=w < 1000, has_touch=True, locale="nl-NL")
+            page = ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(url)
+            cdp = ctx.new_cdp_session(page)
+            calib = page.evaluate(CALIB)
+            cdp.send("Emulation.setCPUThrottlingRate", {"rate": rate})
+            print(f"{name}: a fixed JS loop takes {calib:.0f} ms unthrottled, {page.evaluate(CALIB):.0f} ms at {rate:g}x")
+            out = []
+            start(page, url, "water")
+            out.append(("water", "rings", moving(page, cdp, w, h, [(0.25, 0.3), (0.7, 0.4), (0.5, 0.75)], seconds, sway(90))))
+            out.append(("water", "scan", switching(page, seconds)))
+            start(page, url, "zand")
+            out.append(("zand", "rake", moving(page, cdp, w, h, [(0.2, 0.3), (0.6, 0.6)], seconds, lambda k, i: (min(w, h) * 0.3 * math.sin(k / 10 + i), min(w, h) * 0.15 * math.sin(k / 7)))))
+            out.append(("zand", "scan", switching(page, seconds)))
+            for scene, moment, s in out:
+                print(f"{name:16} {scene:6} {moment:6} {s['fps']:5.1f} fps  frame gap p95 {s['gapP95']:5.1f} max {s['gapMax']:5.1f} ms  work {s['costAvg']:4.1f} ms (p95 {s['costP95']:4.1f}, max {s['costMax']:4.1f})  frames {s['frames']}")
+                rows.append((name, scene, moment, s))
+            if errors:
+                print(f"{name}: page errors {errors[:3]}")
+            ctx.close()
+        browser.close()
+    httpd.shutdown()
+    print("\n| Screen | Scene | Moment | fps | frame gap p95 / max | work per frame avg / p95 / max |\n| --- | --- | --- | --- | --- | --- |")
+    for name, scene, moment, s in rows:
+        print(f"| {name} | {scene} | {moment} | {s['fps']:.0f} | {s['gapP95']:.0f} / {s['gapMax']:.0f} ms | {s['costAvg']:.1f} / {s['costP95']:.1f} / {s['costMax']:.1f} ms |")
+    return rows
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("--rate", type=float, default=4)
+    a.add_argument("--seconds", type=float, default=3)
+    args = a.parse_args()
+    run(args.rate, args.seconds)

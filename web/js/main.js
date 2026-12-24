@@ -1,0 +1,575 @@
+// Luwte's play screen: the scene, the hands, the switch scanning, the carer corner, the session and its gentle end.
+// The carer screen's controls are in carer.js; the models are pure (settings, session, scan, touch, core/*).
+import * as S from './settings.js';
+import { createSession, sessionLevel } from './session.js';
+import { createScan, scanTick, scanMove, scanActed } from './scan.js';
+import { handFor, handRadius, centre, PALM } from './touch.js';
+import * as audio from './audio.js';
+import { createWater } from './scenes/water.js';
+import { createZand } from './scenes/zand.js';
+import { createCarer } from './carer.js';
+
+const $ = (s) => document.querySelector(s);
+const TEST = new URLSearchParams(location.search).has('test');
+export const HOLD_MS = 3000;
+const SCENE_PIXELS = 700000; // the moving layer's canvas pixels at most (a cheap tablet keeps its frames)
+const SWITCH_DEBOUNCE = 250; // ms: a second press this soon (a bounce, a tremor) is one press
+const PIN_IDLE = 30000; // ms: the pincode screen goes back to play by itself
+
+const store = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+let state = S.load(store);
+const cur = () => S.current(state);
+const prefersReduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+const play = $('#play');
+const stage = $('#stage');
+const base = $('#base');
+const fx = $('#fx');
+const top = $('#top');
+const scanEl = $('#scan');
+const dim = $('#dim');
+const veil = $('#veil');
+const corner = $('#corner');
+
+const scenes = { water: createWater(), zand: createZand() };
+let scene = null;
+let size = { w: 0, h: 0, dpr: 1 };
+let clockSkip = 0; // test hook: time jumps forward
+const now = () => performance.now() + clockSkip;
+let session = createSession(cur().session, cur().fade, now());
+let shown = 1; // the level on screen, easing to the session's (no jumps, also when the carer adds time)
+let scan = null;
+let lastSwitch = -Infinity;
+const hands = new Map(); // hand id -> { id, x, y, big, t, pts: Map(pointerId -> {x, y}) }
+const pointerHand = new Map(); // pointerId -> hand id
+let raf = 0;
+let lastT = 0;
+const frames = [];
+const costs = [];
+
+// ---------- applying the settings ----------
+
+function motion() {
+  const m = S.motionOf(cur().motion, prefersReduced());
+  if (m.reduced) return m;
+  // the gentle end: everything slows with the fade
+  return { reduced: shown < 0.02, speed: m.speed * Math.max(0.1, shown) };
+}
+
+function applyLook() {
+  const c = cur();
+  document.body.classList.toggle('hc', c.contrast === 'hoog');
+  dim.style.opacity = String(Math.round((1 - c.brightness) * 100) / 100);
+  play.dataset.scene = c.scene;
+  const label = c.scene === 'water' ? 'Water: een vijver in de avond, van boven gezien. Raak het water aan.' : 'Zand: geharkt zand rond stenen, van boven gezien. Raak het zand aan.';
+  stage.setAttribute('aria-label', label);
+}
+
+function soundLevel() {
+  const c = cur();
+  return c.sound && carerShut() ? c.volume * shown : 0;
+}
+
+function useScene(name) {
+  scene = scenes[name] || scenes.water;
+  layout(true);
+}
+
+function layout(force = false) {
+  const r = stage.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const same = Math.abs(r.width - size.w) < 1 && Math.abs(r.height - size.h) < 1 && dpr === size.dpr;
+  if (same && !force) return;
+  size = { w: r.width, h: r.height, dpr };
+  letGo();
+  const c = cur();
+  // the still layers at device pixels (drawn once); the moving one at most SCENE_PIXELS
+  const ks = dpr;
+  for (const cv of [base, top]) {
+    cv.width = Math.round(r.width * ks);
+    cv.height = Math.round(r.height * ks);
+  }
+  const k = Math.min(dpr, Math.sqrt(SCENE_PIXELS / Math.max(1, r.width * r.height)));
+  if (!scene.pixelGrid) {
+    fx.width = Math.round(r.width * k);
+    fx.height = Math.round(r.height * k);
+  }
+  scene.resize(r.width, r.height, { busy: c.busy, contrast: c.contrast, base, fx, top, baseScale: ks, fxScale: k });
+  scan = c.access === 'geen' ? null : createScan(scene.zones().length, c.scanSeconds, c.access === 'schakelaar');
+  placeScan(true);
+  scene.draw(fx.getContext('2d'), motion());
+  schedule();
+}
+
+// ---------- the scan ring ----------
+
+function placeScan(jump = false) {
+  if (!scan) {
+    scanEl.hidden = true;
+    return;
+  }
+  const z = scene.zones()[scan.i];
+  scanEl.hidden = false;
+  const still = jump || motion().reduced;
+  scanEl.classList.toggle('still', still);
+  if (still) {
+    // nothing travels: the ring fades in at its new place
+    scanEl.style.animation = 'none';
+    void scanEl.offsetWidth;
+    scanEl.style.animation = '';
+  }
+  scanEl.style.width = `${2 * z.r}px`;
+  scanEl.style.height = `${2 * z.r}px`;
+  scanEl.style.transform = `translate(${Math.round(z.x - z.r)}px, ${Math.round(z.y - z.r)}px)`;
+}
+
+function sound(ev) {
+  if (!ev) return;
+  if (ev.note !== undefined) audio.calmNote(ev.note, ev.vol ?? 0.5);
+  if (ev.shh) audio.shh(ev.shh);
+}
+
+// ---------- hands ----------
+
+const ended = () => sessionLevel(session, now()).phase === 'ended' && shown < 0.05;
+
+function pointOf(e) {
+  const r = stage.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+function letGo() {
+  hands.clear();
+  pointerHand.clear();
+}
+
+stage.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  audio.unlock();
+  audio.setLevel(soundLevel());
+  wakeLock();
+  if (ended()) return;
+  const p = pointOf(e);
+  const big = e.width >= PALM || e.height >= PALM;
+  const id = handFor(hands, p.x, p.y, handRadius(size.w, size.h));
+  if (id !== null) {
+    // another finger of a hand already down (a palm, a fist): part of that hand, no new answer
+    const h = hands.get(id);
+    h.pts.set(e.pointerId, p);
+    pointerHand.set(e.pointerId, id);
+    h.big = true;
+    return;
+  }
+  const h = { id: e.pointerId, x: p.x, y: p.y, big, t: now(), pts: new Map([[e.pointerId, p]]) };
+  hands.set(h.id, h);
+  pointerHand.set(e.pointerId, h.id);
+  sound(scene.down(h));
+  schedule();
+});
+
+window.addEventListener('pointermove', (e) => {
+  const id = pointerHand.get(e.pointerId);
+  if (id === undefined) return;
+  const h = hands.get(id);
+  if (!h) return;
+  h.pts.set(e.pointerId, pointOf(e));
+  const c = centre([...h.pts.values()]);
+  const dx = c.x - h.x;
+  const dy = c.y - h.y;
+  if (Math.abs(dx) + Math.abs(dy) < 1) return;
+  h.x = c.x;
+  h.y = c.y;
+  h.t = now();
+  if (!ended()) sound(scene.move(h, dx, dy));
+  schedule();
+});
+
+function pointerGone(e) {
+  const id = pointerHand.get(e.pointerId);
+  if (id === undefined) return;
+  pointerHand.delete(e.pointerId);
+  const h = hands.get(id);
+  if (!h) return;
+  h.pts.delete(e.pointerId);
+  if (!h.pts.size) {
+    hands.delete(id);
+    scene.up(h);
+  } else {
+    const c = centre([...h.pts.values()]);
+    h.x = c.x;
+    h.y = c.y;
+  }
+}
+window.addEventListener('pointerup', pointerGone);
+window.addEventListener('pointercancel', pointerGone);
+stage.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- switches and keys ----------
+
+function switchAct() {
+  if (!scan || ended()) return;
+  audio.unlock();
+  audio.setLevel(soundLevel());
+  scanActed(scan);
+  sound(scene.act(scan.i, motion()));
+  say();
+  schedule();
+}
+
+function switchMove(d) {
+  if (!scan) return;
+  scanMove(scan, d);
+  placeScan();
+  schedule();
+}
+
+let escAt = 0;
+let escTimer = 0;
+window.addEventListener('keydown', (e) => {
+  if (!carerShut()) return;
+  if (e.key === 'Escape' || e.code === 'Escape') {
+    // the carer's way in from a keyboard: hold Escape for three seconds
+    if (!e.repeat) {
+      escAt = now();
+      clearTimeout(escTimer);
+      escTimer = setTimeout(openLock, HOLD_MS);
+    }
+    return;
+  }
+  const c = cur();
+  if (c.access === 'geen' || !scan) return;
+  if (e.repeat) {
+    e.preventDefault();
+    return;
+  }
+  const t = now();
+  const is = (k) => e.code === k.code || e.key === k.code;
+  let handled = true;
+  if (c.access === 'schakelaar') {
+    if (is(c.key1)) bounce(t) || switchAct();
+    else handled = false;
+  } else if (c.access === 'twee') {
+    if (is(c.key1)) bounce(t) || switchMove(1);
+    else if (is(c.key2)) bounce(t) || switchAct();
+    else handled = false;
+  } else if (c.access === 'toetsenbord') {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') switchMove(1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') switchMove(-1);
+    else if (e.code === 'Space' || e.key === 'Enter' || e.key === ' ') bounce(t) || switchAct();
+    else handled = false;
+  }
+  if (handled) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'Escape' && now() - escAt < HOLD_MS) clearTimeout(escTimer);
+});
+
+function bounce(t) {
+  if (t - lastSwitch < SWITCH_DEBOUNCE) return true;
+  lastSwitch = t;
+  return false;
+}
+
+/** For a screen reader: where the ring is (the play area has no words on screen). */
+function say() {
+  if (!scan) return;
+  $('#say').textContent = `Plek ${scan.i + 1} van ${scan.n}`;
+}
+
+// ---------- the carer corner ----------
+
+let holdTimers = [];
+let holding = null;
+let holdAt = 0;
+function holdStart(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  if (holding !== null) return;
+  holding = e.pointerId;
+  holdAt = performance.now();
+  corner.setPointerCapture?.(e.pointerId);
+  holdTimers = [1, 2, 3].map((s) =>
+    setTimeout(() => {
+      corner.dataset.step = String(s);
+      if (s === 3) holdTimers.push(setTimeout(holdDone, 350));
+    }, s * 1000 - (s === 3 ? 350 : 0)),
+  );
+}
+function holdDone() {
+  // the finger is often still on the glass when the screen opens: its release must not press what is now under it
+  guardPointer = holding;
+  holdReset();
+  openLock();
+}
+let guardPointer = null;
+let guardUntil = 0;
+const guardAt = { x: 0, y: 0 };
+window.addEventListener(
+  'click',
+  (e) => {
+    const near = Math.hypot(e.clientX - guardAt.x, e.clientY - guardAt.y) < 80;
+    if (near && (guardPointer !== null || performance.now() < guardUntil)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },
+  true,
+);
+const unguard = (e) => {
+  if (guardPointer === null || e.pointerId !== guardPointer) return;
+  guardPointer = null;
+  guardAt.x = e.clientX;
+  guardAt.y = e.clientY;
+  guardUntil = performance.now() + 400;
+};
+window.addEventListener('pointerup', unguard, true);
+window.addEventListener('pointercancel', unguard, true);
+function holdReset() {
+  holdTimers.forEach(clearTimeout);
+  holdTimers = [];
+  holding = null;
+  corner.dataset.step = '0';
+}
+/** Let go: before three seconds nothing happens; at or after (a busy page may run its timers late) it opens. */
+function holdEnd(e) {
+  if (holding === null || (e && e.pointerId !== holding)) return;
+  if (performance.now() - holdAt >= HOLD_MS) holdDone();
+  else holdReset();
+}
+corner.addEventListener('pointerdown', holdStart);
+corner.addEventListener('pointerup', holdEnd);
+corner.addEventListener('pointercancel', holdEnd);
+corner.addEventListener('lostpointercapture', (e) => holdEnd(e));
+corner.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- the pincode and the carer screen ----------
+
+const lock = $('#lock');
+const carerEl = $('#carer');
+const carerShut = () => lock.hidden && carerEl.hidden;
+let typed = '';
+let pinIdle = 0;
+
+function openLock() {
+  if (!carerShut()) return;
+  letGo();
+  audio.setLevel(0);
+  if (!state.device.pin) return openCarer();
+  typed = '';
+  showDots();
+  lock.hidden = false;
+  play.inert = true;
+  lock.querySelector('[data-d="1"]').focus();
+  armPinIdle();
+}
+
+function armPinIdle() {
+  clearTimeout(pinIdle);
+  pinIdle = setTimeout(backToPlay, PIN_IDLE);
+}
+
+function showDots() {
+  lock.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < typed.length));
+  $('#lock-count').textContent = typed.length ? `${typed.length} van 4 cijfers` : '';
+}
+
+lock.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  armPinIdle();
+  if (b.id === 'lock-cancel') return backToPlay();
+  if (b.id === 'lock-del') typed = typed.slice(0, -1);
+  else if (b.dataset.d && typed.length < 4) typed += b.dataset.d;
+  showDots();
+  if (typed.length === 4) {
+    if (S.pinMatches(state, typed)) {
+      lock.hidden = true;
+      clearTimeout(pinIdle);
+      openCarer();
+    } else {
+      typed = '';
+      const box = lock.querySelector('.lock-box');
+      box.classList.remove('wrong');
+      void box.offsetWidth;
+      box.classList.add('wrong');
+      $('#lock-note').textContent = 'Niet juist. Probeer opnieuw.';
+      setTimeout(showDots, 300);
+    }
+  }
+});
+lock.addEventListener('keydown', (e) => {
+  if (/^\d$/.test(e.key)) lock.querySelector(`[data-d="${e.key}"]`)?.click();
+  else if (e.key === 'Backspace') $('#lock-del').click();
+  else if (e.key === 'Escape') backToPlay();
+});
+
+const carer = createCarer({
+  get: () => state,
+  set: (next, what) => {
+    state = next;
+    S.save(store, state);
+    applied(what);
+  },
+  session: () => session,
+  setSession: (s) => {
+    session = s;
+  },
+  now,
+  resume: () => backToPlay(),
+});
+
+function openCarer() {
+  stopLoop();
+  letGo();
+  audio.setLevel(0);
+  carer.render();
+  carerEl.hidden = false;
+  play.inert = true;
+  $('#carer-title').focus();
+}
+
+/** After a change on the carer screen: what has to follow it now. */
+function applied(what) {
+  applyLook();
+  if (what === 'profile' || what === 'session') {
+    session = createSession(cur().session, cur().fade, now());
+  }
+}
+
+function backToPlay() {
+  clearTimeout(pinIdle);
+  lock.hidden = true;
+  carerEl.hidden = true;
+  play.inert = false;
+  $('#lock-note').textContent = 'Voor het scherm van de begeleider.';
+  applyLook();
+  useScene(cur().scene);
+  audio.setLevel(soundLevel());
+  schedule();
+}
+
+// ---------- the loop ----------
+
+const visible = () => document.visibilityState !== 'hidden';
+const running = () => carerShut() && visible();
+
+function stopLoop() {
+  if (raf) cancelAnimationFrame(raf);
+  raf = 0;
+}
+
+function schedule() {
+  if (raf || !running()) return;
+  lastT = performance.now();
+  raf = requestAnimationFrame(frame);
+}
+
+function frame(t) {
+  raf = 0;
+  if (!running()) return;
+  const t0 = performance.now();
+  const real = Math.max(0, (t - lastT) / 1000);
+  const dt = Math.min(0.1, real); // the scene's step: a long pause is not a jump
+  lastT = t;
+  // the session: ease the shown level to the session's (a slow cosine fade, never a jump)
+  const lv = sessionLevel(session, now()).level;
+  shown += (lv - shown) * Math.min(1, dt * (lv > shown ? 0.6 : 3));
+  if (Math.abs(lv - shown) < 0.001) shown = lv;
+  veil.style.opacity = String(Math.round((1 - shown) * 0.5 * 1000) / 1000);
+  audio.setLevel(soundLevel());
+  const m = motion();
+  let more = scene.step(dt, [...hands.values()], m);
+  scene.draw(fx.getContext('2d'), m);
+  if (scan && scan.auto && !ended() && scanTick(scan, Math.min(1, real))) {
+    placeScan();
+    say();
+  }
+  costs.push([t, performance.now() - t0]);
+  while (costs.length && t - costs[0][0] > 2000) costs.shift();
+  frames.push(t);
+  while (frames.length && t - frames[0] > 2000) frames.shift();
+  more = more || hands.size > 0 || (scan && scan.auto) || shown !== lv || lv < 1;
+  if (more && !(ended() && shown === 0 && !hands.size)) raf = requestAnimationFrame(frame);
+}
+
+function stats() {
+  const span = frames.length > 1 ? frames[frames.length - 1] - frames[0] : 0;
+  const gaps = frames.slice(1).map((x, k) => x - frames[k]).sort((a, b) => a - b);
+  const sorted = costs.map((c) => c[1]).sort((a, b) => a - b);
+  const q = (a, p) => (a.length ? a[Math.min(a.length - 1, Math.floor(p * a.length))] : 0);
+  return {
+    fps: span ? ((frames.length - 1) * 1000) / span : 0,
+    frames: frames.length,
+    gapP95: q(gaps, 0.95),
+    gapMax: gaps.length ? gaps[gaps.length - 1] : 0,
+    costAvg: sorted.length ? sorted.reduce((a, b) => a + b, 0) / sorted.length : 0,
+    costP95: q(sorted, 0.95),
+    costMax: sorted.length ? sorted[sorted.length - 1] : 0,
+  };
+}
+
+// ---------- the page ----------
+
+let lock_ = null;
+async function wakeLock() {
+  try {
+    if (!lock_ && navigator.wakeLock && visible()) {
+      lock_ = await navigator.wakeLock.request('screen');
+      lock_.addEventListener('release', () => (lock_ = null));
+    }
+  } catch {
+    lock_ = null;
+  }
+}
+
+window.addEventListener('resize', () => layout());
+document.addEventListener('visibilitychange', () => (visible() ? schedule() : stopLoop()));
+window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => layout(true));
+// The device's back button never leaves the play screen.
+history.pushState({ luwte: 1 }, '');
+window.addEventListener('popstate', () => history.pushState({ luwte: 1 }, ''));
+
+if ('serviceWorker' in navigator && !TEST && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+applyLook();
+useScene(cur().scene);
+document.documentElement.dataset.ready = '1';
+
+if (TEST) {
+  window.__luwte = {
+    stats,
+    resetStats: () => {
+      frames.length = 0;
+      costs.length = 0;
+    },
+    state: () => ({
+      scene: scene.name,
+      hands: hands.size,
+      scan: scan ? { i: scan.i, n: scan.n, auto: scan.auto } : null,
+      zones: scene.zones(),
+      session: { ...sessionLevel(session, now()), shown },
+      carer: !carerEl.hidden,
+      lock: !lock.hidden,
+      scene_: scene.state(),
+      settings: cur(),
+      device: state.device,
+    }),
+    skip: (ms) => {
+      clockSkip += ms;
+      schedule();
+    },
+    settle: () => {
+      shown = sessionLevel(session, now()).level;
+      schedule();
+    },
+  };
+}

@@ -1,0 +1,16 @@
+Luwte
+Copyright (c) 2026 MWest2020. MIT licence, see LICENSE.
+
+Parts of Luwte are copied or adapted from Bazibo (https://github.com/MWest2020/bazibo), by the same maker, also under
+the MIT licence (Copyright (c) 2026 MWest2020), at commit d647dbeb:
+
+- web/js/core/tray.js       copied unchanged from web/games/rusttafel/tray.js (the sand height field: dig, rake,
+                            sliding sand)
+- web/js/core/pond.js       adapted from web/games/rusttafel/scenes.js (rng, createPond, pondTouch, pondStep: rings,
+                            rocking lily pads, fish that drift to a hand)
+- web/js/scenes/zand.js     drawSand and grainOf adapted from web/games/rusttafel/sand-draw.js (drawTray, grainOf)
+- web/js/audio.js           adapted from web/js/audio.js (unlock, soft clipper, makeLimiter, calmRoom, calmNote, shh)
+- web/js/main.js            the frame statistics (stats) follow web/games/rusttafel/rusttafel.js
+- tools/luwte-fps.py        follows tools/rusttafel-fps.py
+
+Each of those files names its source in its header. Everything the player sees is drawn anew for Luwte.

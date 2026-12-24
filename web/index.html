@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1B262C">
+<title>Luwte</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="play" data-scene="water">
+  <div id="stage" role="img" aria-label="Water: een vijver in de avond, van boven gezien. Raak het water aan.">
+    <canvas id="base" aria-hidden="true"></canvas>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <canvas id="top" aria-hidden="true"></canvas>
+    <div id="dim" aria-hidden="true"></div>
+    <div id="scan" aria-hidden="true" hidden><i></i></div>
+    <div id="veil" aria-hidden="true"></div>
+  </div>
+  <div id="corner" aria-label="Begeleider: houd deze hoek drie seconden vast" data-step="0">
+    <svg viewBox="0 0 132 132" width="132" height="132" aria-hidden="true" focusable="false">
+      <path class="arm" d="M90,20H112V42" pathLength="1"/>
+      <path class="grow" d="M112,20H22" pathLength="1"/>
+      <path class="grow" d="M112,20V110" pathLength="1"/>
+    </svg>
+  </div>
+  <p id="say" class="sr" aria-live="polite"></p>
+</main>
+
+<section id="lock" class="sheet" hidden aria-labelledby="lock-title">
+  <div class="lock-box">
+    <p class="wordmark" aria-hidden="true">luwte</p>
+    <h1 id="lock-title">Pincode</h1>
+    <p class="note" id="lock-note">Voor het scherm van de begeleider.</p>
+    <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p class="sr" id="lock-count" aria-live="polite"></p>
+    <div class="pad" role="group" aria-label="Cijfers">
+      <button type="button" data-d="1">1</button><button type="button" data-d="2">2</button><button type="button" data-d="3">3</button>
+      <button type="button" data-d="4">4</button><button type="button" data-d="5">5</button><button type="button" data-d="6">6</button>
+      <button type="button" data-d="7">7</button><button type="button" data-d="8">8</button><button type="button" data-d="9">9</button>
+      <button type="button" id="lock-cancel" class="soft">Terug</button><button type="button" data-d="0">0</button><button type="button" id="lock-del" class="soft" aria-label="Wis laatste cijfer">Wis</button>
+    </div>
+  </div>
+</section>
+
+<section id="carer" class="sheet" hidden aria-labelledby="carer-title">
+  <header class="bar">
+    <div class="who">
+      <p class="wordmark" aria-hidden="true">luwte</p>
+      <h1 id="carer-title" tabindex="-1">Begeleider</h1>
+    </div>
+    <div class="profiles" role="radiogroup" aria-labelledby="profiles-label">
+      <span id="profiles-label">Instellingen voor</span>
+      <button type="button" role="radio" class="chip p-maan" data-profile="maan" aria-label="Profiel maan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5a8 8 0 1 0 4 12.8A6.6 6.6 0 0 1 15.5 4.5z"/></svg></button>
+      <button type="button" role="radio" class="chip p-blad" data-profile="blad" aria-label="Profiel blad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/></svg></button>
+      <button type="button" role="radio" class="chip p-golf" data-profile="golf" aria-label="Profiel golf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c3-5 6-5 9 0s6 5 9 0v5H3z"/></svg></button>
+      <button type="button" role="radio" class="chip p-steen" data-profile="steen" aria-label="Profiel steen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16c0-5 4-9 9-9 4 0 7 3 7 7 0 3-2 5-6 5H7c-2 0-3-1-3-3z"/></svg></button>
+    </div>
+    <span class="gap"></span>
+    <button type="button" id="all-still" class="big stil" aria-pressed="false"><span class="bars" aria-hidden="true"></span><span>Alles stil<small>zet geluid en beweging uit</small></span></button>
+    <button type="button" id="resume" class="big verder">Verder spelen</button>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="h-prikkels">
+      <h2 id="h-prikkels">Prikkels</h2>
+      <p class="note">Begint aan de rustige kant. Meer kan, als u dat kiest.</p>
+      <div class="row">
+        <span class="rl" id="l-geluid">Geluid</span>
+        <div class="ctl">
+          <button type="button" role="switch" class="sw" id="sound" aria-checked="true" aria-labelledby="l-geluid"><span>Aan</span><em aria-hidden="true"></em></button>
+          <label class="sl"><span>Hoogste volume <b id="volume-out">zacht</b></span><input type="range" id="volume" min="0" max="1" step="0.05"></label>
+        </div>
+      </div>
+      <div class="row">
+        <span class="rl">Scherm</span>
+        <div class="ctl">
+          <label class="sl"><span>Helderheid <b id="bright-out">gedempt</b></span><input type="range" id="brightness" min="0.5" max="1" step="0.05"></label>
+        </div>
+      </div>
+      <fieldset class="row">
+        <legend class="rl">Contrast</legend>
+        <div class="seg" data-key="contrast"><label><input type="radio" name="contrast" value="normaal"><span>Normaal</span></label><label><input type="radio" name="contrast" value="hoog"><span>Hoog</span></label></div>
+      </fieldset>
+      <fieldset class="row">
+        <legend class="rl">Beweging</legend>
+        <div class="seg" data-key="motion"><label><input type="radio" name="motion" value="stil"><span>Stil</span></label><label><input type="radio" name="motion" value="langzaam"><span>Langzaam</span></label><label><input type="radio" name="motion" value="normaal"><span>Normaal</span></label></div>
+      </fieldset>
+      <fieldset class="row">
+        <legend class="rl">Drukte</legend>
+        <div class="seg" data-key="busy"><label><input type="radio" name="busy" value="weinig"><span>Weinig</span></label><label><input type="radio" name="busy" value="meer"><span>Meer</span></label></div>
+      </fieldset>
+    </section>
+
+    <div class="col">
+      <section class="card" aria-labelledby="h-bediening">
+        <h2 id="h-bediening">Bediening</h2>
+        <p class="always"><b>Aanraken</b><span>altijd aan</span></p>
+        <fieldset class="plain">
+          <legend class="lab">Extra bediening, kies er één</legend>
+          <div class="opts" data-key="access">
+            <label><input type="radio" name="access" value="geen"><span>Geen</span></label>
+            <label><input type="radio" name="access" value="schakelaar"><span>Eén schakelaar<small>ring loopt zelf</small></span></label>
+            <label><input type="radio" name="access" value="twee"><span>Twee schakelaars<small>één verplaatst, één doet</small></span></label>
+            <label><input type="radio" name="access" value="toetsenbord"><span>Toetsenbord<small>pijltjes en spatie</small></span></label>
+          </div>
+        </fieldset>
+        <div class="step" id="scan-row">
+          <span id="l-scan">Scantempo<small id="scan-hint">tijd per plek</small></span>
+          <div class="stepper">
+            <button type="button" id="scan-less" aria-label="Korter per plek">−</button>
+            <output id="scan-out" aria-live="polite">3 s</output>
+            <button type="button" id="scan-more" aria-label="Langer per plek">+</button>
+          </div>
+        </div>
+        <div class="keys" id="key-row">
+          <div class="key"><span><span id="key1-name">Schakelaar</span>: <b id="key1-out">Spatie</b></span><button type="button" class="pill" id="key1-learn">Andere toets</button></div>
+          <div class="key" id="key2-box"><span>Schakelaar 2 (doet): <b id="key2-out">Enter</b></span><button type="button" class="pill" id="key2-learn">Andere toets</button></div>
+          <p class="note" id="learn-note" aria-live="assertive"></p>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="h-apparaat">
+        <h2 id="h-apparaat">Dit apparaat</h2>
+        <p class="note">Geldt voor alle profielen op deze tablet.</p>
+        <button type="button" role="switch" class="sw" id="pin-on" aria-checked="false"><span>Pincode voor dit scherm</span><em aria-hidden="true"></em></button>
+        <div id="pin-set" hidden>
+          <label class="pinfield"><span>Nieuwe pincode, 4 cijfers</span><input id="pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
+          <button type="button" class="pill" id="pin-save">Bewaar pincode</button>
+          <p class="note" id="pin-note" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" aria-labelledby="h-scenes">
+        <h2 id="h-scenes">Scène</h2>
+        <fieldset class="plain">
+          <legend class="lab">Speelt nu en begint de volgende keer met</legend>
+          <div class="seg pics" data-key="scene">
+            <label><input type="radio" name="scene" value="water"><span><i class="pic pic-water" aria-hidden="true"></i>Water</span></label>
+            <label><input type="radio" name="scene" value="zand"><span><i class="pic pic-zand" aria-hidden="true"></i>Zand</span></label>
+          </div>
+        </fieldset>
+      </section>
+      <section class="card" aria-labelledby="h-sessie">
+        <h2 id="h-sessie">Sessie</h2>
+        <fieldset class="plain">
+          <legend class="lab">Duur, telt vanaf nu</legend>
+          <div class="seg" data-key="session"><label><input type="radio" name="session" value="10"><span>10 min</span></label><label><input type="radio" name="session" value="20"><span>20 min</span></label><label><input type="radio" name="session" value="30"><span>30 min</span></label><label><input type="radio" name="session" value="0"><span>Open</span></label></div>
+        </fieldset>
+        <fieldset class="plain">
+          <legend class="lab">Het einde dooft zacht uit in</legend>
+          <div class="seg" data-key="fade"><label><input type="radio" name="fade" value="30"><span>30 s</span></label><label><input type="radio" name="fade" value="60"><span>1 min</span></label><label><input type="radio" name="fade" value="120"><span>2 min</span></label></div>
+        </fieldset>
+        <p class="note" id="session-out" aria-live="polite"></p>
+        <div class="two">
+          <button type="button" class="out" id="more10">Nog 10 minuten</button>
+          <button type="button" class="out" id="finish">Nu afronden</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
