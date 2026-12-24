@@ -1,0 +1,280 @@
+/* Luwte. The play screen has no words and no buttons; the carer screen follows docs/design/mockups-v0/04-begeleider. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  background: #1B262C;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- play ---------- */
+#play { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stage { position: absolute; inset: 0; }
+#stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+#play[data-scene="zand"] #fx { image-rendering: auto; }
+#stage .layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#stage .sprite { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 50%; }
+#dim { position: absolute; inset: 0; background: #0b1216; opacity: 0; pointer-events: none; }
+/* The end: dusk falls over the picture (opacity from main.js, at most 0.62). A deep dusk blue, not grey: the light things
+   (stones, sand) sink into it too. Sand is light, so its veil is a more saturated blue to still read as dusk. */
+#veil { position: absolute; inset: 0; background: #182442; opacity: 0; pointer-events: none; }
+#play[data-scene="zand"] #veil { background: #0E1B3E; }
+
+/* The scan ring: a ring of light that lies on the scene, not a selection outline. From outside in: a wide bloom, a
+   soft-edged light band, and on sand a dark inner edge, the shadow the light band alone cannot give on light sand
+   (measured at every zone, both contrasts and two brightnesses: tests/e2e/scan-contrast.spec.mjs). The edge is at
+   least 3 px and stays at full strength; all the light is scaled by --lift (main.js: 0.55 at the lowest brightness … 1)
+   and by --q (1, or less when the ring rests). The ring lies above #dim, so its contrast holds at every brightness. */
+#scan {
+  --band: 6px; --edge: 3px; --lift: 1; --q: 1; --g: 1;
+  --a: calc(var(--lift) * var(--q));
+  position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none;
+  border: var(--band) solid rgba(255, 247, 226, calc(0.64 + 0.36 * var(--a)));
+  background: radial-gradient(closest-side, rgba(255, 250, 236, calc(0.3 * var(--a))) 50%, rgba(255, 250, 236, calc(0.14 * var(--a))) 92%);
+  box-shadow:
+    0 0 calc(14px * var(--g)) calc(4px * var(--g)) rgba(255, 252, 240, calc(0.95 * var(--a))),
+    0 0 calc(56px * var(--g)) calc(22px * var(--g)) rgba(255, 251, 236, calc(0.56 * var(--a) * var(--a))),
+    inset 0 0 0 var(--edge) #3D2D16,
+    inset 0 0 5px calc(var(--edge) + 1px) rgba(61, 45, 22, 0.42);
+  transition: transform 0.75s cubic-bezier(.4, 0, .2, 1), width 0.75s cubic-bezier(.4, 0, .2, 1), height 0.75s cubic-bezier(.4, 0, .2, 1);
+  will-change: transform;
+}
+#scan.still { transition: none; animation: ringIn 0.6s ease-out; }
+@keyframes ringIn { from { opacity: 0; } }
+/* resting (two idle rounds, until the next press): the same ring, its light and bloom at half; nothing moves */
+#scan.resting { --q: 0.6; --g: 0.5; animation: none; }
+/* on dark water the light band carries the contrast by itself: a thinner band, a small halo, no shadow edge to speak of */
+#play[data-scene="water"] #scan {
+  --band: 5px;
+  border-color: rgba(255, 243, 214, calc(0.32 + 0.58 * var(--a)));
+  background: none;
+  box-shadow:
+    0 0 calc(14px * var(--g)) calc(2px * var(--g)) rgba(255, 244, 218, calc(0.36 * var(--a))),
+    inset 0 0 0 1px rgba(8, 17, 22, 0.4),
+    inset 0 0 calc(20px * var(--g)) 1px rgba(255, 244, 218, calc(0.1 * var(--a)));
+}
+/* high contrast: a broader band and edge, less bloom (the ring is a firm line, not a haze) */
+body.hc #scan {
+  --band: 8px; --edge: 4px;
+  border-color: rgba(255, 244, 218, calc(0.5 + 0.5 * var(--a)));
+  background: none;
+  box-shadow:
+    0 0 0 2px rgba(31, 24, 12, 0.85),
+    0 0 calc(24px * var(--g)) calc(7px * var(--g)) rgba(255, 246, 222, calc(0.5 * var(--a))),
+    inset 0 0 0 var(--edge) #2A2011,
+    inset 0 0 6px calc(var(--edge) + 1px) rgba(42, 32, 17, 0.4);
+}
+body.hc #play[data-scene="water"] #scan {
+  --band: 7px;
+  border-color: rgba(255, 246, 224, calc(0.5 + 0.5 * var(--a)));
+  box-shadow:
+    0 0 0 1.5px rgba(4, 10, 13, 0.8),
+    0 0 calc(14px * var(--g)) calc(2px * var(--g)) rgba(255, 244, 218, calc(0.3 * var(--a))),
+    inset 0 0 0 2px rgba(4, 10, 13, 0.75);
+}
+
+/* The carer corner: a faint bracket 20 px in from the edges, an invisible hit area round it. Not an icon and not a
+   spinner: idle it is two short quiet lines; held, each line grows along its edge in three steps, one a second. */
+#corner { position: absolute; top: 0; right: 0; width: 112px; height: 112px; color: #EADFCB; touch-action: none; z-index: 3; }
+#play[data-scene="zand"] #corner { color: #4A3B24; }
+#play.dusk #corner { color: #EADFCB; }
+#corner svg { position: absolute; top: 0; right: 0; overflow: visible; }
+#corner path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+#corner .arm { stroke-width: 2.4; opacity: 0.36; transition: opacity 0.4s; }
+#play[data-scene="zand"] #corner .arm { opacity: 0.46; }
+body.hc #corner .arm { opacity: 0.8; stroke-width: 3; }
+#corner .grow { stroke-width: 3; stroke-dasharray: 0 1; opacity: 0; transition: stroke-dasharray 0.6s cubic-bezier(.3, 0, .2, 1), opacity 0.4s; }
+#corner:not([data-step="0"]) .grow { opacity: 0.72; }
+#corner:not([data-step="0"]) .arm { opacity: 0.72; }
+body.hc #corner:not([data-step="0"]) .grow, body.hc #corner:not([data-step="0"]) .arm { opacity: 0.95; }
+#corner[data-step="1"] .grow { stroke-dasharray: 0.4 1; }
+#corner[data-step="2"] .grow { stroke-dasharray: 0.7 1; }
+#corner[data-step="3"] .grow { stroke-dasharray: 1 1; }
+
+/* ---------- sheets: the pincode and the carer screen ---------- */
+:root {
+  --paper: #E8E2D6; --card: #F4F0E7; --line: #D3CBBB; --ink: #1F2A30; --sub: #38444A; --mute: #5A6367;
+  --moss: #3F5139; --sel: #24323A; --clay: #8C4632; --soft: #E0D9CA; --track: #C8BFAD; --cream: #F6F1E6; --focus: #1d5f8a;
+}
+.sheet { scroll-padding-top: 96px; position: fixed; inset: 0; overflow: auto; background: var(--paper); color: var(--ink); font-size: 17px; line-height: 1.3; z-index: 10; -webkit-tap-highlight-color: transparent; }
+:where(.sheet) button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; }
+/* A sheet does not cut in as bright paper over a dim scene: a cover in the scene's own tone lies on it and lifts in
+   0.4 s. A cover, not the sheet's own opacity: the sheet's text is at full contrast from the first frame. Coming from
+   the pincode (its four dots still filled) the carer screen follows paper on paper, so no cover then. */
+.sheet::after { content: ""; position: fixed; inset: 0; z-index: 5; pointer-events: none; background: #2B424F; animation: sheetIn 0.42s ease-out both; }
+#play[data-scene="zand"] ~ .sheet::after { background: #C6B99C; }
+#carer[data-from="lock"]::after { display: none; } /* from the pincode: paper to paper, no cover */
+@keyframes sheetIn { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+.sheet :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.wordmark { margin: 0; color: var(--sub); font-size: 14px; font-weight: 500; letter-spacing: .3em; text-transform: lowercase; }
+.sheet h1 { font-size: 27px; line-height: 1.1; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.sheet h1:focus { outline: none; }
+.note { font-size: 15px; color: var(--sub); margin: 0 0 10px; }
+.note:empty { display: none; }
+
+/* pincode */
+#lock { display: grid; place-items: center; padding: 24px; }
+.lock-box { display: grid; justify-items: center; gap: 6px; }
+.lock-box .wordmark { margin-bottom: 14px; }
+.lock-box .note { margin: 2px 0 0; }
+.dots { display: flex; gap: 18px; margin: 22px 0 26px; }
+.dots i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--mute); }
+.dots i.on { background: var(--sel); box-shadow: none; }
+.pad { display: grid; grid-template-columns: repeat(3, 92px); gap: 12px; }
+.pad button { height: 72px; border-radius: 16px; background: var(--card); box-shadow: 0 1px 0 var(--line), inset 0 0 0 1px var(--line); font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pad button:active { background: var(--soft); }
+.pad button.soft { font-size: 16px; font-weight: 500; color: var(--sub); background: none; box-shadow: none; }
+.lock-box.wrong .dots { animation: nope 0.5s ease-in-out; }
+@keyframes nope { 50% { transform: translateX(6px); } }
+
+/* carer screen: the bar (who, for whom, the two big buttons), then the cards */
+.bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px 22px; padding: 16px 24px; background: var(--paper); box-shadow: 0 1px 0 var(--line); }
+.who { display: grid; gap: 5px; }
+.gap { display: none; }
+.profiles { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--sub); padding: 0 8px 0 18px; min-height: 64px; border-radius: 32px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); }
+.profiles > span { margin-right: 6px; white-space: nowrap; }
+/* a profile is a colour and a quiet picture (moon, leaf, wave, stones), never a name */
+.chip { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--chip); }
+.chip svg { width: 28px; height: 28px; fill: var(--cream); }
+.chip .cut { fill: none; stroke: var(--chip); stroke-width: 1.6; stroke-linecap: round; }
+.chip .line { fill: none; stroke: var(--cream); stroke-width: 2.2; stroke-linecap: round; }
+.chip[aria-checked="true"] { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--sel); }
+.p-maan { --chip: #4A6878; } .p-blad { --chip: #566E44; } .p-golf { --chip: #3E6670; } .p-steen { --chip: #7A5A48; }
+.big { min-height: 64px; border-radius: 16px; padding: 0 26px; display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 700; text-align: left; white-space: nowrap; }
+.big small { display: block; font-size: 14px; font-weight: 400; margin-top: 1px; }
+.stil { margin-inline: auto; background: #F6E9E1; color: var(--clay); box-shadow: inset 0 0 0 2.5px var(--clay); border-radius: 32px; }
+.stil .bars { flex: none; width: 14px; height: 22px; border-left: 4.5px solid currentColor; border-right: 4.5px solid currentColor; border-radius: 2px; }
+.stil[aria-pressed="true"] { background: var(--clay); color: #FBF3EE; }
+.verder { background: var(--moss); color: var(--cream); padding-right: 22px; }
+.chev { flex: none; width: 11px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; margin-left: 4px; }
+
+.grid { display: grid; grid-template-columns: 1.05fr 1.1fr 0.95fr; gap: 16px; padding: 18px 24px 32px; align-items: start; }
+.col { display: grid; gap: 16px; min-width: 0; }
+.card { background: var(--card); border-radius: 20px; padding: 18px 20px 20px; box-shadow: 0 1px 0 var(--line); min-width: 0; }
+.card h2 { font-size: 13.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--sub); margin: 0 0 6px; }
+.card > .note { margin-bottom: 6px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.row { display: grid; grid-template-columns: 90px 1fr; gap: 8px 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; padding-top: 8px; }
+.row:last-child { padding-bottom: 0; }
+.rl { font-weight: 700; font-size: 17px; padding: 0; float: left; }
+fieldset.row > legend.rl { float: left; }
+.ctl { display: grid; gap: 6px; min-width: 0; }
+.lab { font-size: 15px; color: var(--sub); margin: 12px 0 8px; padding: 0; }
+.card h2 + fieldset .lab, .card h2 + .note + fieldset .lab { margin-top: 0; }
+
+/* one of a few: a row of choices, the chosen one dark */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--soft); border-radius: 14px; padding: 5px; }
+.seg label, .opts label { position: relative; display: block; cursor: pointer; }
+.seg input, .opts input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.seg span { display: grid; place-items: center; min-height: 48px; border-radius: 10px; font-size: 15.5px; padding: 0 4px; color: var(--sub); white-space: nowrap; text-align: center; }
+.seg input:checked + span { background: var(--sel); color: var(--cream); font-weight: 700; }
+.seg input:focus-visible + span, .opts input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* (a fieldset paints from the middle of its legend, so the dividing line is the legend's own) */
+.keys fieldset .lab { width: 100%; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.seg.pics span { min-height: 104px; gap: 8px; padding: 10px 8px; align-content: center; }
+/* the two scenes as small quiet pictures: the pond at dusk with one lily pad, raked sand round a stone */
+.pic { display: block; width: 84px; height: 54px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(31, 42, 48, 0.18); }
+.seg input:checked + span .pic { box-shadow: 0 0 0 2px rgba(246, 241, 230, 0.82); }
+.pic-water { background: radial-gradient(circle at 30% 68%, #5E6F53 0 8px, #4E5F47 8.5px 10px, transparent 10.5px), radial-gradient(circle at 78% 20%, rgba(214, 172, 130, .55), transparent 60%), linear-gradient(135deg, #27404E, #34525F); }
+.pic-zand { background: radial-gradient(circle at 56% 52%, #6E726B 0 7px, rgba(74, 58, 30, .35) 7.5px 8.5px, transparent 9px), repeating-radial-gradient(circle at 56% 52%, #D9CCB0 0 8px, #CBBD9E 9.5px 10.5px, #D9CCB0 12px); }
+.opts { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 8px; }
+.opts label { display: flex; }
+.opts span { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 60px; padding: 8px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--mute); font-size: 15.5px; line-height: 1.2; }
+.opts small { display: block; font-size: 13.5px; color: var(--sub); margin-top: 2px; }
+.opts input:checked + span { background: var(--sel); color: var(--cream); box-shadow: none; font-weight: 700; }
+.opts input:checked + span small { color: #E6E0D3; font-weight: 400; }
+
+/* sliders: the native control, with a track and a thumb a hand can find */
+.sl { display: grid; gap: 0; }
+.sl > span { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; color: var(--sub); }
+.sl b { color: var(--ink); font-weight: 700; }
+input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: transparent; accent-color: var(--sel); cursor: pointer; }
+/* Chromium and Safari have no filled part of their own: carer.js sets --fill (a percentage) on the input */
+input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--sel) var(--fill, 0%), var(--track) var(--fill, 0%)); }
+input[type="range"]:disabled::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--mute) var(--fill, 0%), var(--track) var(--fill, 0%)); }
+input[type="range"]:disabled::-moz-range-progress { background: var(--mute); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; margin-top: -13px; border-radius: 50%; background: var(--card); border: 3px solid var(--sel); }
+input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--track); }
+input[type="range"]::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--sel); }
+input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: var(--card); border: 3px solid var(--sel); }
+input[type="range"]:disabled { cursor: default; }
+input[type="range"]:disabled::-webkit-slider-thumb { border-color: var(--mute); background: var(--soft); }
+input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); background: var(--soft); }
+
+/* on or off */
+.sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font-size: 16px; text-align: left; width: 100%; }
+.sw em { flex: none; width: 74px; height: 44px; border-radius: 22px; background: #857D6A; position: relative; transition: background-color .2s; }
+.sw em::after { content: ""; position: absolute; top: 5px; left: 5px; width: 34px; height: 34px; border-radius: 50%; background: var(--card); transition: transform .2s; }
+.sw[aria-checked="true"] em { background: var(--moss); }
+.sw[aria-checked="true"] em::after { transform: translateX(30px); }
+/* on: a check on the knob, so the state is not carried by colour and place alone */
+.sw em::before { content: ""; position: absolute; z-index: 1; top: 16px; left: 45px; width: 14px; height: 8px; border-left: 3px solid var(--moss); border-bottom: 3px solid var(--moss); border-radius: 1px; transform: rotate(-45deg); opacity: 0; transition: opacity .2s; }
+.sw[aria-checked="true"] em::before { opacity: 1; }
+
+.always { display: flex; align-items: center; justify-content: space-between; font-size: 18px; padding: 6px 0 14px; border-bottom: 1px solid var(--line); margin: 0 0 12px; }
+.always b { font-weight: 700; }
+.always span { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--moss); }
+.always span::before { content: ""; width: 11px; height: 6px; border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: translateY(-2px) rotate(-45deg); }
+.step { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 4px; margin-top: 14px; border-top: 1px solid var(--line); }
+.step > span { min-width: 0; }
+.step small { display: block; font-size: 14px; color: var(--sub); }
+.stepper { display: flex; align-items: center; gap: 6px; flex: none; }
+.stepper button { width: 52px; height: 52px; border-radius: 14px; background: var(--soft); font-size: 26px; font-weight: 500; line-height: 1; }
+.stepper output { min-width: 58px; text-align: center; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stepper button:disabled { color: var(--mute); background: none; box-shadow: inset 0 0 0 1.5px var(--line); cursor: default; }
+.keys { display: grid; gap: 8px; padding-top: 10px; }
+.key { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15.5px; }
+.pill { flex: none; min-height: 44px; padding: 0 18px; border-radius: 22px; box-shadow: inset 0 0 0 1.5px var(--mute); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.pill.listening { background: var(--clay); color: #FBF3EE; box-shadow: none; }
+.pinfield { display: grid; gap: 6px; font-size: 15px; color: var(--sub); margin: 8px 0 12px; }
+.pinfield input { font: inherit; font-size: 22px; letter-spacing: .4em; width: 9em; max-width: 100%; height: 52px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--mute); background: #fff; color: var(--ink); }
+#pin-set .note { margin: 10px 0 0; }
+#session-out { margin: 12px 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.out { min-height: 52px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--mute); font-size: 15.5px; font-weight: 700; padding: 0 6px; }
+.pill:active, .out:active, .stepper button:active { background: var(--soft); }
+
+@media (max-width: 1100px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+  .bar { flex-wrap: wrap; }
+}
+@media (max-width: 720px) {
+  .sheet h1 { font-size: 24px; }
+  /* the bar stays, but only its last row: scrolled, the title and the profiles slide away under the top edge and the two
+     big buttons remain (rows of fixed height, so the offset is known: 14 + 50 + 12 + 64 + 12, less 8 of air) */
+  .bar { top: -144px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 12px 10px; }
+  .who, .profiles { grid-column: 1 / -1; }
+  .who { height: 50px; align-content: center; }
+  .profiles { gap: 6px; padding: 0 8px 0 16px; font-size: 14.5px; min-height: 0; height: 64px; }
+  .big { min-height: 56px; }
+  .profiles > span { margin-right: auto; padding-right: 8px; }
+  .chip[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--sel); }
+  .big { font-size: 18px; padding: 0 16px; justify-content: center; }
+  .stil { margin: 0; }
+  .stil small { display: none; }
+  .grid { grid-template-columns: 1fr; padding: 14px 12px 28px; gap: 14px; }
+  .col { gap: 14px; }
+  .card { padding: 16px 16px 18px; }
+  .row { grid-template-columns: 1fr; gap: 6px; }
+  .opts { grid-template-columns: 1fr; }
+  .pad { grid-template-columns: repeat(3, 88px); }
+}
+@media (max-width: 379px) {
+  /* a narrow phone: the label takes two lines and the chips are 44 px, so all four fit */
+  .profiles { padding: 0 8px 0 14px; }
+  .profiles > span { white-space: normal; line-height: 1.15; padding-right: 4px; }
+  .chip { width: 44px; height: 44px; }
+  .chip svg { width: 26px; height: 26px; }
+  .big { font-size: 17px; padding: 0 12px; gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #scan { transition: none; }
+  #corner .grow, #corner .arm { transition: none; }
+  .sw em, .sw em::after, .sw em::before { transition: none; }
+  .sheet::after { display: none; }
+  .lock-box.wrong .dots { animation: none; }
+}

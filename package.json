@@ -1,0 +1,19 @@
+{
+  "name": "luwte",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Calm, wordless touch play for adults and teens with NAH or a disability, and their carers. Prototype.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "serve": "node tools/serve.mjs 8090",
+    "test": "node --test tests/unit/",
+    "e2e": "playwright test",
+    "check": "node --check web/js/main.js && node --test tests/unit/"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "pngjs": "7.0.0"
+  }
+}

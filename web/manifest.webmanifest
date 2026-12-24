@@ -1,0 +1,12 @@
+{
+  "name": "Luwte",
+  "short_name": "Luwte",
+  "lang": "nl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1B262C",
+  "theme_color": "#1B262C",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

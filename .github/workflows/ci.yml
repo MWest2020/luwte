@@ -1,0 +1,35 @@
+# Unit tests and the Playwright e2e tests (touch, switch scanning, the carer lock, the fade, axe, the scan ring's
+# measured contrast) on every push and pull request. No deploy from CI: the private preview is deployed by hand
+# (docs/how-to/preview.md).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: syntax
+        run: for f in $(find web -name '*.js'); do node --check "$f"; done
+      - name: unit tests
+        run: npm test
+      - name: browsers
+        run: npx playwright install --with-deps chromium
+      - name: e2e
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
