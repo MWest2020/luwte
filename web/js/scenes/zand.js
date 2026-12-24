@@ -29,11 +29,19 @@ const L = {
   port: [[110, 175, 34, 28, 0.3, 2, 82], [285, 330, 28, 22, -0.2, 4, 70], [120, 520, 36, 30, 0.1, 9, 92], [270, 700, 40, 32, 0.2, 11, 96]],
 };
 
+// `shade` is how strongly a slope is lit: low, so a raked line is a soft fold and never a fine hard stripe (pattern
+// glare). High contrast does not make the stripes harder: it sets the stones, darker and with a firm edge, apart from
+// lighter, smoother sand.
 const LOOK = {
-  normaal: { sand: [214, 200, 171], deep: [168, 150, 117], shade: 1.15, grain: 1 },
-  hoog: { sand: [220, 205, 172], deep: [140, 122, 90], shade: 2.0, grain: 1 },
+  normaal: {
+    sand: [214, 200, 171], deep: [168, 150, 117], shade: 0.8, speck: 1,
+    stone: { light: '#969990', mid: '#7F837C', dark: '#565A54', top: 'rgba(162,165,156,0.4)', shadow: 'rgba(74,58,30,0.5)', contact: 'rgba(58,45,25,0.55)', edge: null },
+  },
+  hoog: {
+    sand: [220, 205, 172], deep: [150, 132, 98], shade: 0.95, speck: 0,
+    stone: { light: '#5B605C', mid: '#4C514E', dark: '#363A38', top: 'rgba(110,115,110,0.3)', shadow: 'rgba(58,45,25,0.6)', contact: 'rgba(40,30,14,0.7)', edge: '#1F1B12' },
+  },
 };
-const STONE = { light: '#868a84', dark: '#5f635e', top: 'rgba(150,153,146,0.5)', shadow: 'rgba(70,56,32,0.42)', edge: '#2a2418' };
 
 /** The start: long waving lines, and circles round every stone (heights in sand units, on the tray's grid). */
 export function rakedField(t, st, stones) {
@@ -75,7 +83,7 @@ export function grainOf(x, y) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) & 3;
 }
-const GRAIN = [0.975, 0.99, 1, 1.012];
+const GRAIN = [0.984, 0.994, 1, 1.008];
 
 /** The tray from above into `pix` (Uint32, cols x rows), lit from the top left; only `box`. */
 export function drawSand(t, pix, look, box = [0, 0, t.cols - 1, t.rows - 1]) {
@@ -160,8 +168,9 @@ export function createZand() {
       s ^= s << 5;
       s >>>= 0;
       const v = s & 255;
-      if (v < 34) d[i] = (((20 + (v & 15)) << 24) | 0x1f3346) >>> 0;
-      else if (v > 228) d[i] = ((30 << 24) | 0xe8f6ff) >>> 0;
+      if (!look.speck) break;
+      if (v < 30) d[i] = (((10 + (v & 7)) << 24) | 0x1f3346) >>> 0;
+      else if (v > 232) d[i] = ((18 << 24) | 0xe8f6ff) >>> 0;
     }
     ctx.putImageData(grain, 0, 0);
     // a soft light from the top left over the whole tray
@@ -173,7 +182,7 @@ export function createZand() {
     ctx.fillStyle = lg;
     ctx.fillRect(0, 0, w, h);
     ctx.setTransform(ks * st.s, 0, 0, ks * st.s, ks * st.ox, ks * st.oy);
-    for (const so of stones) stone(ctx, so.x, so.y, so.rx, so.ry, so.rot, so.seed, STONE, hc);
+    for (const so of stones) stone(ctx, so.x, so.y, so.rx, so.ry, so.rot, so.seed, look.stone, hc);
   }
 
   // ---------- input ----------

@@ -60,31 +60,68 @@ export function blob(ctx, cx, cy, rx, ry, rot = 0, seed = 1, n = 9) {
   ctx.closePath();
 }
 
-/** A matte stone seen from above, lit from the top left, with a soft shadow that sits it in the ground. */
+/** How many canvas pixels one unit of the context's current transform is (canvas shadows ignore the transform). */
+export const unitPx = (ctx) => {
+  const m = ctx.getTransform();
+  return Math.hypot(m.a, m.b);
+};
+
+/**
+ * A matte stone seen from above, lit from the top left. It sits in the ground: a short soft shadow that falls to the
+ * bottom right only (never a dark ring all round it) and a tight darker line where stone and ground meet. Drawn once
+ * into a still layer (it uses canvas shadows: not for anything drawn every frame).
+ */
 export function stone(ctx, cx, cy, rx, ry, rot, seed, tones, hc = false) {
-  // the shadow: soft, short, towards the bottom right
-  const g = ctx.createRadialGradient(cx + rx * 0.12, cy + ry * 0.2, Math.min(rx, ry) * 0.6, cx + rx * 0.12, cy + ry * 0.2, Math.max(rx, ry) * 1.28);
-  g.addColorStop(0, tones.shadow);
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(cx + rx * 0.12, cy + ry * 0.2, rx * 1.3, ry * 1.3, rot, 0, Math.PI * 2);
-  ctx.fill();
+  const k = unitPx(ctx);
+  const m = Math.min(rx, ry);
+  const R = Math.max(rx, ry);
+  ctx.save();
   ctx.beginPath();
   blob(ctx, cx, cy, rx, ry, rot, seed);
-  const body = ctx.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
+  ctx.fillStyle = tones.dark;
+  // the cast shadow
+  ctx.shadowColor = tones.shadow;
+  ctx.shadowBlur = m * 0.42 * k;
+  ctx.shadowOffsetX = m * 0.17 * k;
+  ctx.shadowOffsetY = m * 0.25 * k;
+  ctx.fill();
+  // where it touches the ground
+  ctx.shadowColor = tones.contact || tones.shadow;
+  ctx.shadowBlur = m * 0.1 * k;
+  ctx.shadowOffsetX = m * 0.035 * k;
+  ctx.shadowOffsetY = m * 0.06 * k;
+  ctx.fill();
+  ctx.restore();
+  // the body: one quiet tone that turns a little darker away from the light, no shine and no speckles
+  ctx.save();
+  ctx.beginPath();
+  blob(ctx, cx, cy, rx, ry, rot, seed);
+  ctx.clip();
+  const lx = cx - rx * 0.3;
+  const ly = cy - ry * 0.38;
+  const body = ctx.createRadialGradient(lx, ly, R * 0.15, lx, ly, R * 1.55);
   body.addColorStop(0, tones.light);
+  body.addColorStop(0.55, tones.mid || tones.light);
   body.addColorStop(1, tones.dark);
   ctx.fillStyle = body;
+  ctx.fillRect(cx - R * 1.3, cy - R * 1.3, R * 2.6, R * 2.6);
+  // a broad, soft top face
+  const tx = cx - rx * 0.14;
+  const ty = cy - ry * 0.18;
+  const top = ctx.createRadialGradient(tx, ty, 0, tx, ty, R * 0.8);
+  top.addColorStop(0, tones.top);
+  top.addColorStop(0.55, tones.top);
+  top.addColorStop(1, tones.top.replace(/[\d.]+\)$/, '0)'));
+  ctx.fillStyle = top;
+  ctx.beginPath();
+  blob(ctx, tx, ty, rx * 0.8, ry * 0.76, rot, seed + 3);
   ctx.fill();
+  ctx.restore();
   if (hc) {
+    ctx.beginPath();
+    blob(ctx, cx, cy, rx, ry, rot, seed);
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = tones.edge;
     ctx.stroke();
   }
-  // a soft top: lighter towards the top left
-  ctx.beginPath();
-  blob(ctx, cx - rx * 0.12, cy - ry * 0.14, rx * 0.7, ry * 0.66, rot, seed + 3);
-  ctx.fillStyle = tones.top;
-  ctx.fill();
 }

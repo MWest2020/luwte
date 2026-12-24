@@ -7,7 +7,7 @@
 // Reduced motion (the device's setting or Beweging "Stil"): nothing travels; a ring appears and fades where it is, the
 // fish stay where they are.
 
-export const MAX_RINGS = 8;
+export const MAX_RINGS = 6;
 export const RING_LIFE = 3.2; // s at speed 1
 export const RING_SPEED = 70; // CSS px a second at speed 1
 export const NOTE_GAP = 0.34; // s between two notes of one hand: never more than 3 a second
