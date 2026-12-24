@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
@@ -24,7 +24,7 @@
     <div id="scan" aria-hidden="true" hidden></div>
     <div id="veil" aria-hidden="true"></div>
   </div>
-  <div id="corner" aria-label="Begeleider: houd deze hoek drie seconden vast" data-step="0">
+  <div id="corner" aria-hidden="true" data-step="0">
     <svg viewBox="0 0 132 132" width="132" height="132" aria-hidden="true" focusable="false">
       <path class="arm" d="M90,20H112V42" pathLength="1"/>
       <path class="grow" d="M112,20H22" pathLength="1"/>
@@ -38,7 +38,7 @@
   <div class="lock-box">
     <p class="wordmark" aria-hidden="true">luwte</p>
     <h1 id="lock-title">Pincode</h1>
-    <p class="note" id="lock-note">Voor het scherm van de begeleider.</p>
+    <p class="note" id="lock-note" role="status">Voor het scherm van de begeleider.</p>
     <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <p class="sr" id="lock-count" aria-live="polite"></p>
     <div class="pad" role="group" aria-label="Cijfers">
@@ -76,13 +76,13 @@
         <span class="rl" id="l-geluid">Geluid</span>
         <div class="ctl">
           <button type="button" role="switch" class="sw" id="sound" aria-checked="true" aria-labelledby="l-geluid"><span>Aan</span><em aria-hidden="true"></em></button>
-          <label class="sl"><span>Hoogste volume <b id="volume-out">zacht</b></span><input type="range" id="volume" min="0" max="1" step="0.05"></label>
+          <div class="sl"><span><span id="l-volume">Hoogste volume</span> <b id="volume-out" aria-hidden="true">zacht</b></span><input type="range" id="volume" min="0" max="1" step="0.05" aria-labelledby="l-volume"></div>
         </div>
       </div>
       <div class="row">
         <span class="rl">Scherm</span>
         <div class="ctl">
-          <label class="sl"><span>Helderheid <b id="bright-out">gedempt</b></span><input type="range" id="brightness" min="0.5" max="1" step="0.05"></label>
+          <div class="sl"><span><span id="l-bright">Helderheid</span> <b id="bright-out" aria-hidden="true">gedempt</b></span><input type="range" id="brightness" min="0.5" max="1" step="0.05" aria-labelledby="l-bright"></div>
         </div>
       </div>
       <fieldset class="row">
@@ -121,9 +121,13 @@
           </div>
         </div>
         <div class="keys" id="key-row">
-          <div class="key"><span><span id="key1-name">Schakelaar</span>: <b id="key1-out">Spatie</b></span><button type="button" class="pill" id="key1-learn">Andere toets</button></div>
-          <div class="key" id="key2-box"><span>Schakelaar 2 (doet): <b id="key2-out">Enter</b></span><button type="button" class="pill" id="key2-learn">Andere toets</button></div>
+          <div class="key"><span><span id="key1-name">Schakelaar</span>: <b id="key1-out">Spatie</b></span><button type="button" class="pill" id="key1-learn" aria-label="Andere toets voor schakelaar 1">Andere toets</button></div>
+          <div class="key" id="key2-box"><span>Schakelaar 2 (doet): <b id="key2-out">Enter</b></span><button type="button" class="pill" id="key2-learn" aria-label="Andere toets voor schakelaar 2">Andere toets</button></div>
           <p class="note" id="learn-note" aria-live="assertive"></p>
+          <fieldset class="plain">
+            <legend class="lab">Een druk telt na</legend>
+            <div class="seg" data-key="accept"><label><input type="radio" name="accept" value="0"><span>Direct</span></label><label><input type="radio" name="accept" value="0.3"><span>0,3 s</span></label><label><input type="radio" name="accept" value="0.6"><span>0,6 s</span></label></div>
+          </fieldset>
         </div>
       </section>
       <section class="card" aria-labelledby="h-apparaat">
@@ -131,7 +135,7 @@
         <p class="note">Geldt voor alle profielen op deze tablet.</p>
         <button type="button" role="switch" class="sw" id="pin-on" aria-checked="false"><span>Pincode voor dit scherm</span><em aria-hidden="true"></em></button>
         <div id="pin-set" hidden>
-          <label class="pinfield"><span>Nieuwe pincode, 4 cijfers</span><input id="pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
+          <label class="pinfield"><span>Nieuwe pincode, 4 cijfers</span><input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
           <button type="button" class="pill" id="pin-save">Bewaar pincode</button>
           <p class="note" id="pin-note" aria-live="polite"></p>
         </div>

@@ -67,11 +67,47 @@ test('the switch key is a real control: learn another key on the carer screen', 
   await page.locator('#key1-learn').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('#learn-note')).toContainText('begeleider');
+  // Escape stopped the listening; listen again
+  await page.locator('#key1-learn').click();
   await page.keyboard.press('KeyJ');
   await expect(page.locator('#key1-out')).toHaveText('J');
   await page.locator('#resume').click();
   await page.keyboard.press('Space');
   expect((await state(page)).scene_.rings).toBe(0);
   await page.keyboard.press('j');
+  expect((await state(page)).scene_.rings).toBe(1);
+});
+
+test('two switches cannot be given the same key', async ({ page }) => {
+  await open(page, { access: 'twee' });
+  await holdCorner(page, 3600);
+  await page.locator('#key2-learn').click();
+  await page.keyboard.press('Space');
+  await expect(page.locator('#learn-note')).toContainText('al schakelaar 1');
+  await expect(page.locator('#key2-out')).toHaveText('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#key2-learn')).toHaveText('Andere toets');
+});
+
+test('the ring rests after two quiet rounds and a press wakes it', async ({ page }) => {
+  await open(page, { access: 'schakelaar', scanSeconds: 1.5, scene: 'zand' });
+  await expect.poll(async () => (await state(page)).scan.resting, { timeout: 25000 }).toBe(true);
+  await expect(page.locator('#scan')).toHaveClass(/resting/);
+  await page.keyboard.press('Space');
+  const s = await state(page);
+  expect(s.scan.resting).toBe(false);
+  expect(s.scene_.strokes).toBe(1);
+});
+
+test('acceptance time: a brief press does not count, a held one does', async ({ page }) => {
+  await open(page, { access: 'schakelaar', scanSeconds: 5, accept: 0.3 });
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(100);
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(400);
+  expect((await state(page)).scene_.rings).toBe(0);
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(450);
+  await page.keyboard.up('Space');
   expect((await state(page)).scene_.rings).toBe(1);
 });

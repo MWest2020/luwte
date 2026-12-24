@@ -80,6 +80,7 @@ test('Alles stil turns sound and motion off, and back', async ({ page }) => {
 
 test('the device back button does not leave the play screen', async ({ page }) => {
   await open(page);
+  await page.touchscreen.tap(500, 400); // the guard entry needs a user gesture first
   await page.goBack();
   await page.waitForTimeout(300);
   expect(page.url()).toContain('index.html');
@@ -130,4 +131,62 @@ test('the release of the hold does not press the button now under the finger', a
   await touch(page, 'touchEnd', []);
   await page.waitForTimeout(200);
   await expect(page.locator('#carer')).toBeVisible();
+});
+
+test('a carer visit that changes nothing of the scene keeps the player\'s sand', async ({ page }) => {
+  await open(page, { scene: 'zand' });
+  const { drag } = await import('./helpers.mjs');
+  await drag(page, [300, 450], [700, 420]);
+  await page.waitForTimeout(300);
+  const hash = () => page.evaluate(() => {
+    const c = document.querySelector('#fx');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let h = 0;
+    for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i]) >>> 0;
+    return h;
+  });
+  const before = await hash();
+  await holdCorner(page, 3600);
+  await page.locator('#volume').fill('0.7');
+  await page.locator('#resume').click();
+  await page.waitForTimeout(300);
+  expect(await hash()).toBe(before);
+});
+
+test('holding Escape with a pincode: the lock opens and stays open (key repeat does not close it)', async ({ page }) => {
+  await open(page, {}, { pin: '2468' });
+  await page.keyboard.down('Escape');
+  await page.waitForTimeout(3300);
+  // a real keyboard repeats while held
+  await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', repeat: true, bubbles: true })));
+  await page.keyboard.up('Escape');
+  await expect(page.locator('#lock')).toBeVisible();
+});
+
+test('the pincode switch is on only when a code is saved', async ({ page }) => {
+  await open(page);
+  await holdCorner(page, 3600);
+  await page.locator('#pin-on').click();
+  await expect(page.locator('#pin-on')).toHaveAttribute('aria-checked', 'false');
+  await page.locator('#pin-input').fill('1357');
+  await page.locator('#pin-input').press('Enter');
+  await expect(page.locator('#pin-on')).toHaveAttribute('aria-checked', 'true');
+  expect((await state(page)).device.pin).toBe('1357');
+});
+
+test('axe: no violations on the play screen', async ({ page }) => {
+  await open(page, { access: 'schakelaar' });
+  const r = await new AxeBuilder({ page }).include('#play').analyze();
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+});
+
+test('the carer header fits a 360 px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open(page);
+  await page.keyboard.down('Escape');
+  await page.waitForTimeout(3300);
+  await page.keyboard.up('Escape');
+  await expect(page.locator('#carer')).toBeVisible();
+  const over = await page.evaluate(() => document.querySelector('#carer').scrollWidth - document.querySelector('#carer').clientWidth);
+  expect(over).toBeLessThanOrEqual(0);
 });

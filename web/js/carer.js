@@ -24,7 +24,7 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
     const t = e.target;
     if (t.type === 'radio' && t.closest('[data-key]')) {
       const key = t.closest('[data-key]').dataset.key;
-      const v = key === 'session' || key === 'fade' ? Number(t.value) : t.value;
+      const v = key === 'session' || key === 'fade' || key === 'accept' ? Number(t.value) : t.value;
       if (key === 'fade') {
         patch({ fade: v });
         setSession({ ...session(), fade: v * 1000 });
@@ -89,31 +89,48 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
     render();
   });
 
-  // the switch key: the next key pressed becomes the switch (a USB switch interface sends a key)
+  // the switch key: the next key pressed becomes the switch (a USB switch interface sends a key). Pressing the button
+  // again, or Escape, stops listening; the two switches never share a key.
   for (const which of ['key1', 'key2']) {
     $(`#${which}-learn`).addEventListener('click', () => {
+      if (learning === which) {
+        stopLearning();
+        $('#learn-note').textContent = 'Niets veranderd.';
+        return;
+      }
       stopLearning();
       learning = which;
       $(`#${which}-learn`).classList.add('listening');
       $(`#${which}-learn`).textContent = 'Druk nu…';
-      $('#learn-note').textContent = 'Druk nu op de schakelaar of de toets.';
+      $('#learn-note').textContent = 'Druk nu op de schakelaar of de toets. Escape: stoppen.';
     });
   }
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!learning || el.hidden) return;
+      if (!learning || el.hidden || e.repeat) return;
       if (e.key === 'Tab') return; // keyboard users can still move away
       e.preventDefault();
       e.stopPropagation();
+      if (e.key === 'Escape') {
+        stopLearning();
+        $('#learn-note').textContent = 'Niets veranderd. Escape is voor de begeleider.';
+        return;
+      }
       if (S.RESERVED_KEYS.includes(e.code) || S.RESERVED_KEYS.includes(e.key)) {
         $('#learn-note').textContent = 'Die toets is voor de begeleider. Kies een andere.';
         return;
       }
       const which = learning;
-      patch({ [which]: { code: e.code || e.key, label: keyLabel(e) } });
+      const other = cur()[which === 'key1' ? 'key2' : 'key1'];
+      const key = { code: e.code || (e.key === ' ' ? 'Space' : e.key), label: keyLabel(e) };
+      if (cur().access === 'twee' && S.isKey(e, other)) {
+        $('#learn-note').textContent = `${key.label} is al schakelaar ${which === 'key1' ? 2 : 1}. Kies een andere.`;
+        return;
+      }
+      patch({ [which]: key });
       stopLearning();
-      $('#learn-note').textContent = `Bewaard: ${keyLabel(e)}.`;
+      $('#learn-note').textContent = `Bewaard: ${key.label}.`;
       $(`#${which}-learn`).focus();
       render();
     },
@@ -127,21 +144,21 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
     }
   }
 
-  // the device's pincode
+  // the device's pincode: the switch is on only when a code is saved (never "on" while nothing locks)
+  let pinOpen = false;
   $('#pin-on').addEventListener('click', () => {
-    const on = get().device.pin !== '' || !$('#pin-set').hidden;
-    if (on) {
+    if (get().device.pin !== '') {
       set(S.setPin(get(), ''), 'device');
-      $('#pin-set').hidden = true;
-      $('#pin-note').textContent = '';
+      pinOpen = false;
+      $('#pin-note').textContent = 'Geen pincode meer.';
     } else {
-      $('#pin-set').hidden = false;
-      $('#pin-input').value = '';
-      $('#pin-input').focus();
+      pinOpen = !pinOpen;
+      $('#pin-note').textContent = pinOpen ? 'Kies 4 cijfers en bewaar ze.' : '';
+      if (pinOpen) setTimeout(() => $('#pin-input').focus(), 0);
     }
     render();
   });
-  $('#pin-save').addEventListener('click', () => {
+  const savePin = () => {
     const v = $('#pin-input').value.trim();
     if (!/^\d{4}$/.test(v)) {
       $('#pin-note').textContent = 'Kies precies 4 cijfers.';
@@ -149,8 +166,16 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
     }
     set(S.setPin(get(), v), 'device');
     $('#pin-input').value = '';
+    pinOpen = false;
     $('#pin-note').textContent = 'Pincode bewaard voor dit apparaat.';
     render();
+  };
+  $('#pin-save').addEventListener('click', savePin);
+  $('#pin-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      savePin();
+    }
   });
 
   // the session
@@ -179,10 +204,12 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
     $('#sound').setAttribute('aria-checked', String(c.sound));
     $('#sound span').textContent = c.sound ? 'Aan' : 'Uit';
     $('#volume').value = String(c.volume);
+    $('#volume').style.setProperty('--fill', `${Math.round(c.volume * 100)}%`);
     $('#volume').disabled = !c.sound;
     $('#volume-out').textContent = c.sound ? volumeWord(c.volume) : 'uit';
     $('#volume').setAttribute('aria-valuetext', $('#volume-out').textContent);
     $('#brightness').value = String(c.brightness);
+    $('#brightness').style.setProperty('--fill', `${Math.round(((c.brightness - S.BRIGHT_MIN) / (1 - S.BRIGHT_MIN)) * 100)}%`);
     $('#bright-out').textContent = brightWord(c.brightness);
     $('#brightness').setAttribute('aria-valuetext', `${brightWord(c.brightness)}, ${Math.round(c.brightness * 100)} procent`);
     $('#all-still').setAttribute('aria-pressed', String(!c.sound && c.motion === 'stil'));
@@ -198,9 +225,9 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
     $('#key1-out').textContent = c.key1.label;
     $('#key2-out').textContent = c.key2.label;
     const pinOn = st.device.pin !== '';
-    $('#pin-on').setAttribute('aria-checked', String(pinOn || !$('#pin-set').hidden));
-    if (pinOn && $('#pin-note').textContent === '') $('#pin-note').textContent = 'Er is een pincode. Een nieuwe vervangt hem.';
-    if (pinOn) $('#pin-set').hidden = false;
+    $('#pin-on').setAttribute('aria-checked', String(pinOn));
+    $('#pin-set').hidden = !(pinOn || pinOpen);
+    $('#pin-save').textContent = pinOn ? 'Nieuwe pincode bewaren' : 'Bewaar pincode';
     const s = session();
     const left = minutesLeft(s, now());
     const ph = sessionLevel(s, now()).phase;
@@ -208,5 +235,14 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
       ph === 'ended' ? 'De sessie is afgelopen. Nog 10 minuten begint opnieuw.' : ph === 'fading' ? 'Het einde dooft nu uit.' : left === null ? 'Open: geen vast einde.' : `Nog ${left} min, daarna dooft het zacht uit.`;
   }
 
-  return { render };
+  /** On opening: nothing half done from an earlier visit. */
+  function open() {
+    pinOpen = false;
+    stopLearning();
+    $('#pin-note').textContent = get().device.pin ? 'Er is een pincode. Een nieuwe vervangt hem.' : '';
+    $('#learn-note').textContent = '';
+    render();
+  }
+
+  return { render, open };
 }

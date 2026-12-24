@@ -18,35 +18,62 @@ body {
 #stage .layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 #stage .sprite { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 50%; }
 #dim { position: absolute; inset: 0; background: #0b1216; opacity: 0; pointer-events: none; }
-#veil { position: absolute; inset: 0; background: #101a20; opacity: 0; pointer-events: none; }
+/* The end: dusk falls over the picture (opacity from main.js, at most 0.62). A deep dusk blue, not grey: the light things
+   (stones, sand) sink into it too. Sand is light, so its veil is a more saturated blue to still read as dusk. */
+#veil { position: absolute; inset: 0; background: #182442; opacity: 0; pointer-events: none; }
+#play[data-scene="zand"] #veil { background: #0E1B3E; }
 
-/* The scan ring: a soft ring of light that lies on the scene. From outside in: a wide glow, a light band, and a dark
-   inner edge that the light band alone could not give on light sand (measured at every zone, both contrasts and two
-   brightnesses: tests/e2e/scan-contrast.spec.mjs). The edge is at least 3 px of #3A2D19; it thins out softly inwards. */
+/* The scan ring: a ring of light that lies on the scene, not a selection outline. From outside in: a wide bloom, a
+   soft-edged light band, and on sand a dark inner edge, the shadow the light band alone cannot give on light sand
+   (measured at every zone, both contrasts and two brightnesses: tests/e2e/scan-contrast.spec.mjs). The edge is at
+   least 3 px and stays at full strength; all the light is scaled by --lift (main.js: 0.55 at the lowest brightness … 1)
+   and by --q (1, or less when the ring rests). The ring lies above #dim, so its contrast holds at every brightness. */
 #scan {
-  --band: 6px; --edge: 3px;
+  --band: 6px; --edge: 3px; --lift: 1; --q: 1; --g: 1;
+  --a: calc(var(--lift) * var(--q));
   position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none;
-  border: var(--band) solid #FFF3D6;
+  border: var(--band) solid rgba(255, 247, 226, calc(0.64 + 0.36 * var(--a)));
+  background: radial-gradient(closest-side, rgba(255, 250, 236, calc(0.3 * var(--a))) 50%, rgba(255, 250, 236, calc(0.14 * var(--a))) 92%);
   box-shadow:
-    0 0 0 1px rgba(58, 45, 25, 0.4),
-    0 0 18px 6px rgba(255, 248, 228, 0.78),
-    0 0 64px 24px rgba(255, 246, 222, 0.4),
-    inset 0 0 0 var(--edge) #3A2D19,
-    inset 0 0 7px calc(var(--edge) + 1px) rgba(58, 45, 25, 0.34),
-    inset 0 0 56px 8px rgba(255, 246, 224, 0.13);
-  transition: transform 1.1s cubic-bezier(.4, 0, .2, 1), width 1.1s cubic-bezier(.4, 0, .2, 1), height 1.1s cubic-bezier(.4, 0, .2, 1);
+    0 0 calc(14px * var(--g)) calc(4px * var(--g)) rgba(255, 252, 240, calc(0.95 * var(--a))),
+    0 0 calc(56px * var(--g)) calc(22px * var(--g)) rgba(255, 251, 236, calc(0.56 * var(--a) * var(--a))),
+    inset 0 0 0 var(--edge) #3D2D16,
+    inset 0 0 5px calc(var(--edge) + 1px) rgba(61, 45, 22, 0.42);
+  transition: transform 0.75s cubic-bezier(.4, 0, .2, 1), width 0.75s cubic-bezier(.4, 0, .2, 1), height 0.75s cubic-bezier(.4, 0, .2, 1);
   will-change: transform;
 }
 #scan.still { transition: none; animation: ringIn 0.6s ease-out; }
-@keyframes ringIn { from { opacity: 0; } to { opacity: 1; } }
-/* high contrast: a broader band and edge, less glow (the ring is a firm line, not a haze) */
+@keyframes ringIn { from { opacity: 0; } }
+/* resting (two idle rounds, until the next press): the same ring, its light and bloom at half; nothing moves */
+#scan.resting { --q: 0.6; --g: 0.5; animation: none; }
+/* on dark water the light band carries the contrast by itself: a thinner band, a small halo, no shadow edge to speak of */
+#play[data-scene="water"] #scan {
+  --band: 5px;
+  border-color: rgba(255, 243, 214, calc(0.32 + 0.58 * var(--a)));
+  background: none;
+  box-shadow:
+    0 0 calc(14px * var(--g)) calc(2px * var(--g)) rgba(255, 244, 218, calc(0.36 * var(--a))),
+    inset 0 0 0 1px rgba(8, 17, 22, 0.4),
+    inset 0 0 calc(20px * var(--g)) 1px rgba(255, 244, 218, calc(0.1 * var(--a)));
+}
+/* high contrast: a broader band and edge, less bloom (the ring is a firm line, not a haze) */
 body.hc #scan {
   --band: 8px; --edge: 4px;
+  border-color: rgba(255, 244, 218, calc(0.5 + 0.5 * var(--a)));
+  background: none;
   box-shadow:
     0 0 0 2px rgba(31, 24, 12, 0.85),
-    0 0 26px 8px rgba(255, 243, 214, 0.45),
+    0 0 calc(24px * var(--g)) calc(7px * var(--g)) rgba(255, 246, 222, calc(0.5 * var(--a))),
     inset 0 0 0 var(--edge) #2A2011,
     inset 0 0 6px calc(var(--edge) + 1px) rgba(42, 32, 17, 0.4);
+}
+body.hc #play[data-scene="water"] #scan {
+  --band: 7px;
+  border-color: rgba(255, 246, 224, calc(0.5 + 0.5 * var(--a)));
+  box-shadow:
+    0 0 0 1.5px rgba(4, 10, 13, 0.8),
+    0 0 calc(14px * var(--g)) calc(2px * var(--g)) rgba(255, 244, 218, calc(0.3 * var(--a))),
+    inset 0 0 0 2px rgba(4, 10, 13, 0.75);
 }
 
 /* The carer corner: a faint bracket 20 px in from the edges, an invisible hit area round it. Not an icon and not a
@@ -68,11 +95,18 @@ body.hc #corner:not([data-step="0"]) .grow, body.hc #corner:not([data-step="0"])
 
 /* ---------- sheets: the pincode and the carer screen ---------- */
 :root {
-  --paper: #EEE9DF; --card: #F8F5EE; --line: #D9D2C3; --ink: #1F2A30; --sub: #38444A; --mute: #5D666A;
-  --moss: #3F5139; --sel: #24323A; --clay: #8C4632; --soft: #E6E0D3; --track: #CFC7B6; --cream: #F6F1E6; --focus: #1d5f8a;
+  --paper: #E8E2D6; --card: #F4F0E7; --line: #D3CBBB; --ink: #1F2A30; --sub: #38444A; --mute: #5A6367;
+  --moss: #3F5139; --sel: #24323A; --clay: #8C4632; --soft: #E0D9CA; --track: #C8BFAD; --cream: #F6F1E6; --focus: #1d5f8a;
 }
 .sheet { position: fixed; inset: 0; overflow: auto; background: var(--paper); color: var(--ink); font-size: 17px; line-height: 1.3; z-index: 10; -webkit-tap-highlight-color: transparent; }
 :where(.sheet) button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; }
+/* A sheet does not cut in as bright paper over a dim scene: a cover in the scene's own tone lies on it and lifts in
+   0.4 s. A cover, not the sheet's own opacity: the sheet's text is at full contrast from the first frame. Coming from
+   the pincode (its four dots still filled) the carer screen follows paper on paper, so no cover then. */
+.sheet::after { content: ""; position: fixed; inset: 0; z-index: 5; pointer-events: none; background: #2B424F; animation: sheetIn 0.42s ease-out both; }
+#play[data-scene="zand"] ~ .sheet::after { background: #C6B99C; }
+#carer[data-from="lock"]::after { display: none; } /* from the pincode: paper to paper, no cover */
+@keyframes sheetIn { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
 .sheet :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .wordmark { margin: 0; color: var(--sub); font-size: 14px; font-weight: 500; letter-spacing: .3em; text-transform: lowercase; }
 .sheet h1 { font-size: 27px; line-height: 1.1; font-weight: 700; margin: 0; letter-spacing: -.01em; }
@@ -116,13 +150,13 @@ body.hc #corner:not([data-step="0"]) .grow, body.hc #corner:not([data-step="0"])
 .verder { background: var(--moss); color: var(--cream); padding-right: 22px; }
 .chev { flex: none; width: 11px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; margin-left: 4px; }
 
-.grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 16px; padding: 18px 24px 32px; align-items: start; }
+.grid { display: grid; grid-template-columns: 1.05fr 1.1fr 0.95fr; gap: 16px; padding: 18px 24px 32px; align-items: start; }
 .col { display: grid; gap: 16px; min-width: 0; }
 .card { background: var(--card); border-radius: 20px; padding: 18px 20px 20px; box-shadow: 0 1px 0 var(--line); min-width: 0; }
 .card h2 { font-size: 13.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--sub); margin: 0 0 6px; }
 .card > .note { margin-bottom: 6px; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.row { display: grid; grid-template-columns: 96px 1fr; gap: 8px 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 90px 1fr; gap: 8px 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
 .row:first-of-type { border-top: 0; padding-top: 8px; }
 .row:last-child { padding-bottom: 0; }
 .rl { font-weight: 700; font-size: 17px; padding: 0; float: left; }
@@ -138,14 +172,18 @@ fieldset.row > legend.rl { float: left; }
 .seg span { display: grid; place-items: center; min-height: 48px; border-radius: 10px; font-size: 15.5px; padding: 0 4px; color: var(--sub); white-space: nowrap; text-align: center; }
 .seg input:checked + span { background: var(--sel); color: var(--cream); font-weight: 700; }
 .seg input:focus-visible + span, .opts input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* (a fieldset paints from the middle of its legend, so the dividing line is the legend's own) */
+.keys fieldset .lab { width: 100%; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 .seg.pics span { min-height: 104px; gap: 8px; padding: 10px 8px; align-content: center; }
 /* the two scenes as small quiet pictures: the pond at dusk with one lily pad, raked sand round a stone */
 .pic { display: block; width: 84px; height: 54px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(31, 42, 48, 0.18); }
+.seg input:checked + span .pic { box-shadow: 0 0 0 2px rgba(246, 241, 230, 0.82); }
 .pic-water { background: radial-gradient(circle at 30% 68%, #5E6F53 0 8px, #4E5F47 8.5px 10px, transparent 10.5px), radial-gradient(circle at 78% 20%, rgba(214, 172, 130, .55), transparent 60%), linear-gradient(135deg, #27404E, #34525F); }
 .pic-zand { background: radial-gradient(circle at 56% 52%, #6E726B 0 7px, rgba(74, 58, 30, .35) 7.5px 8.5px, transparent 9px), repeating-radial-gradient(circle at 56% 52%, #D9CCB0 0 8px, #CBBD9E 9.5px 10.5px, #D9CCB0 12px); }
-.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.opts span { display: flex; flex-direction: column; justify-content: center; min-height: 60px; padding: 8px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--mute); font-size: 16px; line-height: 1.2; }
-.opts small { display: block; font-size: 13.5px; color: var(--sub); margin-top: 1px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 8px; }
+.opts label { display: flex; }
+.opts span { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 60px; padding: 8px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--mute); font-size: 15.5px; line-height: 1.2; }
+.opts small { display: block; font-size: 13.5px; color: var(--sub); margin-top: 2px; }
 .opts input:checked + span { background: var(--sel); color: var(--cream); box-shadow: none; font-weight: 700; }
 .opts input:checked + span small { color: #E6E0D3; font-weight: 400; }
 
@@ -154,7 +192,10 @@ fieldset.row > legend.rl { float: left; }
 .sl > span { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; color: var(--sub); }
 .sl b { color: var(--ink); font-weight: 700; }
 input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: transparent; accent-color: var(--sel); cursor: pointer; }
-input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--track); }
+/* Chromium and Safari have no filled part of their own: carer.js sets --fill (a percentage) on the input */
+input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--sel) var(--fill, 0%), var(--track) var(--fill, 0%)); }
+input[type="range"]:disabled::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--mute) var(--fill, 0%), var(--track) var(--fill, 0%)); }
+input[type="range"]:disabled::-moz-range-progress { background: var(--mute); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; margin-top: -13px; border-radius: 50%; background: var(--card); border: 3px solid var(--sel); }
 input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--track); }
 input[type="range"]::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--sel); }
@@ -169,12 +210,16 @@ input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); back
 .sw em::after { content: ""; position: absolute; top: 5px; left: 5px; width: 34px; height: 34px; border-radius: 50%; background: var(--card); transition: transform .2s; }
 .sw[aria-checked="true"] em { background: var(--moss); }
 .sw[aria-checked="true"] em::after { transform: translateX(30px); }
+/* on: a check on the knob, so the state is not carried by colour and place alone */
+.sw em::before { content: ""; position: absolute; z-index: 1; top: 16px; left: 45px; width: 14px; height: 8px; border-left: 3px solid var(--moss); border-bottom: 3px solid var(--moss); border-radius: 1px; transform: rotate(-45deg); opacity: 0; transition: opacity .2s; }
+.sw[aria-checked="true"] em::before { opacity: 1; }
 
 .always { display: flex; align-items: center; justify-content: space-between; font-size: 18px; padding: 6px 0 14px; border-bottom: 1px solid var(--line); margin: 0 0 12px; }
 .always b { font-weight: 700; }
 .always span { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--moss); }
 .always span::before { content: ""; width: 11px; height: 6px; border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: translateY(-2px) rotate(-45deg); }
 .step { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 4px; margin-top: 14px; border-top: 1px solid var(--line); }
+.step > span { min-width: 0; }
 .step small { display: block; font-size: 14px; color: var(--sub); }
 .stepper { display: flex; align-items: center; gap: 6px; flex: none; }
 .stepper button { width: 52px; height: 52px; border-radius: 14px; background: var(--soft); font-size: 26px; font-weight: 500; line-height: 1; }
@@ -198,9 +243,13 @@ input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); back
 }
 @media (max-width: 720px) {
   .sheet h1 { font-size: 24px; }
-  .bar { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 12px; }
+  /* the bar stays, but only its last row: scrolled, the title and the profiles slide away under the top edge and the two
+     big buttons remain (rows of fixed height, so the offset is known: 14 + 50 + 12 + 60 + 12, less 8 of air) */
+  .bar { top: -140px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 12px 10px; }
   .who, .profiles { grid-column: 1 / -1; }
-  .profiles { gap: 6px; padding: 0 8px 0 16px; font-size: 14.5px; }
+  .who { height: 50px; align-content: center; }
+  .profiles { gap: 6px; padding: 0 8px 0 16px; font-size: 14.5px; min-height: 0; height: 60px; }
+  .big { min-height: 56px; }
   .profiles > span { margin-right: auto; padding-right: 8px; }
   .chip[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--sel); }
   .big { font-size: 18px; padding: 0 16px; justify-content: center; }
@@ -213,9 +262,18 @@ input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); back
   .opts { grid-template-columns: 1fr; }
   .pad { grid-template-columns: repeat(3, 88px); }
 }
+@media (max-width: 379px) {
+  /* a narrow phone: the label takes two lines and the chips are 44 px, so all four fit */
+  .profiles { padding: 0 8px 0 14px; }
+  .profiles > span { white-space: normal; line-height: 1.15; padding-right: 4px; }
+  .chip { width: 44px; height: 44px; }
+  .chip svg { width: 26px; height: 26px; }
+  .big { font-size: 17px; padding: 0 12px; gap: 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   #scan { transition: none; }
   #corner .grow, #corner .arm { transition: none; }
-  .sw em, .sw em::after { transition: none; }
+  .sw em, .sw em::after, .sw em::before { transition: none; }
+  .sheet::after { display: none; }
   .lock-box.wrong .dots { animation: none; }
 }

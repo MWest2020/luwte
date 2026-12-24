@@ -14,7 +14,7 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const CELLS = 60000;
-export const RIDGE = 30; // design px between two raked lines
+export const RIDGE = 40; // design px between two raked lines (sparse: no pattern glare)
 export const RIDGE_H = 0.1; // the depth of a raked groove (sand units; its steepest step stays under T.DRY_SLOPE per cell)
 /** A raked line's profile at phase th: broad flat tops, a narrow soft groove (not a fine high-contrast stripe). */
 export const groove = (th) => {
@@ -25,7 +25,7 @@ const SHH_GAP = 420; // ms
 
 // Stones [x, y, rx, ry, turn, seed, zone radius] in design units.
 const L = {
-  land: [[205, 212, 44, 36, 0.3, 2, 104], [640, 175, 30, 24, -0.2, 4, 76], [1055, 235, 54, 42, 0.2, 6, 84], [368, 602, 38, 34, -0.5, 9, 122], [878, 570, 52, 38, 0.1, 11, 156]],
+  land: [[205, 212, 44, 36, 0.3, 2, 104], [640, 175, 30, 24, -0.2, 4, 76], [1055, 235, 54, 42, 0.2, 6, 104], [368, 602, 38, 34, -0.5, 9, 122], [878, 570, 52, 38, 0.1, 11, 156]],
   port: [[110, 175, 34, 28, 0.3, 2, 82], [285, 330, 28, 22, -0.2, 4, 70], [120, 520, 36, 30, 0.1, 9, 92], [270, 700, 40, 32, 0.2, 11, 96]],
 };
 
@@ -117,7 +117,7 @@ export function createZand() {
   let zones = [];
   let fx = null;
   const arcs = []; // switch presses: [{ s, r, a0, a1, t, dur, done }]
-  const nextArc = new Map(); // stone -> { a, ring }
+  const nextArc = new Map(); // stone -> presses so far
   let moved = false;
   let strokes = 0; // how many answers the sand gave (tests)
 
@@ -221,11 +221,14 @@ export function createZand() {
   function act(i, motion) {
     const k = i % stones.length;
     const so = stones[k];
-    const nx = nextArc.get(k) || { a: -Math.PI / 2, ring: 0 };
+    // press j: the j-th half circle; two halves make a ring, the rings step outwards and stay inside the stone's zone
+    const j = nextArc.get(k) || 0;
+    nextArc.set(k, j + 1);
     const inner = Math.max(so.rx, so.ry) * 1.15;
-    const r = inner + RIDGE * (0.5 + (nx.ring % 3)) * 1.0;
-    const arc = { k, r, a0: nx.a, a1: nx.a + Math.PI, t: 0, dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed), last: null };
-    nextArc.set(k, { a: nx.a + Math.PI, ring: nx.a + Math.PI >= Math.PI * 1.5 ? nx.ring + 1 : nx.ring });
+    const rings = Math.max(1, Math.floor((so.zone - inner) / RIDGE - 0.3));
+    const r = inner + RIDGE * (0.5 + (Math.floor(j / 2) % rings));
+    const a0 = -Math.PI / 2 + (j % 2) * Math.PI;
+    const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
     arcs.push(arc);
     strokes++;
     if (motion.reduced) stepArc(arc, 1);

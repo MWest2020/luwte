@@ -125,3 +125,25 @@ test('contrast: the scan ring edge against the scenes, at every contrast and the
     for (const w of water) assert.ok(ratio(k(band), k(w)) >= 3, `band on water ${ratio(k(band), k(w)).toFixed(2)}`);
   }
 });
+
+test('scan: after two quiet rounds the ring rests; a press wakes it', async () => {
+  const { IDLE_ROUNDS } = await import('../../web/js/scan.js');
+  const s = createScan(3, 1.5);
+  for (let k = 0; k < IDLE_ROUNDS * 3; k++) scanTick(s, 1.5);
+  assert.equal(s.resting, true);
+  assert.equal(scanTick(s, 10), false, 'resting: no travel');
+  scanActed(s);
+  assert.equal(s.resting, false);
+  assert.equal(scanTick(s, 1.5), true);
+});
+
+test('settings: the two switches never share a key; Android space and enter match', () => {
+  const st = S.update(S.load(mem()), { key1: { code: 'KeyJ', label: 'J' }, key2: { code: 'KeyJ', label: 'J' } });
+  const c = S.current(st);
+  assert.notEqual(c.key1.code, c.key2.code);
+  assert.ok(S.isKey({ code: '', key: ' ' }, { code: 'Space' }));
+  assert.ok(S.isKey({ code: '', key: 'Enter' }, { code: 'Enter' }));
+  assert.ok(!S.isKey({ code: 'KeyK', key: 'k' }, { code: 'KeyJ' }));
+  assert.equal(S.current(S.update(st, { accept: 0.3 })).accept, 0.3);
+  assert.equal(S.current(S.update(st, { accept: 5 })).accept, 0);
+});

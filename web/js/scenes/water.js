@@ -17,7 +17,7 @@ const L = {
   land: {
     pads: [[884, 176, 62, 3.58], [300, 580, 68, -0.7], [980, 262, 38, 1.4], [700, 690, 48, 2.2], [150, 420, 40, 0.4]],
     fish: [[600, 450], [880, 520], [420, 300], [740, 330]],
-    zones: [[560, 190, 120], [320, 420, 130], [660, 450, 130], [980, 470, 125], [560, 660, 120]],
+    zones: [[560, 190, 120], [300, 360, 120], [660, 450, 130], [980, 470, 125], [560, 660, 120]],
     banks: [
       ['M0,0L430,0C400,70 330,96 250,150C160,210 110,300 0,340Z', 'M0,0L360,0C330,52 270,74 200,120C130,166 90,240 0,272Z'],
       ['M1280,800L1280,500C1200,548 1160,632 1070,690C990,740 930,760 890,800Z', 'M1280,800L1280,560C1220,600 1190,668 1110,722C1050,762 1000,780 975,800Z'],
@@ -162,18 +162,15 @@ export function createWater() {
     ctx.fillRect(0, 0, w, h);
   }
 
-  // A loose clump of reeds: each stem [where it leaves the ground (across and along the clump), its lean, length, bend, width,
-  // colour, seed head (0 or its length)]. They start apart, bend both ways and differ in length: a clump, not a fan.
+  // A small clump of reeds: a few broad blades, each [where it leaves the ground (across and along the clump), its lean,
+  // length, bend, width, colour, seed head (0 or its length)]. Few and thick on purpose: thin stems read as scribbles
+  // from above. They start apart, bend both ways and differ in length: a clump, not a fan.
   const STEMS = [
-    [-22, 10, -0.46, 84, 0.1, 2.4, '#3A4735', 0],
-    [-19, 4, -0.2, 150, 0.16, 3.2, '#3A4735', 0],
-    [16, -4, 0.22, 172, -0.14, 3.4, '#3A4735', 0],
-    [-8, 0, 0.02, 214, 0.06, 3.6, '#46553E', 0],
-    [6, 4, -0.07, 178, -0.05, 3.2, '#4F5F43', 26],
-    [-13, 2, 0.11, 138, 0.04, 2.8, '#5D6C49', 22],
-    [12, 8, 0.34, 122, 0.22, 2.4, '#8C9066', 0],
-    [-3, 10, -0.36, 112, -0.2, 2.2, '#9A9A6C', 0],
-    [2, 0, 0.15, 94, 0.18, 2, '#A5A274', 0],
+    [-17, 6, -0.36, 118, 0.12, 8, '#36432F', 0],
+    [15, -2, 0.27, 146, -0.1, 9, '#3D4B35', 0],
+    [-6, 0, 0.03, 204, 0.05, 9.5, '#46553E', 30],
+    [7, 5, -0.12, 166, -0.05, 8.5, '#53633F', 26],
+    [0, 9, 0.44, 100, 0.15, 7, '#7E8658', 0],
   ];
 
   /** A clump of reeds from (x, y), leaning along angle a: once as a soft shadow on the water, once as itself. */
@@ -181,34 +178,41 @@ export function createWater() {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(sc, sc);
+    ctx.lineJoin = 'round';
     for (const pass of [0, 1]) {
       ctx.save();
       if (pass === 0) ctx.translate(6, 9);
       ctx.rotate(a);
       for (const [off, x0, lean, len, bend, wd, c, head] of STEMS) {
-        // from the ground (0, off) to the tip, bowed sideways; a blade that thins to a point
+        // from the ground (0, off) to the tip, bowed sideways: a blade, broadest a third up, that thins to a point
         const tx = x0 + Math.cos(lean) * len;
         const ty = off + Math.sin(lean) * len;
         const mx = (x0 + tx) / 2 - Math.sin(lean) * bend * len;
         const my = (off + ty) / 2 + Math.cos(lean) * bend * len;
         const nx = -Math.sin(lean) * wd * 0.5;
         const ny = Math.cos(lean) * wd * 0.5;
-        ctx.fillStyle = pass === 0 ? 'rgba(12,22,28,0.2)' : c;
         ctx.beginPath();
-        ctx.moveTo(x0 - nx, off - ny);
-        ctx.quadraticCurveTo(mx - nx * 0.8, my - ny * 0.8, tx, ty);
-        ctx.quadraticCurveTo(mx + nx * 0.8, my + ny * 0.8, x0 + nx, off + ny);
+        ctx.moveTo(x0 - nx * 0.7, off - ny * 0.7);
+        ctx.quadraticCurveTo(mx - nx * 1.15, my - ny * 1.15, tx, ty);
+        ctx.quadraticCurveTo(mx + nx * 1.15, my + ny * 1.15, x0 + nx * 0.7, off + ny * 0.7);
         ctx.closePath();
+        if (pass === 1 && hc) {
+          // high contrast: a dark seam round each blade, so the light shoreline passes cleanly behind it
+          ctx.strokeStyle = 'rgba(6,13,17,0.7)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+        ctx.fillStyle = pass === 0 ? 'rgba(12,22,28,0.22)' : c;
         ctx.fill();
         if (!head) continue;
         // a seed head: a short brown spindle a little below the tip, along the stem there
-        const t = 0.86;
+        const t = 0.84;
         const hx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * tx;
         const hy = (1 - t) * (1 - t) * off + 2 * (1 - t) * t * my + t * t * ty;
         const dir = Math.atan2(ty - my, tx - mx);
-        ctx.fillStyle = pass === 0 ? 'rgba(12,22,28,0.2)' : '#6F553C';
+        ctx.fillStyle = pass === 0 ? 'rgba(12,22,28,0.22)' : '#6F553C';
         ctx.beginPath();
-        ctx.ellipse(hx, hy, head / 2, 3.6, dir, 0, TAU);
+        ctx.ellipse(hx, hy, head / 2, 5.2, dir, 0, TAU);
         ctx.fill();
       }
       ctx.restore();
@@ -319,10 +323,17 @@ export function createWater() {
   // ---------- input ----------
 
   /** A new hand at (x, y): a ring. Returns the note to play. */
+  let faint = false; // after the session's end: a touch still answers, very faintly
+  function touchAt(x, y, big) {
+    const n = pondTouch(pond, x, y, big);
+    pond.rings[pond.rings.length - 1].faint = faint;
+    return n;
+  }
+
   function down(hand) {
     hand.walked = 0;
     hand.lastRing = hand.t;
-    return { note: pondTouch(pond, hand.x, hand.y, hand.big), vol: hand.big ? 0.7 : 0.55 };
+    return { note: touchAt(hand.x, hand.y, hand.big), vol: hand.big ? 0.7 : 0.55 };
   }
 
   /** A hand moved: another ring every so often (never more than 3 a second). */
@@ -331,7 +342,7 @@ export function createWater() {
     if (hand.walked > 140 && hand.t - hand.lastRing > NOTE_GAP * 1000) {
       hand.walked = 0;
       hand.lastRing = hand.t;
-      return { note: pondTouch(pond, hand.x, hand.y, hand.big), vol: 0.4 };
+      return { note: touchAt(hand.x, hand.y, hand.big), vol: 0.4 };
     }
     return null;
   }
@@ -411,7 +422,7 @@ export function createWater() {
       const t = r.age / life;
       const fade = (1 - t) * (1 - t);
       const appear = clamp(r.age / 0.25, 0, 1); // a soft start, never a flash
-      const a = look.crestA * fade * appear;
+      const a = look.crestA * fade * appear * (r.faint ? 0.35 : 1);
       if (motion.reduced) {
         // nothing travels: three still crests that fade where they are
         for (const [rr, o] of [[24, 1], [44, 0.7], [66, 0.45]]) crest(ctx, r.x, r.y, rr * (r.big ? 1.3 : 1), a * o, wd * 0.9);
@@ -440,6 +451,7 @@ export function createWater() {
     step,
     draw,
     zones: () => zones,
+    quiet: (v) => (faint = !!v),
     state: () => ({ rings: pond.rings.length, ringsAt: pond.rings.map((r) => ({ x: Math.round(r.x), y: Math.round(r.y) })), fish: pond.fish.map((f) => ({ x: f.x, y: f.y })), pads: pond.pads.length }),
   };
 }

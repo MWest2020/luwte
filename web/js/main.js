@@ -47,7 +47,9 @@ const now = () => performance.now() + clockSkip;
 let session = createSession(cur().session, cur().fade, now());
 let shown = 1; // the level on screen, easing to the session's (no jumps, also when the carer adds time)
 let scan = null;
-let lastSwitch = -Infinity;
+const lastSwitch = { key1: -Infinity, key2: -Infinity, kb: -Infinity }; // per switch: a bounce of one never eats the other
+let sceneSig = ''; // what the scene was built with: a carer visit that changes none of it keeps the player's sand
+let audioLevel = -1;
 const hands = new Map(); // hand id -> { id, x, y, big, t, pts: Map(pointerId -> {x, y}) }
 const pointerHand = new Map(); // pointerId -> hand id
 let raf = 0;
@@ -60,14 +62,17 @@ const costs = [];
 function motion() {
   const m = S.motionOf(cur().motion, prefersReduced());
   if (m.reduced) return m;
-  // the gentle end: everything slows with the fade
-  return { reduced: shown < 0.02, speed: m.speed * Math.max(0.1, shown) };
+  // the gentle end: everything slows with the fade, and is still once it has ended
+  if (sessionLevel(session, now()).phase === 'ended' && shown < 0.02) return { reduced: true, speed: 0 };
+  return { reduced: false, speed: m.speed * Math.max(0.1, shown) };
 }
 
 function applyLook() {
   const c = cur();
   document.body.classList.toggle('hc', c.contrast === 'hoog');
   dim.style.opacity = String(Math.round((1 - c.brightness) * 100) / 100);
+  // the scan ring lies above the dimming (its contrast must hold at every brightness) but its light dims with it
+  scanEl.style.setProperty('--lift', String(Math.round((0.55 + 0.45 * ((c.brightness - S.BRIGHT_MIN) / (1 - S.BRIGHT_MIN))) * 100) / 100));
   play.dataset.scene = c.scene;
   const label = c.scene === 'water' ? 'Water: een vijver in de avond, van boven gezien. Raak het water aan.' : 'Zand: geharkt zand rond stenen, van boven gezien. Raak het zand aan.';
   stage.setAttribute('aria-label', label);
@@ -78,9 +83,34 @@ function soundLevel() {
   return c.sound && carerShut() ? c.volume * shown : 0;
 }
 
-function useScene(name) {
+/** The sound's level, passed on only when it changed (not 60 automation events a second). */
+function setAudio() {
+  const v = Math.round(soundLevel() * 200) / 200;
+  if (v !== audioLevel) {
+    audioLevel = v;
+    audio.setLevel(v);
+  }
+}
+
+/** Show a scene. A new one (another scene, contrast, busyness or profile) starts fresh; else the player's sand stays. */
+function useScene(name, fresh = true) {
+  const c = cur();
+  const sig = [name, c.contrast, c.busy, state.device.profile].join('|');
+  if (!fresh && sig === sceneSig && scene) {
+    newScan();
+    applyLook();
+    return;
+  }
+  sceneSig = sig;
   scene = scenes[name] || scenes.water;
   layout(true);
+}
+
+function newScan() {
+  const c = cur();
+  const same = scan && c.access !== 'geen' && scan.auto === (c.access === 'schakelaar') && scan.step === c.scanSeconds;
+  if (!same) scan = c.access === 'geen' ? null : createScan(scene.zones().length, c.scanSeconds, c.access === 'schakelaar');
+  placeScan(true);
 }
 
 function layout(force = false) {
@@ -105,8 +135,8 @@ function layout(force = false) {
     fx.height = Math.round(r.height * k);
   }
   scene.resize(r.width, r.height, { busy: c.busy, contrast: c.contrast, base, fx, top, under, over, baseScale: ks, fxScale: k, spriteScale: dpr });
-  scan = c.access === 'geen' ? null : createScan(scene.zones().length, c.scanSeconds, c.access === 'schakelaar');
-  placeScan(true);
+  scan = null;
+  newScan();
   scene.draw(fx.getContext('2d'), motion());
   schedule();
 }
@@ -120,6 +150,9 @@ function placeScan(jump = false) {
   }
   const z = scene.zones()[scan.i];
   scanEl.hidden = false;
+  // the glide takes at most a quarter of a step, so the ring is never between two places when a press comes
+  scanEl.style.transitionDuration = `${Math.min(0.9, scan.step * 0.25).toFixed(2)}s`;
+  scanEl.classList.toggle('resting', !!scan.resting);
   const still = jump || motion().reduced;
   scanEl.classList.toggle('still', still);
   if (still) {
@@ -156,9 +189,9 @@ function letGo() {
 stage.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   audio.unlock();
-  audio.setLevel(soundLevel());
+  setAudio();
   wakeLock();
-  if (ended()) return;
+  guardBack();
   const p = pointOf(e);
   const big = e.width >= PALM || e.height >= PALM;
   const id = handFor(hands, p.x, p.y, handRadius(size.w, size.h));
@@ -173,7 +206,10 @@ stage.addEventListener('pointerdown', (e) => {
   const h = { id: e.pointerId, x: p.x, y: p.y, big, t: now(), pts: new Map([[e.pointerId, p]]) };
   hands.set(h.id, h);
   pointerHand.set(e.pointerId, h.id);
-  sound(scene.down(h));
+  // after the end the scene still answers, very faintly and without a sound: nothing is ever dead to the touch
+  scene.quiet?.(ended());
+  const ev = scene.down(h);
+  if (!ended()) sound(ev);
   schedule();
 });
 
@@ -190,7 +226,8 @@ window.addEventListener('pointermove', (e) => {
   h.x = c.x;
   h.y = c.y;
   h.t = now();
-  if (!ended()) sound(scene.move(h, dx, dy));
+  const ev = scene.move(h, dx, dy);
+  if (!ended()) sound(ev);
   schedule();
 });
 
@@ -219,8 +256,11 @@ stage.addEventListener('contextmenu', (e) => e.preventDefault());
 function switchAct() {
   if (!scan || ended()) return;
   audio.unlock();
-  audio.setLevel(soundLevel());
+  setAudio();
+  guardBack();
+  const wasResting = scan.resting;
   scanActed(scan);
+  if (wasResting) placeScan();
   sound(scene.act(scan.i, motion()));
   say();
   schedule();
@@ -235,10 +275,17 @@ function switchMove(d) {
 
 let escAt = 0;
 let escTimer = 0;
+const accepting = new Map(); // key code -> timer: a press counts once held for the carer's acceptance time
+window.addEventListener('blur', () => {
+  clearTimeout(escTimer);
+  for (const t of accepting.values()) clearTimeout(t);
+  accepting.clear();
+});
 window.addEventListener('keydown', (e) => {
   if (!carerShut()) return;
   if (e.key === 'Escape' || e.code === 'Escape') {
-    // the carer's way in from a keyboard: hold Escape for three seconds
+    // the carer's way in from a keyboard: hold Escape for three seconds (never leaves full screen)
+    e.preventDefault();
     if (!e.repeat) {
       escAt = now();
       clearTimeout(escTimer);
@@ -248,37 +295,46 @@ window.addEventListener('keydown', (e) => {
   }
   const c = cur();
   if (c.access === 'geen' || !scan) return;
-  if (e.repeat) {
-    e.preventDefault();
-    return;
+  let which = null;
+  if (c.access === 'schakelaar') which = S.isKey(e, c.key1) ? 'key1' : null;
+  else if (c.access === 'twee') which = S.isKey(e, c.key1) ? 'key1' : S.isKey(e, c.key2) ? 'key2' : null;
+  else if (c.access === 'toetsenbord') {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') which = 'next';
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') which = 'prev';
+    else if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') which = 'kb';
   }
-  const t = now();
-  const is = (k) => e.code === k.code || e.key === k.code;
-  let handled = true;
-  if (c.access === 'schakelaar') {
-    if (is(c.key1)) bounce(t) || switchAct();
-    else handled = false;
-  } else if (c.access === 'twee') {
-    if (is(c.key1)) bounce(t) || switchMove(1);
-    else if (is(c.key2)) bounce(t) || switchAct();
-    else handled = false;
-  } else if (c.access === 'toetsenbord') {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') switchMove(1);
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') switchMove(-1);
-    else if (e.code === 'Space' || e.key === 'Enter' || e.key === ' ') bounce(t) || switchAct();
-    else handled = false;
-  }
-  if (handled) e.preventDefault();
+  if (!which) return;
+  e.preventDefault();
+  if (e.repeat) return; // a held switch is one press
+  guardBack();
+  if (which === 'next' || which === 'prev') return switchMove(which === 'next' ? 1 : -1);
+  const run = () => {
+    const t = now();
+    if (t - lastSwitch[which] < SWITCH_DEBOUNCE) return; // a bounce or a tremor
+    lastSwitch[which] = t;
+    if (c.access === 'twee' && which === 'key1') switchMove(1);
+    else switchAct();
+  };
+  const ms = (c.access === 'toetsenbord' ? 0 : c.accept) * 1000;
+  if (!ms) return run();
+  clearTimeout(accepting.get(e.code || e.key));
+  accepting.set(
+    e.code || e.key,
+    setTimeout(() => {
+      accepting.delete(e.code || e.key);
+      run();
+    }, ms),
+  );
 });
 window.addEventListener('keyup', (e) => {
   if (e.key === 'Escape' && now() - escAt < HOLD_MS) clearTimeout(escTimer);
+  // let go before the acceptance time: not a press
+  const t = accepting.get(e.code || e.key);
+  if (t) {
+    clearTimeout(t);
+    accepting.delete(e.code || e.key);
+  }
 });
-
-function bounce(t) {
-  if (t - lastSwitch < SWITCH_DEBOUNCE) return true;
-  lastSwitch = t;
-  return false;
-}
 
 /** For a screen reader: where the ring is (the play area has no words on screen). */
 function say() {
@@ -295,6 +351,8 @@ function holdStart(e) {
   e.preventDefault();
   e.stopPropagation();
   if (holding !== null) return;
+  // a resting palm is not a carer's finger: the corner takes one small touch, with no hand on the scene
+  if (e.width >= PALM || e.height >= PALM || hands.size) return;
   holding = e.pointerId;
   holdAt = performance.now();
   corner.setPointerCapture?.(e.pointerId);
@@ -347,6 +405,8 @@ function holdEnd(e) {
   else holdReset();
 }
 corner.addEventListener('pointerdown', holdStart);
+// a hand coming down on the scene while the corner is held: it was not a carer, stop
+stage.addEventListener('pointerdown', () => holding !== null && holdReset(), true);
 corner.addEventListener('pointerup', holdEnd);
 corner.addEventListener('pointercancel', holdEnd);
 corner.addEventListener('lostpointercapture', (e) => holdEnd(e));
@@ -359,12 +419,14 @@ const carerEl = $('#carer');
 const carerShut = () => lock.hidden && carerEl.hidden;
 let typed = '';
 let pinIdle = 0;
+let wrong = 0;
+let waitUntil = 0; // after three wrong codes, a short wait (no lockout)
 
 function openLock() {
   if (!carerShut()) return;
   letGo();
-  audio.setLevel(0);
-  if (!state.device.pin) return openCarer();
+  setAudio();
+  if (!state.device.pin) return openCarer('play');
   typed = '';
   showDots();
   lock.hidden = false;
@@ -388,26 +450,33 @@ lock.addEventListener('click', (e) => {
   if (!b) return;
   armPinIdle();
   if (b.id === 'lock-cancel') return backToPlay();
+  if (performance.now() < waitUntil) return;
   if (b.id === 'lock-del') typed = typed.slice(0, -1);
   else if (b.dataset.d && typed.length < 4) typed += b.dataset.d;
   showDots();
   if (typed.length === 4) {
     if (S.pinMatches(state, typed)) {
+      wrong = 0;
       lock.hidden = true;
       clearTimeout(pinIdle);
-      openCarer();
+      openCarer('lock');
     } else {
       typed = '';
       const box = lock.querySelector('.lock-box');
       box.classList.remove('wrong');
       void box.offsetWidth;
       box.classList.add('wrong');
-      $('#lock-note').textContent = 'Niet juist. Probeer opnieuw.';
+      wrong++;
+      if (wrong % 3 === 0) {
+        waitUntil = performance.now() + 10000;
+        $('#lock-note').textContent = 'Niet juist. Wacht even, over 10 seconden kan het weer.';
+      } else $('#lock-note').textContent = 'Niet juist. Probeer opnieuw.';
       setTimeout(showDots, 300);
     }
   }
 });
 lock.addEventListener('keydown', (e) => {
+  if (e.repeat) return; // the Escape held to open this must not close it again
   if (/^\d$/.test(e.key)) lock.querySelector(`[data-d="${e.key}"]`)?.click();
   else if (e.key === 'Backspace') $('#lock-del').click();
   else if (e.key === 'Escape') backToPlay();
@@ -428,11 +497,12 @@ const carer = createCarer({
   resume: () => backToPlay(),
 });
 
-function openCarer() {
+function openCarer(from = 'play') {
+  carerEl.dataset.from = from;
   stopLoop();
   letGo();
-  audio.setLevel(0);
-  carer.render();
+  setAudio();
+  carer.open();
   carerEl.hidden = false;
   play.inert = true;
   $('#carer-title').focus();
@@ -453,8 +523,8 @@ function backToPlay() {
   play.inert = false;
   $('#lock-note').textContent = 'Voor het scherm van de begeleider.';
   applyLook();
-  useScene(cur().scene);
-  audio.setLevel(soundLevel());
+  useScene(cur().scene, false);
+  setAudio();
   schedule();
 }
 
@@ -485,8 +555,10 @@ function frame(t) {
   const lv = sessionLevel(session, now()).level;
   shown += (lv - shown) * Math.min(1, dt * (lv > shown ? 0.6 : 3));
   if (Math.abs(lv - shown) < 0.001) shown = lv;
-  veil.style.opacity = String(Math.round((1 - shown) * 0.5 * 1000) / 1000);
-  audio.setLevel(soundLevel());
+  // dusk over the scene: light sand needs a little more of it to read as evening
+  veil.style.opacity = String(Math.round((1 - shown) * (scene.name === 'zand' ? 0.74 : 0.62) * 1000) / 1000);
+  scanEl.style.opacity = String(Math.round(shown * 100) / 100); // the ring fades with the session and is gone at the end
+  setAudio();
   const m = motion();
   let more = scene.step(dt, [...hands.values()], m);
   scene.draw(fx.getContext('2d'), m);
@@ -498,9 +570,17 @@ function frame(t) {
   while (costs.length && t - costs[0][0] > 2000) costs.shift();
   frames.push(t);
   while (frames.length && t - frames[0] > 2000) frames.shift();
-  more = more || hands.size > 0 || (scan && scan.auto) || shown !== lv || lv < 1;
-  if (more && !(ended() && shown === 0 && !hands.size)) raf = requestAnimationFrame(frame);
+  const fin = ended() && shown === 0;
+  more = more || hands.size > 0 || (!fin && ((scan && scan.auto && !scan.resting) || shown !== lv || lv < 1));
+  if (more) raf = requestAnimationFrame(frame);
 }
+
+// A still scene sleeps; the session's end must still come: look once a second whether the fade has begun.
+setInterval(() => {
+  if (!running() || raf) return;
+  const lv = sessionLevel(session, now()).level;
+  if (lv !== shown) schedule();
+}, 1000);
 
 function stats() {
   const span = frames.length > 1 ? frames[frames.length - 1] - frames[0] : 0;
@@ -535,9 +615,21 @@ async function wakeLock() {
 window.addEventListener('resize', () => layout());
 document.addEventListener('visibilitychange', () => (visible() ? schedule() : stopLoop()));
 window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => layout(true));
-// The device's back button never leaves the play screen.
-history.pushState({ luwte: 1 }, '');
-window.addEventListener('popstate', () => history.pushState({ luwte: 1 }, ''));
+// The device's back button never leaves the play screen. The guard entry is pushed on the first touch or key (browsers
+// skip entries pushed without a user gesture). Back on the carer screen or the pincode closes it; back on the play
+// screen goes to the pincode when there is one, and otherwise stays (a player's stray edge swipe must not open the
+// carer screen).
+let guarded = false;
+function guardBack() {
+  if (guarded) return;
+  guarded = true;
+  history.pushState({ luwte: 1 }, '');
+}
+window.addEventListener('popstate', () => {
+  history.pushState({ luwte: 1 }, '');
+  if (!carerShut()) backToPlay();
+  else if (state.device.pin) openLock();
+});
 
 if ('serviceWorker' in navigator && !TEST && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -557,7 +649,7 @@ if (TEST) {
     state: () => ({
       scene: scene.name,
       hands: hands.size,
-      scan: scan ? { i: scan.i, n: scan.n, auto: scan.auto } : null,
+      scan: scan ? { i: scan.i, n: scan.n, auto: scan.auto, resting: scan.resting } : null,
       zones: scene.zones(),
       session: { ...sessionLevel(session, now()), shown },
       carer: !carerEl.hidden,

@@ -33,7 +33,10 @@ export const DEFAULTS = Object.freeze({
   key2: { code: 'Enter', label: 'Enter' },
   session: 20,
   fade: 60,
+  accept: 0,
 });
+/** How long a switch must stay down before the press counts (s): for a tremor or an accidental brush. */
+export const ACCEPTS = Object.freeze([0, 0.3, 0.6]);
 
 const pick = (v, list, d) => (list.includes(v) ? v : d);
 const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, Number(v))) : d);
@@ -52,11 +55,27 @@ export function cleanProfile(p = {}) {
     busy: pick(p.busy, BUSY, d.busy),
     access: pick(p.access, ACCESS, d.access),
     scanSeconds: p.scanSeconds === undefined ? d.scanSeconds : clampScan(p.scanSeconds),
-    key1: keyOk(p.key1, d.key1),
-    key2: keyOk(p.key2, d.key2),
+    ...keysOk(keyOk(p.key1, d.key1), keyOk(p.key2, d.key2)),
     session: pick(Number(p.session), LENGTHS, d.session),
     fade: pick(Number(p.fade), FADES, d.fade),
+    accept: pick(Number(p.accept), ACCEPTS, d.accept),
   };
+}
+
+/** Two switches never share a key (else the second could never be reached): switch 2 falls back to the other default. */
+function keysOk(key1, key2) {
+  if (key1.code !== key2.code) return { key1, key2 };
+  const alt = [DEFAULTS.key2, DEFAULTS.key1].find((k) => k.code !== key1.code);
+  return { key1, key2: { ...alt } };
+}
+
+/** Whether a key event is this switch key (Android switch interfaces may send key ' ' with an empty code). */
+export function isKey(e, k) {
+  if (e.code && e.code === k.code) return true;
+  if (e.key === k.code) return true;
+  if (k.code === 'Space' && e.key === ' ') return true;
+  if ((k.code === 'Enter' || k.code === 'NumpadEnter') && e.key === 'Enter') return true;
+  return false;
 }
 
 const pinOk = (p) => (typeof p === 'string' && /^\d{4}$/.test(p) ? p : '');
