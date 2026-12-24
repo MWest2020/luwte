@@ -101,7 +101,7 @@ test('the device back button does not leave the play screen', async ({ page }) =
   await page.touchscreen.tap(500, 400); // the guard entry needs a user gesture first
   await page.goBack();
   await page.waitForTimeout(300);
-  expect(page.url()).toContain('index.html');
+  expect(new URL(page.url()).host).toBe('127.0.0.1:8091');
   expect((await state(page)).scene).toBe('water');
 });
 

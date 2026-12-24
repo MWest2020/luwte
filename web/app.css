@@ -13,6 +13,14 @@ body {
 /* ---------- play ---------- */
 #play { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #stage { position: absolute; inset: 0; }
+/* The first paint, before any script: the dusk water as a still picture (never a blank or black screen). */
+#play { background: radial-gradient(ellipse at 72% 20%, rgba(214, 172, 130, 0.3), transparent 60%), linear-gradient(135deg, #27404E, #34525F 55%, #2C4754); }
+#play[data-scene="zand"] { background: #d6c8ab; }
+/* Only if the app did not start within 4 s (or failed): a short note for the carer, top left, never in normal play. */
+.boot-note { position: fixed; left: 16px; top: 16px; right: 140px; z-index: 20; margin: 0; padding: 12px 16px; border-radius: 12px; background: #F4F0E7; color: #1F2A30; font: 16px/1.35 system-ui, sans-serif; opacity: 0; visibility: hidden; animation: bootNote 0.4s ease-out 4s forwards; }
+html[data-ready="1"] .boot-note { display: none; }
+html[data-boot="failed"] .boot-note { animation-delay: 0s; }
+@keyframes bootNote { to { opacity: 1; visibility: visible; } }
 #stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
 #play[data-scene="zand"] #fx { image-rendering: auto; }
 #stage .layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }

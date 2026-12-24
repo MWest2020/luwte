@@ -11,7 +11,7 @@ test('the service worker caches every file the app needs', () => {
   const sw = readFileSync(join(web, 'sw.js'), 'utf8');
   for (const f of walk(web)) {
     const r = relative(web, f);
-    if (['sw.js', '_headers'].includes(r)) continue;
+    if (['sw.js', '_headers', 'index.html'].includes(r)) continue; // index.html is cached as './' (Pages redirects /index.html)
     assert.ok(sw.includes(`'${r}'`), `${r} is not in sw.js FILES`);
   }
 });

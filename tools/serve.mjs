@@ -11,7 +11,13 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 http
   .createServer(async (req, res) => {
     try {
-      let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+      const u = new URL(req.url, 'http://x');
+      // as Cloudflare Pages does: /index.html (and /x/index.html) redirect to the directory, the query kept
+      if (u.pathname.endsWith('/index.html')) {
+        res.writeHead(308, { Location: u.pathname.slice(0, -'index.html'.length) + u.search });
+        return res.end();
+      }
+      let path = normalize(decodeURIComponent(u.pathname)).replace(/^(\.\.[/\\])+/, '');
       if (path.endsWith('/')) path += 'index.html';
       const file = join(root, path);
       if (!file.startsWith(root)) throw new Error('outside');

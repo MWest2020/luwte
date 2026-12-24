@@ -716,9 +716,16 @@ if ('serviceWorker' in navigator && !TEST && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-applyLook();
-useScene(cur().scene);
-document.documentElement.dataset.ready = '1';
+// Start. Nothing here waits for a gesture, for sound or for storage; if a scene fails to draw, the still dusk picture
+// stays and the carer gets a short note (index.html #boot-note), never a blank screen.
+try {
+  applyLook();
+  useScene(cur().scene);
+  document.documentElement.dataset.ready = '1';
+} catch (err) {
+  document.documentElement.dataset.boot = 'failed';
+  console.error('Luwte did not start', err);
+}
 
 if (TEST) {
   window.__luwte = {
