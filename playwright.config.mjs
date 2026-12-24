@@ -15,5 +15,5 @@ export default defineConfig({
     locale: 'nl-NL',
   },
   projects: [{ name: 'tablet-chromium', use: { browserName: 'chromium' } }],
-  webServer: { command: 'node tools/serve.mjs 8091', url: 'http://127.0.0.1:8091/index.html', reuseExistingServer: !process.env.CI },
+  webServer: { command: 'node tools/serve.mjs 8091', url: 'http://127.0.0.1:8091/', reuseExistingServer: !process.env.CI },
 });

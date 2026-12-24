@@ -1,8 +1,14 @@
-// Offline: the app's own files, cached at install, served from the cache first. No other requests are ever made.
-const VERSION = 'luwte-v0.1.0';
+// Offline use: the app's own files are cached at install. No other requests are ever made.
+//
+// - The page itself (a navigation) comes from the network first, so a new version is always picked up and a stale or
+//   broken cache can never keep the app from starting; offline (or after 3 s without an answer) the cached page is used.
+// - The other files come from the cache and are refreshed in the background.
+// - Cloudflare Access's own paths (/cdn-cgi/) are never touched, and a redirect (an expired Access session) is passed
+//   on as it is, so the browser can follow it to the login.
+// - VERSION changes with every release that changes a file (tests/unit/files.test.mjs checks the list).
+const VERSION = 'luwte-v0.2.0';
 const FILES = [
   './',
-  'index.html',
   'app.css',
   'manifest.webmanifest',
   'icon.svg',
@@ -22,7 +28,13 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // each file on its own: one that fails (a hiccup, an Access redirect) does not stop the others or the install
+  e.waitUntil(
+    caches
+      .open(VERSION)
+      .then((c) => Promise.all(FILES.map((f) => fetch(f, { cache: 'reload' }).then((r) => (r.ok && !r.redirected ? c.put(f, r) : null)).catch(() => null))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -34,10 +46,32 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+const timeout = (ms) => new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms));
+
 self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  const req = e.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/cdn-cgi/')) return;
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      Promise.race([fetch(req), timeout(3000)])
+        .then((r) => {
+          if (r.ok && !r.redirected && r.type === 'basic') caches.open(VERSION).then((c) => c.put('./', r.clone()));
+          return r;
+        })
+        .catch(() => caches.match('./').then((hit) => hit || fetch(req))),
+    );
+    return;
+  }
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request)),
+    caches.match(req, { ignoreSearch: true }).then((hit) => {
+      const fresh = fetch(req)
+        .then((r) => {
+          if (r.ok && !r.redirected && r.type === 'basic') caches.open(VERSION).then((c) => c.put(req, r.clone()));
+          return r;
+        })
+        .catch(() => hit);
+      return hit || fresh;
+    }),
   );
 });
