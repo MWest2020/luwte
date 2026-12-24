@@ -187,9 +187,10 @@ export function createZand() {
 
   // ---------- input ----------
 
+  let faint = false; // after the session's end: the sand still answers, only very lightly
   function down(hand) {
     const c = toCell(hand.x, hand.y);
-    T.dig(tray, c.x, c.y, hand.big ? 2.6 : 1.8, 0.05, 1.4);
+    T.dig(tray, c.x, c.y, hand.big ? 2.6 : 1.8, faint ? 0.015 : 0.05, 1.4);
     hand.shh = hand.t;
     moved = true;
     strokes++;
@@ -214,13 +215,26 @@ export function createZand() {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const n = Math.ceil(Math.hypot(dx, dy) / 0.8);
-    for (let i = 1; i <= n; i++) T.rake(tray, a.x + (dx * i) / n, a.y + (dy * i) / n, dx, dy);
+    for (let i = 1; i <= n; i++) {
+      const x = a.x + (dx * i) / n;
+      const y = a.y + (dy * i) / n;
+      if (faint) T.dig(tray, x, y, 1.1, 0.012, 1.1, dx, dy);
+      else T.rake(tray, x, y, dx, dy);
+    }
   }
 
   /** A switch press: one slow half circle round the stone, each press the next one, further out. */
   function act(i, motion) {
     const k = i % stones.length;
     const so = stones[k];
+    if (faint) {
+      // after the end: a light touch of the sand beside the stone, nothing more
+      const p = st.to(so.x, so.y - Math.max(so.rx, so.ry) * 1.6);
+      const c = toCell(p.x, p.y);
+      T.dig(tray, c.x, c.y, 1.8, 0.015, 1.2);
+      strokes++;
+      return null;
+    }
     // press j: the j-th half circle; two halves make a ring, the rings step outwards and stay inside the stone's zone
     const j = nextArc.get(k) || 0;
     nextArc.set(k, j + 1);
@@ -285,6 +299,7 @@ export function createZand() {
     step,
     draw,
     zones: () => zones,
+    quiet: (v) => (faint = !!v),
     state: () => ({ cols: tray.cols, rows: tray.rows, arcs: arcs.length, strokes, sum: T.totals(tray).sand }),
   };
 }

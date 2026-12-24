@@ -190,3 +190,11 @@ test('the carer header fits a 360 px phone', async ({ page }) => {
   const over = await page.evaluate(() => document.querySelector('#carer').scrollWidth - document.querySelector('#carer').clientWidth);
   expect(over).toBeLessThanOrEqual(0);
 });
+
+test('Escape closes the carer screen', async ({ page }) => {
+  await open(page);
+  await holdCorner(page, 3600);
+  await expect(page.locator('#carer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#carer')).toBeHidden();
+});

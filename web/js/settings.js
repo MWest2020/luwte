@@ -17,6 +17,8 @@ export const BUSY = Object.freeze(['weinig', 'meer']);
 export const BRIGHT_MIN = 0.5;
 /** Keys a switch may not use: the carer's Escape hold, and Tab (focus). */
 export const RESERVED_KEYS = Object.freeze(['Escape', 'Tab']);
+/** Keys that are never a switch on their own (a modifier is pressed with something else). */
+export const MODIFIER_KEYS = Object.freeze(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Fn']);
 
 /** The calm end: soft, dimmed, slow, few things; contrast starts at normal (low vision; design-v0 principle 6). */
 export const DEFAULTS = Object.freeze({
@@ -34,7 +36,10 @@ export const DEFAULTS = Object.freeze({
   session: 20,
   fade: 60,
   accept: 0,
+  debounce: 0.25,
 });
+/** A second press of the same switch within this time (s) is a bounce or a tremor, not a press. */
+export const DEBOUNCES = Object.freeze([0.25, 0.5, 1]);
 /** How long a switch must stay down before the press counts (s): for a tremor or an accidental brush. */
 export const ACCEPTS = Object.freeze([0, 0.3, 0.6]);
 
@@ -59,6 +64,7 @@ export function cleanProfile(p = {}) {
     session: pick(Number(p.session), LENGTHS, d.session),
     fade: pick(Number(p.fade), FADES, d.fade),
     accept: pick(Number(p.accept), ACCEPTS, d.accept),
+    debounce: pick(Number(p.debounce), DEBOUNCES, d.debounce),
   };
 }
 

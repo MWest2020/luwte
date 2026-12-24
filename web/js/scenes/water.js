@@ -229,7 +229,7 @@ export function createWater() {
   function padSprite(pad, x) {
     const r = pad.r;
     const kk = unitPx(x);
-    const notch = 0.2;
+    const notch = 0.12; // a slit, not a wedge
     const leaf = (rr) => {
       x.beginPath();
       x.moveTo(r * 0.28, 0);
@@ -350,7 +350,7 @@ export function createWater() {
   function act(i) {
     const z = zones[i % zones.length];
     pulls.push({ x: z.x, y: z.y, left: 3 });
-    return { note: pondTouch(pond, z.x, z.y, true), vol: 0.6 };
+    return { note: touchAt(z.x, z.y, true), vol: 0.6 };
   }
 
   // ---------- the loop ----------

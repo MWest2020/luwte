@@ -2,7 +2,7 @@
 // role="switch"), labelled in Dutch, at least 44 px high. Changes are saved on this device at once.
 import * as S from './settings.js';
 import { extend, finishNow, minutesLeft, sessionLevel } from './session.js';
-import { clampScan, SCAN_STEP } from './scan.js';
+import { clampScan, SCAN_STEP, SCAN_MIN, SCAN_MAX } from './scan.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY_NAMES = { Space: 'Spatie', Enter: 'Enter', NumpadEnter: 'Enter (cijfers)', ArrowRight: 'Pijl rechts', ArrowLeft: 'Pijl links', ArrowUp: 'Pijl omhoog', ArrowDown: 'Pijl omlaag' };
@@ -24,7 +24,7 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
     const t = e.target;
     if (t.type === 'radio' && t.closest('[data-key]')) {
       const key = t.closest('[data-key]').dataset.key;
-      const v = key === 'session' || key === 'fade' || key === 'accept' ? Number(t.value) : t.value;
+      const v = ['session', 'fade', 'accept', 'debounce'].includes(key) ? Number(t.value) : t.value;
       if (key === 'fade') {
         patch({ fade: v });
         setSession({ ...session(), fade: v * 1000 });
@@ -102,6 +102,7 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
       learning = which;
       $(`#${which}-learn`).classList.add('listening');
       $(`#${which}-learn`).textContent = 'Druk nu…';
+      $(`#${which}-learn`).setAttribute('aria-label', `Schakelaar ${which === 'key1' ? 1 : 2}: druk nu op de toets, of nog eens om te stoppen`);
       $('#learn-note').textContent = 'Druk nu op de schakelaar of de toets. Escape: stoppen.';
     });
   }
@@ -117,6 +118,7 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
         $('#learn-note').textContent = 'Niets veranderd. Escape is voor de begeleider.';
         return;
       }
+      if (S.MODIFIER_KEYS.includes(e.key)) return; // wait for a real key
       if (S.RESERVED_KEYS.includes(e.code) || S.RESERVED_KEYS.includes(e.key)) {
         $('#learn-note').textContent = 'Die toets is voor de begeleider. Kies een andere.';
         return;
@@ -141,6 +143,7 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
     for (const w of ['key1', 'key2']) {
       $(`#${w}-learn`).classList.remove('listening');
       $(`#${w}-learn`).textContent = 'Andere toets';
+      $(`#${w}-learn`).setAttribute('aria-label', `Andere toets voor schakelaar ${w === 'key1' ? 1 : 2}`);
     }
   }
 
@@ -215,8 +218,8 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
     $('#all-still').setAttribute('aria-pressed', String(!c.sound && c.motion === 'stil'));
     const scanning = c.access === 'schakelaar';
     $('#scan-hint').textContent = scanning ? 'tijd per plek' : 'alleen bij één schakelaar';
-    $('#scan-less').disabled = !scanning;
-    $('#scan-more').disabled = !scanning;
+    $('#scan-less').disabled = !scanning || c.scanSeconds <= SCAN_MIN;
+    $('#scan-more').disabled = !scanning || c.scanSeconds >= SCAN_MAX;
     $('#scan-out').textContent = `${String(c.scanSeconds).replace('.', ',')} s`;
     const keys = c.access === 'schakelaar' || c.access === 'twee';
     $('#key-row').hidden = !keys;

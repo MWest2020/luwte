@@ -244,11 +244,11 @@ input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); back
 @media (max-width: 720px) {
   .sheet h1 { font-size: 24px; }
   /* the bar stays, but only its last row: scrolled, the title and the profiles slide away under the top edge and the two
-     big buttons remain (rows of fixed height, so the offset is known: 14 + 50 + 12 + 60 + 12, less 8 of air) */
-  .bar { top: -140px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 12px 10px; }
+     big buttons remain (rows of fixed height, so the offset is known: 14 + 50 + 12 + 64 + 12, less 8 of air) */
+  .bar { top: -144px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 12px 10px; }
   .who, .profiles { grid-column: 1 / -1; }
   .who { height: 50px; align-content: center; }
-  .profiles { gap: 6px; padding: 0 8px 0 16px; font-size: 14.5px; min-height: 0; height: 60px; }
+  .profiles { gap: 6px; padding: 0 8px 0 16px; font-size: 14.5px; min-height: 0; height: 64px; }
   .big { min-height: 56px; }
   .profiles > span { margin-right: auto; padding-right: 8px; }
   .chip[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--sel); }
@@ -261,6 +261,12 @@ input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); back
   .row { grid-template-columns: 1fr; gap: 6px; }
   .opts { grid-template-columns: 1fr; }
   .pad { grid-template-columns: repeat(3, 88px); }
+  /* one column: the session (the carer's most frequent errand) first, the device setting last */
+  .grid { display: flex; flex-direction: column; }
+  .col { display: contents; }
+  .card[aria-labelledby="h-sessie"] { order: -2; }
+  .card[aria-labelledby="h-scenes"] { order: -1; }
+  .card[aria-labelledby="h-apparaat"] { order: 2; }
 }
 @media (max-width: 379px) {
   /* a narrow phone: the label takes two lines and the chips are 44 px, so all four fit */

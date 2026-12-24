@@ -111,3 +111,37 @@ test('acceptance time: a brief press does not count, a held one does', async ({ 
   await page.keyboard.up('Space');
   expect((await state(page)).scene_.rings).toBe(1);
 });
+
+test('moves are announced for a screen reader; after the end a press still answers faintly', async ({ page }) => {
+  await open(page, { access: 'twee', session: 10, fade: 30 });
+  await page.keyboard.press('Space');
+  await expect(page.locator('#say')).toHaveText(/Plek 2 van/);
+  await page.evaluate(() => window.__luwte.skip(10 * 60000 + 31000));
+  await page.evaluate(() => window.__luwte.settle());
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  expect((await state(page)).scene_.rings).toBe(1);
+});
+
+test('acceptance time: the press acts on the zone it began on, and the ring waits while it is held', async ({ page }) => {
+  await open(page, { access: 'schakelaar', scanSeconds: 1.5, accept: 0.6 });
+  await page.waitForTimeout(1300); // near the end of the first step
+  const i = (await state(page)).scan.i;
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(800);
+  await page.keyboard.up('Space');
+  const s = await state(page);
+  const z = s.zones[i];
+  expect(s.scene_.ringsAt.at(-1)).toEqual({ x: Math.round(z.x), y: Math.round(z.y) });
+});
+
+test('the carer can set a longer debounce for a tremor', async ({ page }) => {
+  await open(page, { access: 'schakelaar', scanSeconds: 5, debounce: 1 });
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Space');
+  expect((await state(page)).scene_.rings).toBe(1);
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Space');
+  expect((await state(page)).scene_.rings).toBe(2);
+});
