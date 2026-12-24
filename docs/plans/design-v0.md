@@ -59,11 +59,13 @@ Not for: therapy, assessment or measurement. Luwte makes no medical claim (secti
    judges.
 5. **No time pressure.** Nothing times out, nothing must be done in time, nothing moves away to be caught.
 6. **Low-stimulus by default.** The defaults are the calm end: soft volume, dim light, slow motion, few elements on
-   screen, no flashes (nothing changes faster than 3 times a second; WCAG 2.3.1), no sudden loud sound. The carer can
-   turn things up, not the other way round.
+   screen, no flashes (nothing changes faster than 3 times a second; WCAG 2.3.1), no sudden loud sound, no fine
+   high-contrast stripes (pattern glare). Contrast is the exception: it starts at "normaal", because low contrast hurts
+   the many players with low vision or cerebral visual impairment; calm comes from sound, motion and the number of
+   elements. The carer can turn things up.
 7. **One thing at a time.** One scene fills the screen; no menus, badges or notifications over it.
 8. **Gentle endings.** A session ends by slowly fading to a still picture and silence, never by a clock, a buzzer or a
-   cut.
+   cut. This is not a setting: the carer chooses the length of the session and of the fade, never a hard stop.
 9. **Private by construction.** Offline, no account, no network after install, no analytics, no crash reporting, no ads.
    Nothing about the player is stored except the carer's settings on the device.
 
@@ -75,9 +77,9 @@ Not for: therapy, assessment or measurement. Luwte makes no medical claim (secti
 | Look | Cut-paper ink style, fish with eyes, cartoon castle | Muted natural palette, flat materials, no faces, no mascots |
 | Entry | Bazibo home > Creatief > tile > menu of five | Opens straight into the carer's chosen scene; an optional picture-only chooser of at most four |
 | Controls in the scene | Back (held 0.9 s), Weer rustig, tool row, colour row | None visible to the player by default; one quiet carer corner |
-| Access | Touch (multi-touch), keyboard leaves | Touch with whole-hand tolerance, **single switch / scanning**, two switches, keyboard, mouse / eye-gaze dwell |
+| Access | Touch (multi-touch), keyboard leaves | Touch always on (whole-hand tolerant), plus one of: **single switch / scanning**, two switches, keyboard, eye-gaze or mouse dwell |
 | Carer lock | Bazibo's parent gate (a sum) | Carer lock: hold a corner 3 s, then a 4-digit code set by the institution (optional); no reading needed to fail it safely |
-| Sensory settings | Sound on/off, "Zachter licht" | Volume ceiling and low-tones-only, brightness, warm/cool, contrast (low / normal / high), motion (still / slow / normal), number of elements |
+| Sensory settings | Sound on/off, "Zachter licht" | Volume ceiling and low-tones-only, brightness, warm/cool, contrast (low / normal / high, default normal), motion (still / slow / normal), number of elements |
 | Session | Endless; Bazibo's play timer | Carer sets a length (10, 20, 30 min or open); the end fades out over a minute |
 | Familiarity | Fresh scene every time | A fixed start state per profile ("always the pond, dusk, three stones") |
 | Profiles | One child per device | Several anonymous profiles, each a colour and a symbol, no names |
@@ -93,7 +95,7 @@ The Rusttafel's models are pure, tested and fast (60 fps at 4x CPU slowing, tabl
 |---|---|---|
 | **Vijver** (pond, `scenes.js` `pondStep`) | **Water** (first) | Dusk or daylight pond seen from above, stones and reeds, rings on touch; fish become optional slow shadows (no eyes, no colours), off by default. One switch press = a ring at the scanning point. |
 | **Zandtafel: graven en bouwen** (`tray.js`) | **Zand** (first) | Top-down raked sand like a stone garden: a touch draws a furrow, the rake draws parallel lines, a slow wave smooths it. No castle by default (childish), stones you can rake around instead. Switch: each press draws one slow arc round the scanned stone. |
-| **Lichtjes** (`scenes.js` `lightsStep`) | **Licht** | Warm lights gather round a held hand on a deep dusk sky; fewer, slower, larger lights. Switch: lights gather while the switch is held. |
+| **Lichtjes** (`scenes.js` `lightsStep`) | **Licht** | Soft warm lights over a dark far shore and still water at dusk (the chooser's picture); a held hand gathers them; fewer, slower, larger lights. Switch: lights gather while the switch is held. |
 | **Kleurenwind** (`scenes.js` `windStep`) | **Wind** (later) | Leaves or long grass that bend and drift with a swipe; no bright ribbons. Switch: a gust on each press. |
 | **Zandtafel: strooien** (`sand.js`) | Later, maybe | Falling sand is busy; only if a carer asks for it. |
 
@@ -124,8 +126,14 @@ Bazibo's Rusttafel does not change because of Luwte.
 - **Keyboard:** Space/Enter acts, arrow keys move between zones, nothing else needed.
 - **Mouse, trackball, eye-gaze:** pointer movement answers by itself (a slow trail of rings, light or sand); an
   optional dwell action (hold still 1 to 3 s) for eye-gaze users.
-- **The carer corner.** A small, quiet mark in one corner. Holding it 3 s (a ring fills) opens the carer screen;
-  then an optional 4-digit code. A short tap does nothing visible. The Android back button also goes to the lock, not
+- **Touch is always on.** The access choice adds a switch, keyboard or dwell mode on top of touch; it never turns
+  touch off, so a carer can always help by hand.
+- **The carer corner.** A small, quiet mark in the top-right corner, 20 px in from the edges (rugged cases), with an
+  invisible hit area of about 96 px. It looks inviting to nobody and not like an icon or a loading spinner: idle it is
+  a faint corner bracket. Holding it 3 s extends the bracket along the two edges in three steps and opens the carer
+  screen; then an optional 4-digit code ("Pincode voor dit scherm"). A
+  short tap does nothing visible. Extending or ending a session is done on the carer screen, never with buttons in the
+  play area. The Android back button also goes to the lock, not
   out of the app. In kiosk use the institution can pin the app (Android screen pinning or MDM kiosk mode).
 
 ## 7. Business model options (no tracking in any of them)
@@ -161,6 +169,8 @@ for the signed licence, the invoice, distribution and support, not for secret co
 - **Seizures.** No flashing, no high-contrast patterns that flicker; check every scene against WCAG 2.3.1.
 - **Infantilising by accident.** The adult look must survive every new scene; a reviewer checks each one for child
   framing.
+- **Profiles without names.** Profile symbols (moon, leaf, wave, ...) must never look like interface glyphs (no
+  minus, no plus).
 - **Name.** "Luwte" was checked only by a quick web search; a trademark search (BOIP, EUIPO) is needed before anything
   public.
 - **Concepts, not copies.** Calm interactive table products exist; Luwte takes the general idea (touch-responsive calm
