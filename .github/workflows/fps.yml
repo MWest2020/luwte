@@ -1,8 +1,10 @@
-# Frames per second of both scenes at 4x CPU slowing on a clean runner (tools/luwte-fps.py), by hand: the agent host is
-# shared and its numbers vary with the load. The table goes to the job summary.
+# Frames per second of both scenes at 4x CPU slowing on a clean runner (tools/luwte-fps.py): the agent host is shared
+# and its numbers vary with the load. On every pull request (informative, never blocking) and by hand. The table goes
+# to the job summary.
 name: fps
 on:
   workflow_dispatch:
+  pull_request:
 permissions:
   contents: read
 jobs:
