@@ -15,11 +15,13 @@ body {
 #stage { position: absolute; inset: 0; }
 #stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
 #play[data-scene="zand"] #fx { image-rendering: auto; }
+#stage .layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#stage .sprite { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 50%; }
 #dim { position: absolute; inset: 0; background: #0b1216; opacity: 0; pointer-events: none; }
 #veil { position: absolute; inset: 0; background: #101a20; opacity: 0; pointer-events: none; }
 
 /* The scan ring: a soft ring of light with a dark inner edge, so it reads on dark water and on light sand alike
-   (measured: tests/e2e/scan-contrast.spec.mjs). The rest of the scene is dimmed a little. */
+   (measured: tests/e2e/scan-contrast.spec.mjs). */
 #scan {
   --band: 5px; --edge: 3px;
   position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none;
@@ -28,7 +30,6 @@ body {
   transition: transform 1.1s cubic-bezier(.4, 0, .2, 1), width 1.1s cubic-bezier(.4, 0, .2, 1), height 1.1s cubic-bezier(.4, 0, .2, 1);
   will-change: transform;
 }
-#scan i { position: absolute; inset: calc(-1 * var(--band)); border-radius: 50%; box-shadow: 0 0 0 200vmax rgba(14, 18, 20, 0.16); }
 #scan.still { transition: none; animation: ringIn 0.6s ease-out; }
 @keyframes ringIn { from { opacity: 0; } to { opacity: 1; } }
 body.hc #scan { --band: 7px; --edge: 4px; }

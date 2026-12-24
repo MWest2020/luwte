@@ -55,8 +55,9 @@ export function createWater() {
   let zones = [];
   let lightAt = { x: 0, y: 0 };
   const pulls = []; // a switch press draws the fish to its zone for a while: [{ x, y, left }]
-  const padSprites = new Map();
-  let fishSprite = null;
+  let fishEls = [];
+  let padEls = [];
+  let ringsOn = true; // the rings' canvas has something on it
   let k = 1; // fx canvas px per CSS px
 
   function resize(w, h, opts) {
@@ -68,9 +69,12 @@ export function createWater() {
     pond = createPond(w, h, opts.busy, 7, lay, (x, y) => st.to(x, y), (r) => r * st.s);
     zones = lay.zones.map(([x, y, r]) => onScreen({ ...st.to(x, y), r: Math.max(64, r * st.s) }, w, h));
     lightAt = st.to(lay.light[0], lay.light[1]);
-    padSprites.clear();
-    fishSprite = null;
     pulls.length = 0;
+    for (const layer of [opts.under, opts.over]) layer.replaceChildren();
+    const dpr = opts.spriteScale;
+    fishEls = pond.fish.map((f) => sprite(opts.under, 140 * f.s, dpr, (x) => fishSprite(f, x)));
+    padEls = pond.pads.map((pad) => sprite(opts.over, pad.r * 2.7, dpr, (x) => padSprite(pad, x)));
+    ringsOn = true;
     drawBase(opts.base.getContext('2d'), opts.baseScale);
     drawTop(opts.top.getContext('2d'), opts.baseScale);
   }
@@ -183,14 +187,9 @@ export function createWater() {
 
   // ---------- sprites ----------
 
-  function padSprite(pad) {
-    let sp = padSprites.get(pad);
-    if (sp) return sp;
-    const r = pad.r * k;
-    const S = Math.ceil(r * 2.7);
-    sp = new OffscreenCanvasOr(S);
-    const x = sp.getContext('2d');
-    x.translate(S / 2, S / 2);
+  /** A lily pad, drawn once into its own small canvas (a DOM layer the compositor turns: no redraw per frame). */
+  function padSprite(pad, x) {
+    const r = pad.r;
     // a soft shadow on the water
     const sh = x.createRadialGradient(r * 0.1, r * 0.16, r * 0.7, r * 0.1, r * 0.16, r * 1.22);
     sh.addColorStop(0, 'rgba(10,20,26,0.42)');
@@ -225,22 +224,14 @@ export function createWater() {
       x.lineTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78);
     }
     x.stroke();
-    padSprites.set(pad, sp);
-    return sp;
   }
 
-  function getFishSprite() {
-    if (fishSprite) return fishSprite;
-    const L0 = 88 * k;
-    const S = Math.ceil(L0 * 1.5);
-    fishSprite = new OffscreenCanvasOr(S);
-    const x = fishSprite.getContext('2d');
-    x.translate(S / 2, S / 2);
-    x.scale(k, k);
-    // a long soft body and a forked tail, one dark translucent shadow under the surface
+  /** A fish: a long soft body and a forked tail, one dark translucent shadow under the surface. */
+  function fishSprite(f, x) {
+    x.scale(f.s, f.s);
     x.fillStyle = look.fish;
     x.shadowColor = look.fish;
-    x.shadowBlur = 10 * k;
+    x.shadowBlur = 10 * f.s;
     x.beginPath();
     x.ellipse(6, 0, 34, 11, 0, 0, TAU);
     x.fill();
@@ -250,7 +241,33 @@ export function createWater() {
     x.quadraticCurveTo(-44, 0, -50, 14);
     x.quadraticCurveTo(-40, 4, -24, 0);
     x.fill();
-    return fishSprite;
+  }
+
+  /** A sprite: a small canvas element in `layer`, `size` CSS px square, drawn once at device pixels by draw(x). */
+  function sprite(layer, size, dpr, draw) {
+    const c = document.createElement('canvas');
+    const S = Math.ceil(size);
+    c.width = Math.ceil(S * dpr);
+    c.height = Math.ceil(S * dpr);
+    c.style.width = `${S}px`;
+    c.style.height = `${S}px`;
+    c.className = 'sprite';
+    c.setAttribute('aria-hidden', 'true');
+    const x = c.getContext('2d');
+    x.scale(dpr, dpr);
+    x.translate(S / 2, S / 2);
+    draw(x);
+    layer.appendChild(c);
+    return { el: c, half: S / 2, last: '' };
+  }
+
+  /** Move a sprite (only when it moved: no style change for nothing). */
+  function place(sp, x, y, a) {
+    const v = `translate3d(${(x - sp.half).toFixed(1)}px,${(y - sp.half).toFixed(1)}px,0) rotate(${a.toFixed(3)}rad)`;
+    if (v !== sp.last) {
+      sp.el.style.transform = v;
+      sp.last = v;
+    }
   }
 
   // ---------- input ----------
@@ -288,11 +305,15 @@ export function createWater() {
     return !motion.reduced || pond.rings.length > 0;
   }
 
-  /** One crest: a ring of radius rr, brightest towards the light, tapering to nothing round the far side. */
-  function crest(ctx, x, y, rr, alpha, width) {
+  /**
+   * One crest: a ring of radius rr, brightest towards the evening light and thinning to nothing round the sides (a
+   * tapering crest, never a drawn "C"): two strokes, a long thin one and a short full one, both with round ends.
+   * Strokes are what a cheap tablet pays for (tools/luwte-fps.py): a busy pond stays under about 40 a frame.
+   */
+  function crest(ctx, x, y, rr, alpha, width, rgb) {
     const toward = Math.atan2(lightAt.y - y, lightAt.x - x);
-    // three strokes of falling width and growing span: together a crest that tapers at both ends
-    for (const [span, wk, ak] of [[0.92, 0.35, 0.35], [0.62, 0.65, 0.45], [0.32, 1, 0.55]]) {
+    ctx.strokeStyle = `rgb(${rgb})`;
+    for (const [span, wk, ak] of [[0.6, 0.45, 0.5], [0.3, 1, 0.75]]) {
       ctx.globalAlpha = clamp(alpha * ak, 0, 1);
       ctx.lineWidth = width * wk;
       ctx.beginPath();
@@ -302,21 +323,15 @@ export function createWater() {
   }
 
   function draw(ctx, motion) {
-    const { w, h } = st;
+    // fish under the surface and pads above the rings: DOM layers, only moved
+    pond.fish.forEach((f, i) => place(fishEls[i], f.x, f.y, f.a + Math.sin(pond.t * 1.6 + f.wob) * 0.05 * clamp(f.v / 20, 0, 1)));
+    pond.pads.forEach((pad, i) => place(padEls[i], pad.x, pad.y, pad.rot + pad.rock));
+    // the rings: the only thing drawn every frame, and only while there are any
+    if (!pond.rings.length && !ringsOn) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ringsOn = pond.rings.length > 0;
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    // fish under the surface
-    const fs = getFishSprite();
-    for (const f of pond.fish) {
-      ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.rotate(f.a + Math.sin(pond.t * 1.6 + f.wob) * 0.05 * clamp(f.v / 20, 0, 1));
-      ctx.scale(f.s / k, f.s / k);
-      ctx.drawImage(fs, -fs.width / 2, -fs.height / 2);
-      ctx.restore();
-    }
-    // the rings
     ctx.lineCap = 'round';
     const life = ringLife(motion.reduced ? 1 : motion.speed);
     for (const r of pond.rings) {
@@ -326,8 +341,7 @@ export function createWater() {
       const a = look.crestA * fade * appear;
       if (motion.reduced) {
         // nothing travels: three still crests that fade where they are
-        ctx.strokeStyle = `rgb(${look.crest})`;
-        for (const [rr, o] of [[24, 1], [44, 0.7], [66, 0.45]]) crest(ctx, r.x, r.y, rr * (r.big ? 1.3 : 1), a * o, hc ? 4 : 3);
+        for (const [rr, o] of [[24, 1], [44, 0.7], [66, 0.45]]) crest(ctx, r.x, r.y, rr * (r.big ? 1.3 : 1), a * o, hc ? 4 : 3, look.crest);
         continue;
       }
       const front = r.age * RING_SPEED * (motion.speed || 1) + 10;
@@ -335,25 +349,12 @@ export function createWater() {
         const rr = front - j * 30;
         if (rr < 6) continue;
         const o = a * (1 - j * 0.32);
-        // a soft dark trough just outside the crest, then the crest
-        ctx.strokeStyle = `rgb(${look.shade})`;
-        crest(ctx, r.x + 2, r.y + 3, rr + 2, o * 0.45, (hc ? 6 : 5) * (1 - j * 0.2));
-        ctx.strokeStyle = `rgb(${look.crest})`;
-        crest(ctx, r.x, r.y, rr, o, (hc ? 4.4 : 3.4) * (1 - j * 0.2));
+        // a soft dark trough under the first crest while it is young, then the crest
+        if (j === 0 && t < 0.5) crest(ctx, r.x + 2, r.y + 3, rr + 2, o * 0.4, hc ? 6 : 5, look.shade);
+        crest(ctx, r.x, r.y, rr, o, (hc ? 4.4 : 3.4) * (1 - j * 0.2), look.crest);
       }
     }
     ctx.globalAlpha = 1;
-    // the lily pads, above the rings
-    for (const pad of pond.pads) {
-      const sp = padSprite(pad);
-      ctx.save();
-      ctx.translate(pad.x, pad.y);
-      ctx.rotate(pad.rot + pad.rock);
-      ctx.drawImage(sp, -sp.width / (2 * k), -sp.height / (2 * k), sp.width / k, sp.height / k);
-      ctx.restore();
-    }
-    void w;
-    void h;
   }
 
   return {
@@ -368,13 +369,4 @@ export function createWater() {
     zones: () => zones,
     state: () => ({ rings: pond.rings.length, ringsAt: pond.rings.map((r) => ({ x: Math.round(r.x), y: Math.round(r.y) })), fish: pond.fish.map((f) => ({ x: f.x, y: f.y })), pads: pond.pads.length }),
   };
-}
-
-/** A small canvas for a sprite (an OffscreenCanvas where there is one: no DOM node). */
-function OffscreenCanvasOr(size) {
-  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(size, size);
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  return c;
 }

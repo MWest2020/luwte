@@ -136,6 +136,7 @@ export function createZand() {
     tray.draw = null;
     arcs.length = 0;
     nextArc.clear();
+    for (const layer of [opts.under, opts.over]) layer.replaceChildren();
     drawTop(opts.top.getContext('2d'), opts.baseScale, w, h);
     const b = opts.base.getContext('2d');
     b.setTransform(1, 0, 0, 1, 0, 0);

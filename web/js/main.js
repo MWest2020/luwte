@@ -12,7 +12,7 @@ import { createCarer } from './carer.js';
 const $ = (s) => document.querySelector(s);
 const TEST = new URLSearchParams(location.search).has('test');
 export const HOLD_MS = 3000;
-const SCENE_PIXELS = 700000; // the moving layer's canvas pixels at most (a cheap tablet keeps its frames)
+const SCENE_PIXELS = 440000; // the moving layer's canvas pixels at most (a cheap tablet keeps its frames)
 const SWITCH_DEBOUNCE = 250; // ms: a second press this soon (a bounce, a tremor) is one press
 const PIN_IDLE = 30000; // ms: the pincode screen goes back to play by itself
 
@@ -32,6 +32,8 @@ const stage = $('#stage');
 const base = $('#base');
 const fx = $('#fx');
 const top = $('#top');
+const under = $('#under');
+const over = $('#over');
 const scanEl = $('#scan');
 const dim = $('#dim');
 const veil = $('#veil');
@@ -90,8 +92,9 @@ function layout(force = false) {
   size = { w: r.width, h: r.height, dpr };
   letGo();
   const c = cur();
-  // the still layers at device pixels (drawn once); the moving one at most SCENE_PIXELS
-  const ks = dpr;
+  // the still layers and the moving one at most one canvas pixel per CSS pixel (soft scenes need no more, and a cheap
+  // tablet composites three layers every frame: measured with tools/luwte-fps.py, device pixels halved the frame rate)
+  const ks = Math.min(1, dpr);
   for (const cv of [base, top]) {
     cv.width = Math.round(r.width * ks);
     cv.height = Math.round(r.height * ks);
@@ -101,7 +104,7 @@ function layout(force = false) {
     fx.width = Math.round(r.width * k);
     fx.height = Math.round(r.height * k);
   }
-  scene.resize(r.width, r.height, { busy: c.busy, contrast: c.contrast, base, fx, top, baseScale: ks, fxScale: k });
+  scene.resize(r.width, r.height, { busy: c.busy, contrast: c.contrast, base, fx, top, under, over, baseScale: ks, fxScale: k, spriteScale: dpr });
   scan = c.access === 'geen' ? null : createScan(scene.zones().length, c.scanSeconds, c.access === 'schakelaar');
   placeScan(true);
   scene.draw(fx.getContext('2d'), motion());

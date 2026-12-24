@@ -8,7 +8,12 @@ and the script's time in each frame), always with hands moving:
   water  rings (three hands touching and moving), scan (one-switch scanning, a press every second, fish following)
   zand   rake (two hands raking), scan (switch presses raking arcs round the stones)
 
-    uv run --with playwright python tools/luwte-fps.py [--rate 4] [--seconds 3]
+    uv run --with playwright python tools/luwte-fps.py [--rate 4] [--seconds 3] [--calibrate]
+
+--calibrate: this host is shared and its speed varies with the load; Bazibo's measurements were made when the fixed JS
+loop took about 82 ms unthrottled (so 330 ms at 4x). With --calibrate the throttling rate is chosen so that the loop
+takes those 330 ms again (rate = 4 x 82 / the loop's unthrottled time, at most 4): the same absolute stand-in for a
+cheap tablet however busy the host is. Without it, the plain 4x of the host as it is.
 
 Prints one line per screen, scene and moment, and a Markdown table. Not part of CI.
 """
@@ -29,6 +34,9 @@ CHROME = os.environ.get("CHROME")
 CALIB = "(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 2e7; i++) x = (x + i * 7) % 1000003; return performance.now() - t + (x < 0 ? 1 : 0); })()"
 SCREENS = (("tablet 1180x820", 1180, 820, 2), ("phone 390x844", 390, 844, 3))
 HOOK = "window.__luwte"
+REF_MS = 82  # Bazibo's fixed JS loop, unthrottled, when its Rusttafel was measured (docs/plans/designs-2026-12.md there)
+CALIBRATE = False
+RATE = 4.0
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -84,9 +92,11 @@ def run(rate, seconds):
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url)
             cdp = ctx.new_cdp_session(page)
-            calib = page.evaluate(CALIB)
+            calib = min(page.evaluate(CALIB) for _ in range(3))
+            if CALIBRATE:
+                rate = max(1.0, min(RATE, RATE * REF_MS / calib))
             cdp.send("Emulation.setCPUThrottlingRate", {"rate": rate})
-            print(f"{name}: a fixed JS loop takes {calib:.0f} ms unthrottled, {page.evaluate(CALIB):.0f} ms at {rate:g}x")
+            print(f"{name}: a fixed JS loop takes {calib:.0f} ms unthrottled, {page.evaluate(CALIB):.0f} ms at {rate:.2f}x")
             out = []
             start(page, url, "water")
             out.append(("water", "rings", moving(page, cdp, w, h, [(0.25, 0.3), (0.7, 0.4), (0.5, 0.75)], seconds, sway(90))))
@@ -112,5 +122,8 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--rate", type=float, default=4)
     a.add_argument("--seconds", type=float, default=3)
+    a.add_argument("--calibrate", action="store_true")
     args = a.parse_args()
+    CALIBRATE = args.calibrate
+    RATE = args.rate
     run(args.rate, args.seconds)
