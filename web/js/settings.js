@@ -3,7 +3,7 @@
 //   device, not per profile: the mockups' open point);
 // - per profile (four anonymous profiles, a symbol each, no names): every sensory and access setting and the scene.
 // Every value read back is checked and clamped, so a damaged or old store never breaks the play screen. Pure apart
-// from the `storage` passed in; tests/unit/settings.test.mjs.
+// from the `storage` passed in; tests/unit/logic.test.mjs.
 import { clampScan, SCAN_DEFAULT } from './scan.js';
 import { LENGTHS, FADES } from './session.js';
 

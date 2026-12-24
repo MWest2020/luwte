@@ -1,6 +1,6 @@
 // A session: the carer sets a length (10, 20, 30 min or open) and the length of the fade (30 s, 1 or 2 min). At the end
 // the scene fades slowly to a still picture and silence. The fade cannot be switched off: the shortest is 30 s. Pure;
-// tests/unit/session.test.mjs. Times are in ms.
+// tests/unit/logic.test.mjs. Times are in ms.
 
 export const LENGTHS = Object.freeze([10, 20, 30, 0]); // minutes; 0 = open (no end unless the carer ends it)
 export const FADES = Object.freeze([30, 60, 120]); // seconds
@@ -25,6 +25,7 @@ export function sessionLevel(s, now) {
 
 /** "Nog 10 minuten": ten more minutes from now (or from the planned end, if that is later). */
 export function extend(s, now, minutes = 10) {
+  if (s.end === Infinity) return s; // an open session has no end to move
   const from = Number.isFinite(s.end) && s.end > now ? s.end : now;
   return { ...s, end: from + minutes * MIN };
 }

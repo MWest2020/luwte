@@ -17,13 +17,31 @@ test('a short tap on the corner does nothing; three seconds held opens the carer
   await expect(page.locator('#carer-title')).toBeFocused();
 });
 
-test('letting go early stops the hold; the corner never answers the scene', async ({ page }) => {
+test('letting go early stops the hold; a touch on the corner still answers the scene', async ({ page }) => {
   await open(page);
   await holdCorner(page, 2500);
   await page.waitForTimeout(800);
   const s = await state(page);
   expect(s.carer).toBe(false);
-  expect(s.scene_.rings).toBe(0);
+  expect(s.scene_.rings).toBe(1);
+});
+
+test('a drag that starts in the corner is play, not a hold; a hand far away does not stop a hold', async ({ page }) => {
+  await open(page);
+  await touch(page, 'touchStart', [[1240, 40]]);
+  for (let i = 1; i <= 10; i++) {
+    await touch(page, 'touchMove', [[1240 - i * 30, 40 + i * 20]]);
+    await page.waitForTimeout(50);
+  }
+  await page.waitForTimeout(3200);
+  await touch(page, 'touchEnd', []);
+  expect((await state(page)).carer).toBe(false);
+  // a player's hand resting far away, the carer holds the corner
+  await touch(page, 'touchStart', [[300, 600], [1240, 40]]);
+  await page.waitForTimeout(3600);
+  await touch(page, 'touchEnd', []);
+  await page.waitForTimeout(500);
+  await expect(page.locator('#carer')).toBeVisible();
 });
 
 test('the pincode is a device setting: wrong code stays locked, the right one opens', async ({ page }) => {
@@ -146,7 +164,9 @@ test('a carer visit that changes nothing of the scene keeps the player\'s sand',
     return h;
   });
   const before = await hash();
-  await holdCorner(page, 3600);
+  await page.keyboard.down('Escape'); // (a hold on the corner would also touch the sand)
+  await page.waitForTimeout(3300);
+  await page.keyboard.up('Escape');
   await page.locator('#volume').fill('0.7');
   await page.locator('#resume').click();
   await page.waitForTimeout(300);

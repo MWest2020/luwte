@@ -1,4 +1,4 @@
-// WCAG contrast arithmetic, used to check the scan ring against the scenes (tests/unit/contrast.test.mjs and the
+// WCAG contrast arithmetic, used to check the scan ring against the scenes (tests/unit/logic.test.mjs and the
 // measured pixels in tests/e2e/scan-contrast.spec.mjs). Pure.
 
 export function rgbOf(hex) {

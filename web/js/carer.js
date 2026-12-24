@@ -33,6 +33,14 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
       render();
     }
   });
+  // the session length already chosen, chosen again (e.g. after the end): start it again from now
+  el.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.type === 'radio' && t.name === 'session' && t.checked && Number(t.value) === cur().session && e.detail !== -1) {
+      set(get(), 'session');
+      render();
+    }
+  });
   $('#volume').addEventListener('input', (e) => {
     patch({ volume: Number(e.target.value) });
     render();

@@ -2,7 +2,7 @@
 // again. Adapted from Bazibo (MWest2020/bazibo, MIT, same maker), web/games/rusttafel/scenes.js at commit d647dbeb
 // (`rng`, `createPond`, `pondTouch`, `pondStep`); see NOTICE. Changes for Luwte: fish are slow shadows (no colours, no
 // eyes; their look is in js/scenes/water.js), their number and the pads' follow the carer's "Drukte", every speed is
-// scaled by the carer's "Beweging", and the layout is Luwte's dusk pond. Pure: no DOM, no clock; tests/unit/pond.test.mjs.
+// scaled by the carer's "Beweging", and the layout is Luwte's dusk pond. Pure: no DOM, no clock; tests/unit/models.test.mjs.
 //
 // Reduced motion (the device's setting or Beweging "Stil"): nothing travels; a ring appears and fades where it is, the
 // fish stay where they are.

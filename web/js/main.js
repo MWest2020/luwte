@@ -172,8 +172,12 @@ function placeScan(jump = false) {
 
 function sound(ev) {
   if (!ev) return;
-  if (ev.note !== undefined) audio.calmNote(ev.note, ev.vol ?? 0.5);
+  // the sand's breath first, the note a moment later (two sounds at the same instant: the calm limiter drops one)
   if (ev.shh) audio.shh(ev.shh);
+  if (ev.note !== undefined) {
+    if (ev.shh) setTimeout(() => audio.calmNote(ev.note, ev.vol ?? 0.5), 90);
+    else audio.calmNote(ev.note, ev.vol ?? 0.5);
+  }
 }
 
 // ---------- hands ----------
@@ -190,11 +194,14 @@ function letGo() {
   pointerHand.clear();
 }
 
-stage.addEventListener('pointerdown', (e) => {
+stage.addEventListener('pointerdown', (e) => handDown(e));
+
+/** A touch on the scene (also one on the carer corner: the corner is never a dead patch for a player). */
+function handDown(e) {
   e.preventDefault();
   audio.unlock();
   setAudio();
-  wakeLock();
+  if (!ended()) wakeLock();
   guardBack();
   const p = pointOf(e);
   const big = e.width >= PALM || e.height >= PALM;
@@ -215,7 +222,7 @@ stage.addEventListener('pointerdown', (e) => {
   const ev = scene.down(h);
   if (!ended()) sound(ev);
   schedule();
-});
+}
 
 window.addEventListener('pointermove', (e) => {
   const id = pointerHand.get(e.pointerId);
@@ -281,7 +288,8 @@ function switchAct(i = scan?.i) {
 }
 
 function switchMove(d) {
-  if (!scan || ended()) return;
+  if (!scan) return;
+  if (ended()) return switchAct(scan.i); // after the end: the same faint answer as any press
   wakeLock();
   scanMove(scan, d);
   placeScan();
@@ -369,6 +377,17 @@ function say() {
 
 // ---------- the carer corner ----------
 
+const CORNER_NEAR = 250; // px: a hand this close to the corner (a palm across it) stops a hold; one further away does not
+let holdFrom = { x: 0, y: 0 };
+function handNearCorner(except) {
+  const cx = size.w - 56;
+  for (const h of hands.values()) if (h.id !== except && Math.hypot(h.x - cx, h.y - 56) < CORNER_NEAR) return true;
+  return false;
+}
+// a drag that starts in the corner is play, not a carer's hold
+window.addEventListener('pointermove', (e) => {
+  if (holding !== null && e.pointerId === holding && Math.hypot(e.clientX - holdFrom.x, e.clientY - holdFrom.y) > 40) holdReset();
+});
 let holdTimers = [];
 let holding = null;
 let holdAt = 0;
@@ -376,9 +395,11 @@ function holdStart(e) {
   e.preventDefault();
   e.stopPropagation();
   if (holding !== null) return;
-  // a resting palm is not a carer's finger: the corner takes one small touch, with no hand on the scene
-  if (e.width >= PALM || e.height >= PALM || hands.size) return;
+  handDown(e); // the player's touch here answers like anywhere else
+  // a resting palm is not a carer's finger: the corner takes one small touch, with no other hand near it
+  if (e.width >= PALM || e.height >= PALM || handNearCorner(e.pointerId)) return;
   holding = e.pointerId;
+  holdFrom = { x: e.clientX, y: e.clientY };
   holdAt = performance.now();
   guardBack();
   corner.setPointerCapture?.(e.pointerId);
@@ -438,7 +459,7 @@ function holdEnd(e) {
 }
 corner.addEventListener('pointerdown', holdStart);
 // a hand coming down on the scene while the corner is held: it was not a carer, stop
-stage.addEventListener('pointerdown', () => holding !== null && holdReset(), true);
+stage.addEventListener('pointerdown', () => holding !== null && handNearCorner(holding) && holdReset());
 corner.addEventListener('pointerup', holdEnd);
 corner.addEventListener('pointercancel', holdEnd);
 corner.addEventListener('lostpointercapture', (e) => holdEnd(e));
@@ -456,6 +477,8 @@ let waitUntil = 0; // after three wrong codes, a short wait (no lockout)
 
 function openLock() {
   if (!carerShut()) return;
+  for (const t of accepting.values()) clearTimeout(t); // a switch held at that moment does not act behind the sheet
+  accepting.clear();
   letGo();
   setAudio();
   if (!state.device.pin) return openCarer('play');
@@ -463,7 +486,8 @@ function openLock() {
   showDots();
   lock.hidden = false;
   play.inert = true;
-  lock.querySelector('[data-d="1"]').focus();
+  if (performance.now() < waitUntil) $('#lock-note').textContent = 'Wacht even, dan kan het weer.';
+  (lock.querySelector('[data-d="1"]:not(:disabled)') || $('#lock-cancel')).focus();
   armPinIdle();
 }
 
@@ -505,14 +529,18 @@ lock.addEventListener('click', (e) => {
         lock.querySelectorAll('[data-d], #lock-del').forEach((d) => (d.disabled = true));
         setTimeout(() => {
           lock.querySelectorAll('[data-d], #lock-del').forEach((d) => (d.disabled = false));
-          if (!lock.hidden) $('#lock-note').textContent = 'Probeer opnieuw.';
+          if (!lock.hidden) {
+            $('#lock-note').textContent = 'Probeer opnieuw.';
+            lock.querySelector('[data-d="1"]').focus();
+          }
         }, 10000);
       } else $('#lock-note').textContent = 'Niet juist. Probeer opnieuw.';
       setTimeout(showDots, 300);
     }
   }
 });
-lock.addEventListener('keydown', (e) => {
+window.addEventListener('keydown', (e) => {
+  if (lock.hidden) return;
   if (e.repeat) return; // the Escape held to open this must not close it again
   if (/^\d$/.test(e.key)) lock.querySelector(`[data-d="${e.key}"]`)?.click();
   else if (e.key === 'Backspace') $('#lock-del').click();
@@ -604,6 +632,7 @@ function frame(t) {
   // dusk over the scene: light sand needs a little more of it to read as evening
   veil.style.opacity = String(Math.round((1 - shown) * (scene.name === 'zand' ? 0.74 : 0.62) * 1000) / 1000);
   scanEl.style.opacity = String(Math.round(shown * 100) / 100); // the ring fades with the session and is gone at the end
+  play.classList.toggle('dusk', shown < 0.5); // the corner turns light on the dark end picture, so a carer finds it
   corner.style.opacity = String(Math.round((0.45 + 0.55 * shown) * cornerLift * 100) / 100); // still findable at the end
   if (ended() && shown === 0 && lock_) {
     // the end: let the device sleep again

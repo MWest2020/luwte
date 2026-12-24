@@ -67,4 +67,47 @@ audio are adapted from it (MIT, same maker; `NOTICE`, each file's header).
 
 ## Scores and numbers
 
-(filled in below)
+**Reviews** (each scores calmness, accessibility and visual quality out of 10; the gate is at least 8 from both):
+
+| Round | agy (Gemini) | Claude (Opus) | Main changes after it |
+|---|---|---|---|
+| 1 | 8 / 7 / 8 | 7 / 6.5 / 7.5 | Sand kept across a carer visit; the end fades even when nobody touches and answers faintly; ring rests after two quiet rounds and dims with brightness; per-switch debounce, acceptance time, no shared switch keys; pincode switch only on when a code is saved; back button after a gesture; axe on the play screen; zoom allowed on the sheets; softer ring on water, dusk veil, reeds, 360 px header (Fable) |
+| 2 | 8.5 / 8 / 8.5 | 8.5 / 7.5 / 8 | Wake lock for switch players, released at the end; switch presses answer faintly after the end; moves announced; acceptance acts on the pressed zone; adjustable debounce; Escape closes the carer screen; carer screen idles back to play after 5 min; corner dims with brightness and the end |
+| 3 | **9 / 8.5 / 8.5** | **8.5 / 8 / 8** | Gate met. Fixed after it: sand sound with a note; "Nog 10 minuten" leaves an open session open; pincode wait with keyboard and focus; a drag from the corner is play; a hand far away does not stop the hold, a touch on the corner answers the scene; scan rings sized round the raked circle and kept on their stone; phone focus order; scan steps up to 8 s |
+
+**Scan ring contrast, measured** (lowest ratio over every zone and four rays; ≥ 3:1 needed):
+
+| Scene | Contrast | Brightness 0.5 | Brightness 0.85 |
+|---|---|---|---|
+| Zand | normaal | 3.51 | 5.74 |
+| Zand | hoog | 3.33 | 5.96 |
+| Water | normaal | 5.37 | 5.33 |
+| Water | hoog | 7.89 | 7.63 |
+
+**Speed** (`tools/luwte-fps.py --calibrate`, 24 Dec 2026, the fixed JS loop 75-78 ms unthrottled, so the full 4x):
+
+| Screen | Scene | Moment | fps | frame gap p95 / max | work per frame avg / p95 / max |
+| --- | --- | --- | --- | --- | --- |
+| tablet 1180x820 | water | rings | 57 | 33 / 50 ms | 0.6 / 2.0 / 7.5 ms |
+| tablet 1180x820 | water | scan | 60 | 17 / 17 ms | 0.3 / 0.8 / 1.6 ms |
+| tablet 1180x820 | zand | rake | 60 | 17 / 17 ms | 1.1 / 3.7 / 6.6 ms |
+| tablet 1180x820 | zand | scan | 60 | 17 / 17 ms | 0.4 / 1.1 / 3.8 ms |
+| phone 390x844 | water | rings | 60 | 17 / 17 ms | 0.3 / 0.9 / 3.6 ms |
+| phone 390x844 | water | scan | 60 | 17 / 17 ms | 0.5 / 0.9 / 2.6 ms |
+| phone 390x844 | zand | rake | 60 | 17 / 17 ms | 1.0 / 3.0 / 6.9 ms |
+| phone 390x844 | zand | scan | 60 | 17 / 17 ms | 0.4 / 1.2 / 2.4 ms |
+
+What it took (measured on the way): the fish and lily pads became composited sprites (CSS transforms, no redraw), the
+rings became filled sickles instead of many strokes, the still layers and the ring layer stay at one canvas pixel per
+CSS pixel at most, a 200vmax dimming shadow round the scan ring went, and at most six rings live at once. On the same
+host under load Bazibo's own Vijver measured 28 fps (tablet), so these numbers need a quiet host; `fps.yml` can run
+them on a clean runner once Actions run for this repo.
+
+## Open points
+
+- Not yet tried by a carer, a player or a real switch user (design-v0 section 9, step 3).
+- Portrait tablets (800x1280) use the phone layout scaled up: large pads, stones cut at the edges.
+- The ring on sand is still more a drawn line than a ring of light (its dark edge carries the contrast).
+- After the end the sand's faint answer is barely visible under the dusk.
+- The carer screen needs a little scrolling at 1280x800.
+- CI waits on the Actions budget (issue #2).

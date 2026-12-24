@@ -128,7 +128,7 @@ export function createZand() {
     hc = opts.contrast === 'hoog';
     look = LOOK[hc ? 'hoog' : 'normaal'];
     stones = (st.portrait ? L.port : L.land).map(([x, y, rx, ry, rot, seed, zone]) => ({ x, y, rx, ry, rot, seed, zone }));
-    zones = stones.map((s) => onScreen({ ...st.to(s.x, s.y), r: Math.max(64, s.zone * st.s) }, w, h));
+    zones = stones.map((s) => onScreen({ ...st.to(s.x, s.y), r: Math.max(64, (s.zone + RIDGE * 0.5) * st.s) }, w, h)); // round the raked circle, not through it
     const g = T.gridFor(w, h, CELLS);
     tray = T.createTray(g.cols, g.rows);
     rakedField(tray, st, stones);

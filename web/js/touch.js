@@ -1,5 +1,5 @@
 // Hands, not fingers: a resting palm, a fist or a whole hand lands as several touch points close together. Luwte treats
-// them as one hand (one ring, one note), never as ten touches and never as nothing. Pure; tests/unit/touch.test.mjs.
+// them as one hand (one ring, one note), never as ten touches and never as nothing. Pure; tests/unit/logic.test.mjs.
 
 /** How close (CSS px) a new touch must be to a held one to count as the same hand, for a screen of w x h. */
 export const handRadius = (w, h) => Math.max(90, Math.min(170, Math.min(w, h) * 0.16));

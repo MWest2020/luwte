@@ -72,10 +72,11 @@ test('the switch key is a real control: learn another key on the carer screen', 
   await page.keyboard.press('KeyJ');
   await expect(page.locator('#key1-out')).toHaveText('J');
   await page.locator('#resume').click();
+  const before = (await state(page)).scene_.rings; // the corner touch made one
   await page.keyboard.press('Space');
-  expect((await state(page)).scene_.rings).toBe(0);
+  expect((await state(page)).scene_.rings).toBe(before);
   await page.keyboard.press('j');
-  expect((await state(page)).scene_.rings).toBe(1);
+  expect((await state(page)).scene_.rings).toBe(before + 1);
 });
 
 test('two switches cannot be given the same key', async ({ page }) => {

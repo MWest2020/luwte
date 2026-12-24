@@ -27,11 +27,13 @@ export function stageFor(w, h) {
 }
 
 /** Keep a zone fully on screen (its centre at least r + margin from every edge, as far as the screen allows). */
-export function onScreen(z, w, h, margin = 12) {
-  const r = z.r;
+export function onScreen(z, w, h, margin = 12, min = 64) {
+  // keep the centre on its thing (the ring stays round its stone): shrink the ring to fit, move it only if it must
+  const fit = Math.min(z.x - margin, w - z.x - margin, z.y - margin, h - z.y - margin);
+  const r = Math.max(min, Math.min(z.r, fit));
   const x = Math.min(Math.max(z.x, r + margin), Math.max(r + margin, w - r - margin));
   const y = Math.min(Math.max(z.y, r + margin), Math.max(r + margin, h - r - margin));
-  return { ...z, x, y };
+  return { ...z, x, y, r };
 }
 
 /** A smooth closed blob (a stone) round (cx, cy): radii rx, ry, turned by rot, a little irregular by seed. */

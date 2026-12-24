@@ -1,6 +1,6 @@
 # Luwte roadmap: read by the overview at westerweel.work/nu/. An item is done only with evidence.
 project: luwte
-phase: prototype
+phase: playtest
 goal: Luwte, calm wordless touch play for adults and teens with NAH or a disability and their carers (care homes and home), first on the web, then an Android tablet app; offline, no accounts, no tracking
 items:
   - id: design
@@ -13,11 +13,11 @@ items:
     evidence: "docs/design/mockups-v0/, commit d6be4e7"
   - id: prototype
     title: First playable prototype (web, private): Water and Zand, whole-hand touch, single-switch scanning, keyboard, carer corner and screen, gentle end
-    status: in_progress
-    evidence: "PR #1"
+    status: done
+    evidence: "PR #1 (docs/prototype-v0.md): 47 Playwright e2e + 24 unit tests green on the agent host (CI blocked by the Actions budget, issue #2); reviews round 3 agy 9/8.5/8.5, Opus 8.5/8/8; 57-60 fps at 4x CPU slowing; scan ring contrast >= 3.3:1 measured"
   - id: preview
     title: Private preview on Cloudflare Pages behind Access (Mark only)
-    status: in_progress
+    status: done
     evidence: "Pages project luwte, Access app 'luwte preview (private)'; luwte-dwc.pages.dev answers 302 to cloudflareaccess.com"
   - id: carer-playtest
     title: First playtest with one carer (Ipse de Bruggen), only with Mark's yes
