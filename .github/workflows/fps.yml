@@ -1,0 +1,21 @@
+# Frames per second of both scenes at 4x CPU slowing on a clean runner (tools/luwte-fps.py), by hand: the agent host is
+# shared and its numbers vary with the load. The table goes to the job summary.
+name: fps
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: browser
+        run: uv run --with playwright==1.55.0 playwright install --with-deps chromium-headless-shell
+      - name: measure
+        run: |
+          uv run --with playwright==1.55.0 python tools/luwte-fps.py --seconds 4 | tee fps.txt
+          uv run --with playwright==1.55.0 python tools/luwte-fps.py --seconds 4 --calibrate | tee -a fps.txt
+          { echo '```'; cat fps.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
