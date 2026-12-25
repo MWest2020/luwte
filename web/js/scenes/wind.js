@@ -14,6 +14,9 @@ import { stageFor, onScreen } from './stage.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const GUST_GAP = 350; // ms: a hand moving on sends at most about three gusts a second
 const GUST_WALK = 60; // CSS px a hand moves sideways for the next gust
+// The grass layer's canvas pixels at most: a cheap tablet rasterises every blade every frame while the grass moves
+// (tools/luwte-fps.py); over the grass band only this still gives about 0.6 canvas px per CSS px on a 1280 x 800 tablet.
+const FX_PIXELS = 190000;
 
 // The layouts in design units (stage.js). The horizon is low: the tall grass in front rises into the evening sky and
 // stands dark against its light, and against the dusk-lit meadow below it. Rows: [count weinig, count meer, roots from
@@ -113,13 +116,13 @@ export function createWind() {
   let reduced = false;
   let faint = false;
   let touches = 0;
+  let bandTop = 0; // screen y where the grass layer begins
   let grassTop = 0; // screen y: a hand above this sends its wind into the grass at this height
 
   function resize(w, h, opts) {
     st = stageFor(w, h);
     lay = st.portrait ? L.port : L.land;
     look = LOOK[opts.contrast === 'hoog' ? 'hoog' : 'normaal'];
-    k = opts.fxScale;
     fx = opts.fx;
     const all = [];
     const x0 = st.from(0, 0).x; // the design's visible width (a 4:3 screen cuts its sides off)
@@ -134,6 +137,15 @@ export function createWind() {
       }),
     );
     grass = createGrass(all, 150 * clamp(st.s, 0.6, 1.4));
+    // the grass layer covers only the band the blades can reach (from the highest tip down), so its canvas pixels go
+    // where the grass is: sharp blade edges at a cheap tablet's budget
+    bandTop = Math.max(0, Math.floor(Math.min(...all.map((b) => b.y - b.len)) - 12));
+    const bandH = Math.max(1, h - bandTop);
+    k = Math.min(opts.spriteScale, Math.sqrt(FX_PIXELS / Math.max(1, w * bandH)));
+    fx.width = Math.round(w * k);
+    fx.height = Math.round(bandH * k);
+    fx.style.top = `${bandTop}px`;
+    fx.style.height = `${bandH}px`;
     // the model copies each blade: index its rows by the copies
     let i = 0;
     rows = rows.map((row) => row.map(() => grass.blades[i++]));
@@ -358,7 +370,7 @@ export function createWind() {
     const ctx = fx.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, fx.width, fx.height);
-    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.setTransform(k, 0, 0, k, 0, -bandTop * k);
     // reduced motion: the air behind the blades a touch reached glows softly warm, so they stand out dark against it
     for (const row of rows) {
       for (const b of row) {
@@ -391,9 +403,7 @@ export function createWind() {
 
   return {
     name: 'wind',
-    // the grass layer at fewer canvas pixels than the other scenes: soft silhouettes need no more, and a cheap tablet
-    // rasterises every blade every frame while the grass moves (tools/luwte-fps.py)
-    fxPixels: 160000,
+    pixelGrid: true, // sizes its own moving layer (the grass band)
     resize,
     down,
     move,

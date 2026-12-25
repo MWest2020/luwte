@@ -67,7 +67,9 @@ and 2 LOW in round 2; all fixed.
 | 2 | 8 / 7 / 7 | 7 / 6 / 7 | 7 / 7 / 6 | 8 / 7.5 / 6.5 | 8 / 7 / 8 | 8.5 / 8.5 / 8 | Only the nearest few lights come, every hand at least two, the newest input at once, a speed cap; grass leans one way, narrower, lighter meadow; a resting chooser ring wakes on a press; switch keys never pick through a click |
 | 3 | 9 / 9 / 8 | 8 / 7.5 / 7.5 | 8 / 9 / 7 | 8 / 7.5 / 7.5 | 9 / 9 / 9 | 8.5 / 8.5 / 8 | A trembling hand keeps its lights; Wind at 60 fps (flat tones), meadow contrast, muted reduced-motion light; a moon; screen-reader clicks pick |
 | 4 | 9 / 7 / 7 | 8 / 6.5 / 8 | 9 / 7 / 6 | 8 / 8 / 7.5 | 9 / 9 / 8 | 8.5 / 8.5 / 8 | The tremor rule moved inside the assignment so a second hand always gets two; roots off screen behind uneven short grass; the meadow fades into the haze; reduced motion warms the air behind the blades |
-| 5 | **9 / 9 / 7** | **8 / 8 / 8** | **9 / 9 / 8** | **8.5 / 8 / 8** | **9 / 9 / 9** | **8.5 / 8.5 / 8** | agy's last point (Licht's look, 7): the moon's cut-out left a faint grey disc; fixed after it (an opaque cut). |
+| 5 | 9 / 9 / 7 | 8 / 8 / 8 | 9 / 9 / 8 | 8.5 / 8 / 8 | 9 / 9 / 9 | 8.5 / 8.5 / 8 | The moon's cut-out left a faint grey disc (agy, Licht's look 7): an opaque cut |
+| 6 | 9 / 9 / 9 | | 9 / 9 / 7 | | 9 / 9 / 9 | | Wind's grass layer, made smaller for speed after round 5, showed jagged blade edges: it now covers only the band the blades reach |
+| 7 | **9 / 9 / 9** | **8 / 8 / 8** | **9 / 9 / 8** | **8.5 / 8 / 8** | **9 / 9 / 9** | **8.5 / 8.5 / 8** | Gate met by both on every score. |
 
 **Scan ring contrast, measured** (lowest ratio over every zone and four rays; at least 3:1 needed):
 
@@ -88,16 +90,16 @@ hands or switch presses moving all the time, Drukte "Meer"). The agent host was 
 | --- | --- | --- | --- | --- | --- |
 | tablet 1180x820 | licht | hold | 60 | 17 / 33 ms | 0.6 / 1.6 / 5.2 ms |
 | tablet 1180x820 | licht | scan | 60 | 17 / 17 ms | 0.7 / 1.7 / 13.9 ms |
-| tablet 1180x820 | wind | sweep | 58 | 17 / 33 ms | 0.7 / 1.6 / 3.4 ms |
-| tablet 1180x820 | wind | scan | 60 | 17 / 17 ms | 0.6 / 1.2 / 3.1 ms |
+| tablet 1180x820 | wind | sweep | 58 | 17 / 33 ms | 0.5 / 1.3 / 2.5 ms |
+| tablet 1180x820 | wind | scan | 60 | 17 / 17 ms | 0.5 / 1.1 / 3.0 ms |
 | tablet 1180x820 | zand | rake | 60 | 17 / 17 ms | 0.7 / 2.9 / 4.5 ms |
 | tablet 1180x820 | zand | scan | 60 | 17 / 17 ms | 0.4 / 1.0 / 1.4 ms |
 | tablet 1180x820 | water | rings | 50 | 50 / 83 ms | 0.7 / 2.1 / 6.7 ms |
 | tablet 1180x820 | water | scan | 57 | 33 / 33 ms | 0.6 / 1.4 / 3.8 ms |
 | phone 390x844 | licht | hold | 60 | 17 / 17 ms | 0.6 / 2.1 / 4.5 ms |
 | phone 390x844 | licht | scan | 60 | 17 / 17 ms | 0.5 / 1.8 / 6.0 ms |
-| phone 390x844 | wind | sweep | 60 | 17 / 17 ms | 0.5 / 1.6 / 1.9 ms |
-| phone 390x844 | wind | scan | 60 | 17 / 17 ms | 0.4 / 1.0 / 2.3 ms |
+| phone 390x844 | wind | sweep | 60 | 17 / 17 ms | 0.5 / 1.3 / 4.0 ms |
+| phone 390x844 | wind | scan | 60 | 17 / 17 ms | 0.4 / 0.9 / 1.9 ms |
 | phone 390x844 | zand | rake | 60 | 17 / 17 ms | 0.7 / 3.2 / 4.9 ms |
 | phone 390x844 | zand | scan | 60 | 17 / 17 ms | 0.4 / 0.9 / 1.2 ms |
 | phone 390x844 | water | rings | 60 | 17 / 17 ms | 0.4 / 0.8 / 1.2 ms |
@@ -107,8 +109,9 @@ Water's code did not change in v1; its 50 on the tablet (57 in v0) came in the s
 load 4.3 the same day: host noise, to measure again on a quiet host or a real tablet.
 
 What it took: Wind first ran at 32 fps on the slowed tablet with 0.9 ms of script per frame; the cost was rasterising
-gradient fills over the large blades. Flat tones a row, a grass layer of 160 000 canvas pixels (`fxPixels`) and a few
-fewer blades with Drukte "Meer" (36 in front, 52 behind) brought it to 58-60. Licht moves only composited sprites (no drawing per frame).
+gradient fills over the large blades. Flat tones a row, a few fewer blades with Drukte "Meer" (36 in front, 52 behind)
+and a grass layer of 190 000 canvas pixels that covers only the band the blades can reach (about 0.53 canvas px per
+CSS px on 1280x800, so the edges stay smooth) brought it to 58-60 (Wind rows above: load 2.8, after this change). Licht moves only composited sprites (no drawing per frame).
 
 ## Open points
 

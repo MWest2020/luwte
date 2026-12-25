@@ -155,7 +155,9 @@ function layout(force = false) {
     cv.width = Math.round(r.width * ks);
     cv.height = Math.round(r.height * ks);
   }
-  const k = Math.min(dpr, Math.sqrt((scene.fxPixels || SCENE_PIXELS) / Math.max(1, r.width * r.height)));
+  const k = Math.min(dpr, Math.sqrt(SCENE_PIXELS / Math.max(1, r.width * r.height)));
+  fx.style.top = ''; // a scene may lay its moving layer over part of the screen only (Wind: the grass band)
+  fx.style.height = '';
   if (!scene.pixelGrid) {
     fx.width = Math.round(r.width * k);
     fx.height = Math.round(r.height * k);
