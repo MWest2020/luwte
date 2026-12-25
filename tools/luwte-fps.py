@@ -39,6 +39,7 @@ HOOK = "window.__luwte"
 REF_MS = 82  # Bazibo's fixed JS loop, unthrottled, when its Rusttafel was measured (docs/plans/designs-2026-12.md there)
 CALIBRATE = False
 RATE = 4.0
+ONLY = None  # --only <scene>: measure one scene
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -100,18 +101,18 @@ def run(rate, seconds):
             cdp.send("Emulation.setCPUThrottlingRate", {"rate": rate})
             print(f"{name}: a fixed JS loop takes {calib:.0f} ms unthrottled, {page.evaluate(CALIB):.0f} ms at {rate:.2f}x")
             out = []
-            start(page, url, "water")
-            out.append(("water", "rings", moving(page, cdp, w, h, [(0.25, 0.3), (0.7, 0.4), (0.5, 0.75)], seconds, sway(90))))
-            out.append(("water", "scan", switching(page, seconds)))
-            start(page, url, "zand")
-            out.append(("zand", "rake", moving(page, cdp, w, h, [(0.2, 0.3), (0.6, 0.6)], seconds, lambda k, i: (min(w, h) * 0.3 * math.sin(k / 10 + i), min(w, h) * 0.15 * math.sin(k / 7)))))
-            out.append(("zand", "scan", switching(page, seconds)))
-            start(page, url, "licht")
-            out.append(("licht", "hold", moving(page, cdp, w, h, [(0.3, 0.7), (0.7, 0.6)], seconds, sway(60))))
-            out.append(("licht", "scan", switching(page, seconds)))
-            start(page, url, "wind")
-            out.append(("wind", "sweep", moving(page, cdp, w, h, [(0.2, 0.7), (0.6, 0.75)], seconds, lambda k, i: (w * 0.25 * math.sin(k / 8 + i), 20 * math.sin(k / 5)))))
-            out.append(("wind", "scan", switching(page, seconds)))
+            plan = {
+                "water": ("rings", lambda: moving(page, cdp, w, h, [(0.25, 0.3), (0.7, 0.4), (0.5, 0.75)], seconds, sway(90))),
+                "zand": ("rake", lambda: moving(page, cdp, w, h, [(0.2, 0.3), (0.6, 0.6)], seconds, lambda k, i: (min(w, h) * 0.3 * math.sin(k / 10 + i), min(w, h) * 0.15 * math.sin(k / 7)))),
+                "licht": ("hold", lambda: moving(page, cdp, w, h, [(0.3, 0.7), (0.7, 0.6)], seconds, sway(60))),
+                "wind": ("sweep", lambda: moving(page, cdp, w, h, [(0.2, 0.7), (0.6, 0.75)], seconds, lambda k, i: (w * 0.25 * math.sin(k / 8 + i), 20 * math.sin(k / 5)))),
+            }
+            for scene, (moment, run_it) in plan.items():
+                if ONLY and scene != ONLY:
+                    continue
+                start(page, url, scene)
+                out.append((scene, moment, run_it()))
+                out.append((scene, "scan", switching(page, seconds)))
             for scene, moment, s in out:
                 print(f"{name:16} {scene:6} {moment:6} {s['fps']:5.1f} fps  frame gap p95 {s['gapP95']:5.1f} max {s['gapMax']:5.1f} ms  work {s['costAvg']:4.1f} ms (p95 {s['costP95']:4.1f}, max {s['costMax']:4.1f})  frames {s['frames']}")
                 rows.append((name, scene, moment, s))
@@ -131,7 +132,9 @@ if __name__ == "__main__":
     a.add_argument("--rate", type=float, default=4)
     a.add_argument("--seconds", type=float, default=3)
     a.add_argument("--calibrate", action="store_true")
+    a.add_argument("--only", choices=["water", "zand", "licht", "wind"])
     args = a.parse_args()
+    ONLY = args.only
     CALIBRATE = args.calibrate
     RATE = args.rate
     run(args.rate, args.seconds)

@@ -232,6 +232,18 @@ test('one switch: a press on a ring that has come to rest wakes it; it does not 
   expect((await state(page)).scene).toBe('zand');
 });
 
+test('a screen reader activation (a click without a pointer) picks the tile, also with switch scanning', async ({ page }) => {
+  await open(page, { start: 'kiezen', access: 'schakelaar' });
+  await page.locator('.k-tile[data-scene="wind"]').evaluate((b) => b.click());
+  expect((await state(page)).scene).toBe('wind');
+});
+
+test('with one switch, another key on a focused tile does not pick past the switch settings', async ({ page }) => {
+  await open(page, { start: 'kiezen', scene: 'water', access: 'schakelaar' });
+  await page.keyboard.press('Enter'); // the switch is Space: Enter on the focused tile must not pick
+  expect((await state(page)).chooser).toBe(true);
+});
+
 test('a touch shows the ring on its tile at once, before it lifts', async ({ page }) => {
   await open(page, { start: 'kiezen' });
   const b = await page.locator('.k-tile[data-scene="licht"] .k-pic').boundingBox();

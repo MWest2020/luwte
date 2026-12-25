@@ -22,47 +22,51 @@ const L = {
   land: {
     horizon: 520,
     rows: [
-      [44, 60, 640, 720, 130, 240, 7, 10],
+      [44, 60, 698, 722, 150, 260, 7, 10],
       [34, 42, 808, 852, 260, 520, 12, 18],
     ],
     trees: [3, 26],
+    tufts: [120, 812, 846, 70, 125],
     sun: [880, 520],
     zones: [[210, 600, 125], [500, 660, 125], [790, 600, 125], [1070, 660, 125]],
   },
   port: {
     horizon: 500,
     rows: [
-      [28, 36, 650, 720, 120, 220, 6, 9],
+      [28, 36, 702, 722, 140, 240, 6, 9],
       [20, 25, 852, 884, 240, 470, 10, 15],
     ],
     trees: [3, 20],
+    tufts: [44, 856, 890, 70, 120],
     sun: [280, 500],
     zones: [[100, 570, 88], [290, 625, 88], [110, 690, 88], [280, 735, 88]],
   },
 };
 
 // The meadow is lit by the evening sky, lighter towards the horizon: the dark grass stands out against it (front
-// blades against the meadow at least 2.5:1 everywhere below the horizon, against the sky more; the vignette stays off
+// blades against the meadow 2.7:1 to 3.3:1 (high contrast 3.0 to 3.8), against the sky more; the vignette stays off
 // the meadow).
 const LOOK = {
   normaal: {
     sky: ['#1A2431', '#2C3546', '#5B5460', '#93775F'],
     sun: 'rgba(226,182,128,0.34)',
+    cloud: 'rgba(170,140,124,0.12)',
     trees: '#3E3C45',
     haze: 'rgba(150,132,120,0.22)',
-    meadow: ['#5A624F', '#4E5745', '#464E3F'],
-    rows: [['#232B22', '#2C3428'], ['#151B15', '#1D231B']],
-    lit: '244,228,184',
+    meadow: ['#646C57', '#5B644F', '#555E4A'],
+    rows: ['#1D241C', '#121712'],
+    lit: '214,192,146',
   },
   // High contrast: a lighter evening sky and meadow behind near-black grass.
   hoog: {
     sky: ['#162030', '#2E3848', '#77707A', '#C6A682'],
     sun: 'rgba(236,196,140,0.36)',
+    cloud: 'rgba(170,140,124,0.08)',
     trees: '#47444D',
     haze: 'rgba(190,168,140,0.24)',
     meadow: ['#7A826A', '#68705A', '#5A624E'],
-    rows: [['#141912', '#191E16'], ['#060807', '#0B0E0A']],
-    lit: '255,240,200',
+    rows: ['#121610', '#070907'],
+    lit: '226,204,156',
   },
 };
 
@@ -96,7 +100,6 @@ export function createWind() {
   let look = LOOK.normaal;
   let grass = null;
   let rows = []; // [[blade, ...], ...] (the model's blades, by row)
-  let fills = []; // per row: its gradient
   let zones = [];
   let fx = null;
   let k = 1;
@@ -105,9 +108,6 @@ export function createWind() {
   let faint = false;
   let touches = 0;
   let grassTop = 0; // screen y: a hand above this sends its wind into the grass at this height
-  let mist = null; // the ground mist over the middle row's roots, and where it lies
-  let mistY = 0;
-  let mistH = 0;
 
   function resize(w, h, opts) {
     st = stageFor(w, h);
@@ -131,29 +131,6 @@ export function createWind() {
     // the model copies each blade: index its rows by the copies
     let i = 0;
     rows = rows.map((row) => row.map(() => grass.blades[i++]));
-    const ctx = fx.getContext('2d');
-    // each row: darker low down, a shade lighter at the tips; the middle row's roots fade into the meadow (no blunt
-    // cut-off bottoms standing in the field)
-    fills = lay.rows.map((spec, r) => {
-      const top = st.to(0, spec[2] - spec[5]).y;
-      const g = ctx.createLinearGradient(0, st.to(0, spec[3]).y, 0, top);
-      const [lo, hi] = look.rows[r];
-      if (r === 0) {
-        g.addColorStop(0, `${lo}00`);
-        g.addColorStop(0.12, lo);
-      } else g.addColorStop(0, lo);
-      g.addColorStop(0.45, lo);
-      g.addColorStop(1, hi);
-      return g;
-    });
-    const [, , ry0, ry1] = lay.rows[0];
-    mistY = st.to(0, ry0 - 30).y;
-    mistH = st.to(0, ry1 + 24).y - mistY;
-    mist = ctx.createLinearGradient(0, mistY, 0, mistY + mistH);
-    mist.addColorStop(0, `${look.meadow[1]}00`);
-    mist.addColorStop(0.55, `${look.meadow[1]}e6`);
-    mist.addColorStop(0.8, `${look.meadow[1]}e6`);
-    mist.addColorStop(1, `${look.meadow[1]}00`);
     zones = lay.zones.map(([x, y, r]) => onScreen({ ...st.to(x, y), r: Math.max(64, r * st.s) }, w, h));
     for (const layer of [opts.under, opts.over]) layer.replaceChildren();
     drawBase(opts.base.getContext('2d'), opts.baseScale);
@@ -185,6 +162,18 @@ export function createWind() {
     ctx.fillStyle = g;
     ctx.fillRect(-w * 1.5, -h * 2.4, w * 3, h * 4.8);
     ctx.restore();
+    // a few long soft clouds, lit from below by the last light
+    for (const [fx, fy, rx, ry] of [[0.3, 0.3, 0.3, 26], [0.62, 0.22, 0.24, 20], [0.78, 0.4, 0.2, 16]]) {
+      ctx.save();
+      ctx.translate(w * fx, hy * fy);
+      ctx.scale(1, (ry * st.s) / (w * rx));
+      const c = ctx.createRadialGradient(0, 0, 0, 0, 0, w * rx);
+      c.addColorStop(0, look.cloud);
+      c.addColorStop(1, look.cloud.replace(/[\d.]+\)$/, '0)'));
+      ctx.fillStyle = c;
+      ctx.fillRect(-w * rx, -w * rx, w * rx * 2, w * rx * 2);
+      ctx.restore();
+    }
     // the meadow, lit by the sky: lighter towards the horizon
     const m = ctx.createLinearGradient(0, hy, 0, h);
     m.addColorStop(0, look.meadow[0]);
@@ -238,6 +227,20 @@ export function createWind() {
     const { w, h } = st;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    // short stiff grass close by along the bottom (still): the tall grass rises out of it, no blade stands on a cut end
+    ctx.setTransform(ks * st.s, 0, 0, ks * st.s, ks * st.ox, ks * st.oy);
+    const [n, y0, y1, l0, l1] = lay.tufts;
+    const x0 = st.from(0, 0).x - 20;
+    const span = st.from(w, 0).x + 20 - x0;
+    const r = rng(77);
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const one = r() < 0.75;
+      const lean = one ? 0.05 + r() * 0.2 : -(0.05 + r() * 0.15);
+      bladePath(ctx, x0 + ((i + r()) / n) * span, y0 + r() * (y1 - y0), l0 + r() * (l1 - l0), 7 + r() * 6, lean, one ? 0.15 : -0.08, 0);
+    }
+    ctx.fillStyle = look.rows[1];
+    ctx.fill();
     ctx.setTransform(ks, 0, 0, ks, 0, 0);
     // a soft vignette over the sky only: the meadow, where the hands are, keeps its contrast
     const hy = st.to(0, lay.horizon).y;
@@ -325,21 +328,16 @@ export function createWind() {
     ctx.clearRect(0, 0, fx.width, fx.height);
     ctx.setTransform(k, 0, 0, k, 0, 0);
     rows.forEach((row, r) => {
-      if (r === 1) {
-        // a low ground mist over the middle row's roots: its blades rise out of the meadow, none stands on a cut end
-        ctx.fillStyle = mist;
-        ctx.fillRect(0, mistY, st.w, mistH);
-      }
       ctx.beginPath();
       for (const b of row) bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.arch, b.bend);
-      ctx.fillStyle = fills[r];
+      ctx.fillStyle = look.rows[r]; // one flat tone a row: a gradient over the blades costs a cheap tablet a third of its frames
       ctx.fill();
       // reduced motion: the blades a touch reached hold a little light, gained and lost slowly
       for (const b of row) {
         if (b.lit < 0.01) continue;
         ctx.beginPath();
         bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.arch, b.bend);
-        ctx.fillStyle = `rgba(${look.lit},${(0.7 * b.lit).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${look.lit},${(0.45 * b.lit).toFixed(3)})`; // a warm muted light, never a white stripe
         ctx.fill();
       }
     });
@@ -347,6 +345,9 @@ export function createWind() {
 
   return {
     name: 'wind',
+    // the grass layer at fewer canvas pixels than the other scenes: soft silhouettes need no more, and a cheap tablet
+    // rasterises every blade every frame while the grass moves (tools/luwte-fps.py)
+    fxPixels: 240000,
     resize,
     down,
     move,

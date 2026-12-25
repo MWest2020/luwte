@@ -155,7 +155,7 @@ function layout(force = false) {
     cv.width = Math.round(r.width * ks);
     cv.height = Math.round(r.height * ks);
   }
-  const k = Math.min(dpr, Math.sqrt(SCENE_PIXELS / Math.max(1, r.width * r.height)));
+  const k = Math.min(dpr, Math.sqrt((scene.fxPixels || SCENE_PIXELS) / Math.max(1, r.width * r.height)));
   if (!scene.pixelGrid) {
     fx.width = Math.round(r.width * k);
     fx.height = Math.round(r.height * k);
@@ -592,9 +592,10 @@ const carer = createCarer({
     applied(what);
   },
   session: () => session,
-  setSession: (s) => {
+  // `keep`: the carer chose this session's end (Nu afronden, Nog 10 minuten): leaving the chooser keeps it
+  setSession: (s, keep = false) => {
     session = s;
-    sessionSet = true;
+    if (keep) sessionSet = true;
   },
   now,
   resume: () => backToPlay(),

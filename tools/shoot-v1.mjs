@@ -50,6 +50,16 @@ for (const [tag, w, h] of [['tablet', 1280, 800], ['phone', 390, 844]]) {
     await pg.screenshot({ path: `${out}/wind${x}-swipe-${tag}.png` });
     await pg.context().close();
   }
+  pg = await page(w, h, { scene: 'wind', motion: 'stil' });
+  await pg.touch('touchStart', [s(0.2, 0.75)]);
+  for (let i = 1; i <= 20; i++) {
+    await pg.touch('touchMove', [s(0.2 + i * 0.02, 0.75)]);
+    await pg.waitForTimeout(30);
+  }
+  await pg.touch('touchEnd', []);
+  await pg.waitForTimeout(1500);
+  await pg.screenshot({ path: `${out}/wind-stil-touched-${tag}.png` });
+  await pg.context().close();
   pg = await page(w, h, { scene: 'licht', access: 'schakelaar' });
   await pg.keyboard.down('Escape');
   await pg.waitForTimeout(3300);

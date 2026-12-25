@@ -38,18 +38,27 @@ export function createChooser({ pick, say, paused = () => false, touched = () =>
     if (b && ![...downOn.values()].includes(b)) b.classList.remove('pressed');
     return b;
   };
+  let pointerAt = -Infinity; // the last pick by a pointer (its own click follows and is not a second pick)
+  let keyAt = -Infinity; // the last key on the chooser
   window.addEventListener('pointerup', (e) => {
     const b = unpress(e.pointerId);
-    if (b && open_) pick(b.dataset.scene);
+    if (b && open_) {
+      pointerAt = performance.now();
+      pick(b.dataset.scene);
+    }
   });
+  el.addEventListener('keydown', () => (keyAt = performance.now()), true);
   window.addEventListener('pointercancel', (e) => unpress(e.pointerId));
-  // a click from a pointer was handled on its release; a keyboard's click (detail 0) picks the focused tile, but only
-  // without switch scanning (there a press goes through the switch's acceptance time and debounce in main.js)
+  // a click from a pointer was handled on its release. Any other click picks (a keyboard, a screen reader's double
+  // tap), except a key's click while switch scanning: there a press goes through the switch's acceptance time and
+  // debounce (main.js)
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-scene]');
     if (!b) return;
     e.preventDefault();
-    if (e.detail === 0 && open_ && !scan) pick(b.dataset.scene);
+    const t = performance.now();
+    if (!open_ || t - pointerAt < 800 || (scan && t - keyAt < 800)) return;
+    pick(b.dataset.scene);
   });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 

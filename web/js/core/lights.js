@@ -13,6 +13,7 @@ export const LIGHTS = Object.freeze({ weinig: 7, meer: 11 });
 export const COME = Object.freeze({ weinig: 4, meer: 5 }); // how many lights come to one hand
 export const FLOOR = 2; // every hand gets at least this many
 export const MAX_SPEED = 200; // CSS px a second at speed 1: no light ever rushes
+export const STAY = 50; // CSS px a hand may tremble or drift and keep its lights
 export const GATHER = 0.55; // per second at speed 1: how fast a light closes on its place by a hand (a few seconds)
 export const HOME = 0.3; // per second at speed 1: the slower way back
 export const HOME_MIN_SPEED = 0.5; // the way home keeps this pace while the session fades (no light left half-way)
@@ -30,7 +31,7 @@ const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
  */
 export function createLights(homes, busy = 'weinig', reach = Infinity, spread = 26) {
   const n = LIGHTS[busy] || LIGHTS.weinig;
-  const lights = homes.slice(0, n).map(([x, y, s]) => ({ x, y, home: { x, y }, s, glow: 0, owner: null, place: -1, go: 1 }));
+  const lights = homes.slice(0, n).map(([x, y, s]) => ({ x, y, home: { x, y }, s, glow: 0, owner: null, place: -1, go: 1, at: { x: 0, y: 0 } }));
   return { lights, t: 0, reach, spread, come: COME[busy] || COME.weinig, faint: false };
 }
 
@@ -86,8 +87,15 @@ export function lightsStep(l, dt, hands, motion = { reduced: false, speed: 1 }) 
   let busy = false;
   const owners = assign(l, hands);
   for (const p of l.lights) {
-    const h = owners.get(p);
+    let h = owners.get(p);
+    // a trembling hand on the border of two sets: a light stays with the hand it follows while that hand stays near
+    // where the light joined it (it would else start again and again and never arrive)
+    // (but never at the cost of another hand's FLOOR: two hands side by side both get some)
+    const cur = p.owner !== null ? byId.get(p.owner) : null;
+    const needed = h && [...owners.values()].filter((q) => q === h).length <= FLOOR;
+    if (cur && h !== cur && !needed && Math.hypot(cur.x - p.at.x, cur.y - p.at.y) < STAY) h = cur;
     const id = h ? h.id : null;
+    if (h && id !== p.owner) p.at = { x: h.x, y: h.y };
     if (id !== p.owner) {
       p.owner = id;
       p.place = -1;

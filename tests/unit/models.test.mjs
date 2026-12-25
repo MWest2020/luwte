@@ -306,3 +306,18 @@ test('grass: a hand in the sky still bends the grass below it (the scene clamps 
   for (let i = 0; i < 30; i++) brush(g, 400, 650, 40);
   for (const b of g.blades) assert.ok(Math.abs(b.v) <= MAX_SWING + 1e-9);
 });
+
+test('lights: a trembling hand on the border of two sets keeps its lights, and they arrive', () => {
+  const l = createLights(homes, 'weinig', Infinity);
+  let changes = 0;
+  let prev = l.lights.map((p) => p.owner);
+  for (let i = 0; i < 240; i++) {
+    const hand = { id: 1, x: 450 + 3 * Math.sin(i * 0.8), y: 650 + 3 * Math.cos(i * 1.1) };
+    lightsStep(l, 1 / 30, [hand], { reduced: false, speed: 0.6 });
+    const now = l.lights.map((p) => p.owner);
+    changes += now.filter((o, k) => o !== prev[k]).length;
+    prev = now;
+  }
+  assert.ok(changes <= COME.weinig + 2, `owner changes: ${changes}`);
+  for (const p of l.lights) if (p.owner === 1) assert.ok(Math.hypot(p.x - 450, p.y - 650) < 120);
+});

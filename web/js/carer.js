@@ -196,11 +196,11 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
 
   // the session
   $('#more10').addEventListener('click', () => {
-    setSession(extend(session(), now(), 10));
+    setSession(extend(session(), now(), 10), true);
     render();
   });
   $('#finish').addEventListener('click', () => {
-    setSession(finishNow(session(), now()));
+    setSession(finishNow(session(), now()), true);
     stopLearning();
     resume();
   });

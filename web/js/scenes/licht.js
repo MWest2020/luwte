@@ -41,6 +41,7 @@ const LOOK = {
     sky: ['#1A2431', '#2B3547', '#4C4A57', '#77625C'],
     glow: 'rgba(214,172,130,0.22)',
     cloud: 'rgba(150,128,122,0.07)',
+    moon: 'rgba(232,222,198,0.72)', moonGlow: 'rgba(220,210,190,0.06)',
     shore: '#161D26',
     mist: 'rgba(150,138,136,0.13)',
     water: ['#2A3242', '#202836', '#18202B'],
@@ -54,6 +55,7 @@ const LOOK = {
     sky: ['#0F1620', '#1A2230', '#3A3842', '#7A6660'],
     glow: 'rgba(222,180,136,0.3)',
     cloud: 'rgba(150,128,122,0.05)',
+    moon: 'rgba(244,236,214,0.9)', moonGlow: 'rgba(220,210,190,0.05)',
     shore: '#05080C',
     mist: 'rgba(150,138,136,0.08)',
     water: ['#151C28', '#111823', '#0C121A'],
@@ -173,6 +175,21 @@ export function createLicht() {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, shoreY + 2);
     haze(ctx, w * 0.32, shoreY, w * 0.6, w * 0.19, look.glow);
+    // a thin new moon high on the right, low in contrast: one quiet real thing in the sky
+    const mx = w * (st.portrait ? 0.74 : 0.8);
+    const my = shoreY * 0.24;
+    const mr = 15 * clamp(st.s, 0.8, 1.4);
+    haze(ctx, mx, my, mr * 5, mr * 5, look.moonGlow);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = look.moon;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.arc(mx - mr * 0.42, my - mr * 0.18, mr * 0.95, 0, Math.PI * 2, true);
+    ctx.fill('evenodd');
+    ctx.restore();
     haze(ctx, w * 0.62, shoreY * 0.56, w * 0.34, 28 * st.s, look.cloud);
     haze(ctx, w * 0.5, shoreY * 0.6, w * 0.22, 20 * st.s, look.cloud);
     haze(ctx, w * 0.22, shoreY * 0.76, w * 0.26, 22 * st.s, look.cloud);
