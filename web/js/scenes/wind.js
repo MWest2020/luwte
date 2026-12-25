@@ -22,8 +22,8 @@ const L = {
   land: {
     horizon: 520,
     rows: [
-      [44, 60, 800, 830, 230, 340, 7, 10],
-      [34, 42, 808, 852, 260, 520, 12, 18],
+      [44, 52, 800, 830, 230, 340, 7, 10],
+      [34, 36, 808, 852, 260, 520, 12, 18],
     ],
     trees: [3, 26],
     tufts: [120, 812, 846, 70, 125],
@@ -393,7 +393,7 @@ export function createWind() {
     name: 'wind',
     // the grass layer at fewer canvas pixels than the other scenes: soft silhouettes need no more, and a cheap tablet
     // rasterises every blade every frame while the grass moves (tools/luwte-fps.py)
-    fxPixels: 240000,
+    fxPixels: 160000,
     resize,
     down,
     move,

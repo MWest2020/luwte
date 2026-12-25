@@ -26,7 +26,7 @@ items:
   - id: scenes-v1
     title: Scenes Licht and Wind and the picture chooser (every scene findable on a new device, Eerst kiezen per profile; the carer lock unchanged)
     status: done
-    evidence: "docs/prototype-v1.md (PR #4): 96 Playwright e2e + 46 unit tests green on the agent host; two independent reviews (agy, Opus) at 8 or more on calm, accessibility and look; 57-60 fps at 4x CPU slowing; scan ring contrast >= 4.3:1 on both new scenes"
+    evidence: "docs/prototype-v1.md (PR #4): 96 Playwright e2e + 46 unit tests green on the agent host; two independent reviews (agy, Opus) at 8 or more on calm, accessibility and look; Licht 60 and Wind 58-60 fps at 4x CPU slowing; scan ring contrast >= 4.48:1 on both new scenes"
   - id: switch-user
     title: A real switch user tries the scanning (scenes and chooser)
     status: todo

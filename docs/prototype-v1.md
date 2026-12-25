@@ -80,11 +80,35 @@ and 2 LOW in round 2; all fixed.
 
 Wind's front grass against the meadow: 2.7:1 to 3.3:1 (high contrast 3.0 to 3.8:1).
 
-**Speed** (`tools/luwte-fps.py --calibrate`, the same method as v0): see FPS below.
+**Speed** (`tools/luwte-fps.py --calibrate --only <scene>`, the same method as v0: headless Chromium, CPU slowed 4x,
+hands or switch presses moving all the time, Drukte "Meer"). The agent host was busy most of the afternoon (load 5 to
+17 from other work); these runs are the ones that started below load 3.5 and ended below 4 (25 Dec 2026):
+
+| Screen | Scene | Moment | fps | frame gap p95 / max | work per frame avg / p95 / max |
+| --- | --- | --- | --- | --- | --- |
+| tablet 1180x820 | licht | hold | 60 | 17 / 33 ms | 0.6 / 1.6 / 5.2 ms |
+| tablet 1180x820 | licht | scan | 60 | 17 / 17 ms | 0.7 / 1.7 / 13.9 ms |
+| tablet 1180x820 | wind | sweep | 58 | 17 / 33 ms | 0.7 / 1.6 / 3.4 ms |
+| tablet 1180x820 | wind | scan | 60 | 17 / 17 ms | 0.6 / 1.2 / 3.1 ms |
+| tablet 1180x820 | zand | rake | 60 | 17 / 17 ms | 0.7 / 2.9 / 4.5 ms |
+| tablet 1180x820 | zand | scan | 60 | 17 / 17 ms | 0.4 / 1.0 / 1.4 ms |
+| tablet 1180x820 | water | rings | 50 | 50 / 83 ms | 0.7 / 2.1 / 6.7 ms |
+| tablet 1180x820 | water | scan | 57 | 33 / 33 ms | 0.6 / 1.4 / 3.8 ms |
+| phone 390x844 | licht | hold | 60 | 17 / 17 ms | 0.6 / 2.1 / 4.5 ms |
+| phone 390x844 | licht | scan | 60 | 17 / 17 ms | 0.5 / 1.8 / 6.0 ms |
+| phone 390x844 | wind | sweep | 60 | 17 / 17 ms | 0.5 / 1.6 / 1.9 ms |
+| phone 390x844 | wind | scan | 60 | 17 / 17 ms | 0.4 / 1.0 / 2.3 ms |
+| phone 390x844 | zand | rake | 60 | 17 / 17 ms | 0.7 / 3.2 / 4.9 ms |
+| phone 390x844 | zand | scan | 60 | 17 / 17 ms | 0.4 / 0.9 / 1.2 ms |
+| phone 390x844 | water | rings | 60 | 17 / 17 ms | 0.4 / 0.8 / 1.2 ms |
+| phone 390x844 | water | scan | 60 | 17 / 17 ms | 0.4 / 1.0 / 1.7 ms |
+
+Water's code did not change in v1; its 50 on the tablet (57 in v0) came in the same window and was 60 in a run at
+load 4.3 the same day: host noise, to measure again on a quiet host or a real tablet.
 
 What it took: Wind first ran at 32 fps on the slowed tablet with 0.9 ms of script per frame; the cost was rasterising
-gradient fills over the large blades. Flat tones a row and a grass layer of 240 000 canvas pixels (`fxPixels`) brought
-it to 60. Licht moves only composited sprites (no drawing per frame).
+gradient fills over the large blades. Flat tones a row, a grass layer of 160 000 canvas pixels (`fxPixels`) and a few
+fewer blades with Drukte "Meer" (36 in front, 52 behind) brought it to 58-60. Licht moves only composited sprites (no drawing per frame).
 
 ## Open points
 
