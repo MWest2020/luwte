@@ -192,6 +192,7 @@ export function createLicht() {
     m2.arc(0, 0, mr, 0, Math.PI * 2);
     m2.fill();
     m2.globalCompositeOperation = 'destination-out';
+    m2.fillStyle = '#000'; // opaque: the dark side is cut away completely
     m2.beginPath();
     m2.arc(-mr * 0.42, -mr * 0.18, mr * 1.02, 0, Math.PI * 2);
     m2.fill();

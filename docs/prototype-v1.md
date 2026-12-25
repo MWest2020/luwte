@@ -56,4 +56,40 @@ Concepts only from Bazibo's Rusttafel "Lichtjes" and "Kleurenwind"; the code and
 
 ## Scores and numbers
 
-See the section below (filled in after the last review round).
+**Reviews** (calmness / accessibility / visual quality out of 10; the gate is at least 8 from both, per scene). agy is
+Gemini, read-only; Opus is a Claude reviewer that also ran the models in node to measure (speeds, owner changes,
+contrast). A separate Opus read-only code review of the whole diff found 1 HIGH, 2 MEDIUM and 7 LOW issues in round 1
+and 2 LOW in round 2; all fixed.
+
+| Round | Licht agy | Licht Opus | Wind agy | Wind Opus | Chooser agy | Chooser Opus | Main changes after it |
+|---|---|---|---|---|---|---|---|
+| 1 | 7 / 5 / 6 | 8 / 5 / 6.5 | 6 / 4 / 4 | 6 / 4.5 / 5.5 | 7 / 5 / 7 | 8 / 7.5 / 8 | Lights reach every zone on every screen, linger after a tap, ease in, sleep at home; tapered reflections, a real shore and reeds; Wind's base layer placed right, reduced-motion gusts no longer cancel, a softer spring, sky touches reach the grass; chooser picks on pointer release, focus follows the ring, high-contrast ring, dimming, fade-out |
+| 2 | 8 / 7 / 7 | 7 / 6 / 7 | 7 / 7 / 6 | 8 / 7.5 / 6.5 | 8 / 7 / 8 | 8.5 / 8.5 / 8 | Only the nearest few lights come, every hand at least two, the newest input at once, a speed cap; grass leans one way, narrower, lighter meadow; a resting chooser ring wakes on a press; switch keys never pick through a click |
+| 3 | 9 / 9 / 8 | 8 / 7.5 / 7.5 | 8 / 9 / 7 | 8 / 7.5 / 7.5 | 9 / 9 / 9 | 8.5 / 8.5 / 8 | A trembling hand keeps its lights; Wind at 60 fps (flat tones), meadow contrast, muted reduced-motion light; a moon; screen-reader clicks pick |
+| 4 | 9 / 7 / 7 | 8 / 6.5 / 8 | 9 / 7 / 6 | 8 / 8 / 7.5 | 9 / 9 / 8 | 8.5 / 8.5 / 8 | The tremor rule moved inside the assignment so a second hand always gets two; roots off screen behind uneven short grass; the meadow fades into the haze; reduced motion warms the air behind the blades |
+| 5 | **9 / 9 / 7** | **8 / 8 / 8** | **9 / 9 / 8** | **8.5 / 8 / 8** | **9 / 9 / 9** | **8.5 / 8.5 / 8** | agy's last point (Licht's look, 7): the moon's cut-out left a faint grey disc; fixed after it (an opaque cut). |
+
+**Scan ring contrast, measured** (lowest ratio over every zone and four rays; at least 3:1 needed):
+
+| Scene | Contrast | Brightness 0.5 | Brightness 0.85 |
+|---|---|---|---|
+| Licht | normaal | 5.90 | 6.48 |
+| Licht | hoog | 8.56 | 9.01 |
+| Wind | normaal | 5.11 | 4.48 |
+| Wind | hoog | 5.65 | 4.64 |
+
+Wind's front grass against the meadow: 2.7:1 to 3.3:1 (high contrast 3.0 to 3.8:1).
+
+**Speed** (`tools/luwte-fps.py --calibrate`, the same method as v0): see FPS below.
+
+What it took: Wind first ran at 32 fps on the slowed tablet with 0.9 ms of script per frame; the cost was rasterising
+gradient fills over the large blades. Flat tones a row and a grass layer of 240 000 canvas pixels (`fxPixels`) brought
+it to 60. Licht moves only composited sprites (no drawing per frame).
+
+## Open points
+
+- Not yet tried by a carer, a player or a real switch user (design-v0 section 9, step 3); a screen reader's double tap
+  on a chooser tile should be checked once with TalkBack.
+- Licht's lights have no visible source (lanterns, windows); both reviewers named that as the next step up in look.
+- The chooser on a portrait tablet uses two by two tiles; fine, not tried on a device.
+- CI still waits on the Actions budget (issue #2); everything ran on the agent host before the merge.
