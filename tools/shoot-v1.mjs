@@ -1,4 +1,5 @@
-// Screenshots of the chooser and the scenes Licht and Wind for review: node tools/shoot-v1.mjs <out-dir> [port]
+// Screenshots of the chooser and the scenes Licht and Wind for review, and GIF frame sets (turn them into GIFs with
+// tools/gif.py): node tools/shoot-v1.mjs <out-dir> [port]. Needs the dev server (npm run serve).
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
@@ -57,4 +58,44 @@ for (const [tag, w, h] of [['tablet', 1280, 800], ['phone', 390, 844]]) {
   await pg.screenshot({ path: `${out}/begeleider-${tag}.png`, fullPage: true });
   await pg.context().close();
 }
+async function frames(pg, name, seconds, fps, during) {
+  const dir = `${out}/frames-${name}`;
+  mkdirSync(dir, { recursive: true });
+  const n = Math.round(seconds * fps);
+  const t0 = Date.now();
+  const job = during();
+  for (let i = 0; i < n; i++) {
+    await pg.screenshot({ path: `${dir}/${String(i).padStart(3, '0')}.png` });
+    await pg.waitForTimeout(Math.max(0, t0 + ((i + 1) * 1000) / fps - Date.now()));
+  }
+  await job;
+}
+
+let pg = await page(1280, 800, { scene: 'licht' });
+await frames(pg, 'licht', 12, 5, async () => {
+  await pg.touch('touchStart', [[560, 640]]);
+  await pg.waitForTimeout(6000);
+  await pg.touch('touchEnd', []);
+});
+await pg.context().close();
+pg = await page(1280, 800, { scene: 'wind' });
+await frames(pg, 'wind', 8, 8, async () => {
+  await pg.waitForTimeout(300);
+  for (const [a, b] of [[150, 900], [1100, 500]]) {
+    await pg.touch('touchStart', [[a, 640]]);
+    for (let i = 1; i <= 30; i++) {
+      await pg.touch('touchMove', [[a + ((b - a) * i) / 30, 640 - 30 * Math.sin(i / 9)]]);
+      await pg.waitForTimeout(20);
+    }
+    await pg.touch('touchEnd', []);
+    await pg.waitForTimeout(1500);
+  }
+});
+await pg.context().close();
+pg = await page(1280, 800, { start: 'kiezen', access: 'schakelaar', scanSeconds: 1.5 });
+await frames(pg, 'kiezen-scan', 6, 5, async () => {
+  await pg.waitForTimeout(4000);
+  await pg.keyboard.press('Space');
+});
+await pg.context().close();
 await browser.close();

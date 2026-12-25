@@ -50,7 +50,16 @@ const LABELS = {
   wind: 'Wind: lang gras in de avond. Veeg over het scherm.',
 };
 let scene = null;
-const chooser = createChooser({ pick, say: (t) => ($('#say').textContent = t) });
+const chooser = createChooser({
+  pick,
+  say: (t) => ($('#say').textContent = t),
+  paused: () => !carerShut() || document.visibilityState === 'hidden',
+  // a touch on the chooser arms the back-button guard and the sound, as a touch on a scene does
+  touched: () => {
+    audio.unlock();
+    guardBack();
+  },
+});
 let size = { w: 0, h: 0, dpr: 1 };
 let clockSkip = 0; // test hook: time jumps forward
 const now = () => performance.now() + clockSkip;
@@ -89,6 +98,8 @@ function applyLook() {
   corner.style.opacity = String(Math.round((0.45 + 0.55 * shown) * cornerLift * 100) / 100);
   scanEl.style.setProperty('--lift', String(Math.round((0.55 + 0.45 * ((c.brightness - S.BRIGHT_MIN) / (1 - S.BRIGHT_MIN))) * 100) / 100));
   play.dataset.scene = c.scene;
+  // the chooser dims with the carer's brightness too (its ring stays light)
+  $('#kiezen').style.setProperty('--dim', String(Math.round((1 - c.brightness) * 100) / 100));
   stage.setAttribute('aria-label', LABELS[c.scene] || LABELS.water);
 }
 
@@ -319,10 +330,15 @@ function switchMove(d) {
 let escAt = 0;
 let escTimer = 0;
 const accepting = new Map(); // key code -> timer: a press counts once held for the carer's acceptance time
-window.addEventListener('blur', () => {
-  clearTimeout(escTimer);
+/** Drop switch presses still waiting for their acceptance time (the ring they held moves on again). */
+function dropPresses() {
   for (const t of accepting.values()) clearTimeout(t);
   accepting.clear();
+  for (const r of [scan, chooser.scan()]) if (r) r.held = false;
+}
+window.addEventListener('blur', () => {
+  clearTimeout(escTimer);
+  dropPresses();
 });
 window.addEventListener('keydown', (e) => {
   if (!carerEl.hidden && e.key === 'Escape' && !e.repeat && !e.defaultPrevented) {
@@ -498,8 +514,7 @@ let waitUntil = 0; // after three wrong codes, a short wait (no lockout)
 
 function openLock() {
   if (!carerShut()) return;
-  for (const t of accepting.values()) clearTimeout(t); // a switch held at that moment does not act behind the sheet
-  accepting.clear();
+  dropPresses(); // a switch held at that moment does not act behind the sheet
   letGo();
   setAudio();
   if (!state.device.pin) return openCarer('play');
@@ -578,6 +593,7 @@ const carer = createCarer({
   session: () => session,
   setSession: (s) => {
     session = s;
+    sessionSet = true;
   },
   now,
   resume: () => backToPlay(),
@@ -593,7 +609,9 @@ function armCarerIdle() {
 }
 ['pointerdown', 'keydown', 'input'].forEach((ev) => carerEl.addEventListener(ev, () => !carerEl.hidden && armCarerIdle(), true));
 
+let sessionSet = false; // the carer changed the session on this visit (Nu afronden, Nog 10 minuten, the fade)
 function openCarer(from = 'play') {
+  sessionSet = false;
   guardBack();
   armCarerIdle();
   carerEl.dataset.from = from;
@@ -611,19 +629,24 @@ function applied(what) {
   applyLook();
   if (what === 'profile' || what === 'session') {
     session = createSession(cur().session, cur().fade, now());
+    sessionSet = true;
   }
 }
 
 function backToPlay() {
   clearTimeout(pinIdle);
   clearTimeout(carerIdle);
-  // from the carer screen over the chooser: the carer has chosen, play starts (from the pincode's Terug: the chooser stays)
-  if (!carerEl.hidden && chooser.isOpen()) {
+  // from the carer screen over the chooser: the carer has chosen, play starts (a fresh session, unless the carer just
+  // set one: Nu afronden, Nog 10 minuten). From the pincode's Terug the chooser stays.
+  const fromCarer = !carerEl.hidden;
+  if (fromCarer && chooser.isOpen()) {
     chooser.close();
     state = S.setStarted(state);
     S.save(store, state);
-    session = createSession(cur().session, cur().fade, now());
-    shown = 1;
+    if (!sessionSet) {
+      session = createSession(cur().session, cur().fade, now());
+      shown = 1;
+    }
   }
   lock.hidden = true;
   carerEl.hidden = true;
@@ -632,6 +655,7 @@ function backToPlay() {
   applyLook();
   useScene(cur().scene, false);
   setAudio();
+  if (chooser.isOpen()) chooser.focus(); // back on the chooser (the pincode's Terug): focus where it belongs
   schedule();
 }
 
@@ -764,7 +788,8 @@ function pick(name) {
   if (!chooser.isOpen() || !carerShut()) return;
   audio.unlock();
   guardBack();
-  chooser.close();
+  dropPresses(); // a switch press still waiting on the chooser does not act in the scene
+  chooser.close(true);
   state = S.setStarted(S.update(state, { scene: name }));
   S.save(store, state);
   session = createSession(cur().session, cur().fade, now());

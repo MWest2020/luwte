@@ -42,7 +42,7 @@ test('the chooser has one picture tile per scene, each a button named for screen
   const html = readFileSync(join(web, 'index.html'), 'utf8');
   const { SCENES } = await import('../../web/js/settings.js');
   for (const name of SCENES) {
-    assert.match(html, new RegExp(`class="k-tile" data-scene="${name}" aria-label="[A-Z][a-z]+"><img src="img/${name}.jpg" alt=""`));
+    assert.match(html, new RegExp(`class="k-tile" data-scene="${name}" aria-label="[A-Z][a-z]+"><span class="k-pic"><img src="img/${name}.jpg" alt=""`));
     assert.match(html, new RegExp(`name="scene" value="${name}"`));
   }
 });

@@ -4,40 +4,84 @@
 //   (the carer corner), so every scene is found on the first visit;
 // - on every start when the profile asks for it ("speler", Bij het openen: Eerst kiezen): pictures only, no words on
 //   screen, for the player to choose; then the scene fills the screen and nothing leads back here but the carer corner.
-// With a switch or a keyboard the same ring of light as in the scenes moves over the tiles (createScan); a press picks
-// the ringed tile. Touch always works.
+// A touch picks the tile it went down on when it lifts, however long it stayed or however far it drifted (a slow
+// press, a tremor, a palm); a keyboard picks the focused tile. With a switch or a keyboard the scenes' ring of light
+// moves over the tiles (createScan) and keyboard focus goes with it; a press picks the ringed tile. On a pick the
+// chooser fades out over the scene (at once with reduced motion).
 import { createScan, scanTick, scanMove, scanActed } from './scan.js';
 
-export function createChooser({ pick, say }) {
+export const FADE_MS = 600;
+
+export function createChooser({ pick, say, paused = () => false, touched = () => {} }) {
   const el = document.querySelector('#kiezen');
+  const stage = document.querySelector('#stage');
   const tiles = [...el.querySelectorAll('[data-scene]')];
   let scan = null;
   let timer = 0;
+  let open_ = false;
+  let fading = 0;
+  const downOn = new Map(); // pointerId -> the tile it went down on
 
+  el.addEventListener('pointerdown', (e) => {
+    if (!open_) return;
+    touched();
+    const b = e.target.closest('[data-scene]');
+    if (b) {
+      e.preventDefault();
+      downOn.set(e.pointerId, b);
+    }
+  });
+  window.addEventListener('pointerup', (e) => {
+    const b = downOn.get(e.pointerId);
+    downOn.delete(e.pointerId);
+    if (b && open_) pick(b.dataset.scene);
+  });
+  window.addEventListener('pointercancel', (e) => downOn.delete(e.pointerId));
+  // a click from a pointer was handled on its release; a keyboard's click (detail 0) picks the focused tile
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-scene]');
-    if (!b || el.hidden) return;
+    if (!b) return;
     e.preventDefault();
-    pick(b.dataset.scene);
+    if (e.detail === 0 && open_) pick(b.dataset.scene);
   });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  /**
+   * Show the ring on the tile it is on. Keyboard focus goes with it, so a key that activates the focused button and a
+   * switch press that picks the ringed tile always mean the same tile (a screen reader reads the tile as it moves).
+   */
   function ring() {
     tiles.forEach((t, i) => {
       const on = !!scan && i === scan.i;
       t.classList.toggle('on', on);
       t.classList.toggle('resting', on && scan.resting);
+      t.tabIndex = scan && !on ? -1 : 0;
     });
+    if (scan && open_ && document.activeElement !== tiles[scan.i]) tiles[scan.i].focus({ preventScroll: true });
   }
 
+  /** For a screen reader when focus does not move (the first tile on opening): where the ring is. */
   function announce() {
     if (scan) say(`${tiles[scan.i].getAttribute('aria-label')}, ${scan.i + 1} van ${tiles.length}`);
   }
 
+  /** Where focus belongs on the chooser: the ringed tile, the title (the carer's first visit) or the chooser itself. */
+  function focus() {
+    if (scan) tiles[scan.i].focus({ preventScroll: true });
+    else if (el.dataset.mode === 'eerst') el.querySelector('h1').focus({ preventScroll: true });
+    else el.focus({ preventScroll: true });
+  }
+
   /** Open: `mode` "eerst" or "speler"; the ring starts on `scene`; `access` and `seconds` as on the carer screen. */
   function open(mode, scene, access, seconds) {
+    clearTimeout(fading);
+    el.classList.remove('leaving');
     el.dataset.mode = mode;
     el.hidden = false;
+    open_ = true;
+    // the scene underneath is not there for a screen reader or a keyboard while the chooser covers it
+    stage.inert = true;
+    stage.setAttribute('aria-hidden', 'true');
     const at = Math.max(0, tiles.findIndex((t) => t.dataset.scene === scene));
     scan = access === 'geen' ? null : createScan(tiles.length, seconds, access === 'schakelaar');
     if (scan) scan.i = at;
@@ -45,23 +89,35 @@ export function createChooser({ pick, say }) {
     clearInterval(timer);
     if (scan?.auto) {
       timer = setInterval(() => {
-        if (scan && !scan.held && scanTick(scan, 0.1)) {
-          ring();
-          announce();
-        }
+        // the ring waits while the carer screen or the pincode lies over the chooser, or the page is hidden
+        if (scan && !scan.held && !paused() && scanTick(scan, 0.1)) ring();
       }, 100);
     }
-    // the carer's first visit: start at the title (a screen reader reads it first); else nothing has focus yet
-    if (mode === 'eerst') el.querySelector('h1').focus({ preventScroll: true });
+    focus();
     announce();
   }
 
-  function close() {
-    el.hidden = true;
+  /** Close: at once, or (`fade`) fading out over the scene that now plays under it. */
+  function close(fade = false) {
+    open_ = false;
     clearInterval(timer);
     timer = 0;
     scan = null;
+    downOn.clear();
     ring();
+    stage.inert = false;
+    stage.removeAttribute('aria-hidden');
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!fade || reduced) {
+      el.hidden = true;
+      return;
+    }
+    el.classList.add('leaving');
+    fading = setTimeout(() => {
+      if (open_) return;
+      el.hidden = true;
+      el.classList.remove('leaving');
+    }, FADE_MS);
   }
 
   /** A switch press: pick the ringed tile. */
@@ -74,8 +130,7 @@ export function createChooser({ pick, say }) {
     if (!scan) return;
     scanMove(scan, d);
     ring();
-    announce();
   }
 
-  return { open, close, act, move, isOpen: () => !el.hidden, scan: () => scan };
+  return { open, close, act, move, focus, isOpen: () => open_, scan: () => scan };
 }

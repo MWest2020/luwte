@@ -83,7 +83,7 @@ test('the carer corner works over the chooser; Verder spelen starts play; the pi
 test('from the pincode, Terug returns to the chooser (nothing was chosen)', async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', pin: '1357' } }));
+      localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', pin: '1357', started: false } }));
       sessionStorage.setItem('seeded', '1');
     }
   });
@@ -92,13 +92,14 @@ test('from the pincode, Terug returns to the chooser (nothing was chosen)', asyn
   await expect(page.locator('#lock')).toBeVisible();
   await page.locator('#lock-cancel').click();
   await expect(page.locator('#kiezen')).toBeVisible();
+  await expect(page.locator('#kiezen-title')).toBeFocused();
   expect((await state(page)).device.started).toBe(false);
 });
 
 test('Eerst kiezen: every start opens on pictures only, no words on screen; the player picks by touch', async ({ page }) => {
   await open(page, { start: 'kiezen', scene: 'zand' });
   await expect(page.locator('#kiezen')).toHaveAttribute('data-mode', 'speler');
-  for (const sel of ['#kiezen-title', '.k-hint', '.k-tile span']) {
+  for (const sel of ['#kiezen-title', '.k-hint', '.k-name']) {
     for (const el of await page.locator(sel).all()) await expect(el).not.toBeVisible();
   }
   // the tiles keep their names for a screen reader
@@ -122,7 +123,7 @@ test('one switch on the chooser: the ring of light moves over the tiles by itsel
   await expect(page.locator('.k-tile.on')).toHaveAttribute('data-scene', 'zand');
   await page.waitForTimeout(1700);
   await expect(page.locator('.k-tile.on')).toHaveAttribute('data-scene', 'licht');
-  await expect(page.locator('#say')).toContainText('Licht');
+  await expect(page.locator('.k-tile[data-scene="licht"]')).toBeFocused(); // focus goes with the ring
   await page.keyboard.press('Space');
   const s = await state(page);
   expect(s.chooser).toBe(false);
@@ -190,3 +191,55 @@ for (const mode of ['eerst', 'speler']) {
     expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
   });
 }
+
+test('a slow press, a press that drifts and a palm all pick the tile they went down on', async ({ page }) => {
+  for (const [name, how] of [
+    ['water', 'slow'],
+    ['zand', 'drift'],
+    ['wind', 'palm'],
+  ]) {
+    await open(page, { start: 'kiezen' });
+    const b = await page.locator(`.k-tile[data-scene="${name}"] .k-pic`).boundingBox();
+    const x = b.x + b.width / 2;
+    const y = b.y + b.height / 2;
+    if (how === 'palm') await touch(page, 'touchStart', [[x - 20, y], [x, y + 15], [x + 20, y], [x + 5, y - 20]]);
+    else await touch(page, 'touchStart', [[x, y]]);
+    if (how === 'slow') await page.waitForTimeout(1500);
+    if (how === 'drift') {
+      for (let i = 1; i <= 6; i++) {
+        await touch(page, 'touchMove', [[x + i * 6, y + i * 3]]);
+        await page.waitForTimeout(40);
+      }
+    }
+    await touch(page, 'touchEnd', []);
+    await page.waitForTimeout(100);
+    const s = await state(page);
+    expect(s.chooser, how).toBe(false);
+    expect(s.scene, how).toBe(name);
+    await page.evaluate(() => sessionStorage.clear());
+  }
+});
+
+test('Nu afronden on the carer screen over the chooser is kept: the gentle end comes, not a new session', async ({ page }) => {
+  await open(page, { start: 'kiezen' });
+  await holdCorner(page, 3600);
+  await page.locator('#finish').click();
+  const s = await state(page);
+  expect(s.chooser).toBe(false);
+  expect(s.session.phase).not.toBe('play');
+});
+
+test('high contrast: the chooser ring is still clearly drawn', async ({ page }) => {
+  await open(page, { start: 'kiezen', contrast: 'hoog', access: 'schakelaar' });
+  const ring = (sel) => page.locator(sel).evaluate((e) => getComputedStyle(e).boxShadow);
+  const on = await ring('.k-tile.on .k-pic');
+  const off = await page.locator('.k-tile:not(.on) .k-pic').first().evaluate((e) => getComputedStyle(e).boxShadow);
+  expect(on).not.toBe(off);
+  expect(on).toMatch(/7px/);
+});
+
+test('the chooser dims with the brightness setting', async ({ page }) => {
+  await open(page, { start: 'kiezen', brightness: 0.5 });
+  const f = await page.locator('.k-pic img').first().evaluate((e) => getComputedStyle(e).filter);
+  expect(f).toContain('brightness(0.5)');
+});

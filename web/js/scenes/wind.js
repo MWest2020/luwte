@@ -3,8 +3,10 @@
 // the screen bends the grass along its way and sends a gust on ahead; a touch or a switch press sends a small gust both
 // ways from where it is. The grass sways back slowly and comes to rest; then nothing moves and the scene sleeps.
 //
-// Layers: `base` (sky, trees, the meadow and its short back grass: drawn once per size), `fx` (the two rows of tall
-// grass that bend: drawn only while something moves, two fills a row), `top` (a soft vignette).
+// The whole screen answers: a hand in the sky sends its wind into the grass below it.
+//
+// Layers: `base` (sky, the far trees in the haze and the meadow: drawn once per size), `fx` (the two rows of tall grass
+// that bend: drawn only while something moves, one fill a row), `top` (a soft vignette).
 import { createGrass, gust, brush, grassStep, maxBend } from '../core/grass.js';
 import { rng } from '../core/pond.js';
 import { stageFor, onScreen } from './stage.js';
@@ -14,73 +16,72 @@ const GUST_GAP = 350; // ms: a hand moving on sends at most about three gusts a 
 const GUST_WALK = 60; // CSS px a hand moves sideways for the next gust
 
 // The layouts in design units (stage.js). The horizon is low: the tall grass in front rises into the evening sky and
-// stands dark against its light. Rows: [count weinig, count meer, roots from y, to y, length from, to, width from, to,
-// share with a seed head]. `back`: the short grass far off (still), [count, roots from y, to y, length from, to, width
-// from, to]. `trees`: the far tree line, [seed, height above the horizon].
+// stands dark against its light, and against the dusk-lit meadow below it. Rows: [count weinig, count meer, roots from
+// y, to y, length from, to, width from, to]. `trees`: the far tree line, [seed, height above the horizon].
 const L = {
   land: {
     horizon: 520,
-    back: [170, 540, 600, 18, 40, 5, 8],
     rows: [
-      [44, 64, 640, 720, 130, 240, 9, 13, 0.25],
-      [30, 44, 808, 852, 260, 520, 16, 26, 0.25],
+      [40, 56, 640, 720, 130, 240, 10, 14],
+      [28, 36, 808, 852, 260, 520, 18, 28],
     ],
-    trees: [3, 30],
+    trees: [3, 26],
     sun: [880, 520],
     zones: [[210, 600, 125], [500, 660, 125], [790, 600, 125], [1070, 660, 125]],
   },
   port: {
     horizon: 500,
-    back: [70, 516, 570, 16, 34, 4, 7],
     rows: [
-      [24, 34, 650, 720, 120, 220, 8, 11, 0.25],
-      [16, 22, 852, 884, 240, 470, 13, 19, 0.25],
+      [22, 30, 650, 720, 120, 220, 9, 12],
+      [15, 19, 852, 884, 240, 470, 14, 20],
     ],
-    trees: [3, 22],
+    trees: [3, 20],
     sun: [280, 500],
     zones: [[100, 580, 92], [290, 640, 92], [110, 760, 92], [280, 800, 92]],
   },
 };
 
+// The meadow is lit by the evening sky, lighter towards the horizon: the dark grass stands out against it (front
+// blades against the meadow about 2:1 low down and 3:1 higher up, against the sky more).
 const LOOK = {
   normaal: {
     sky: ['#1A2431', '#2C3546', '#5B5460', '#93775F'],
     sun: 'rgba(226,182,128,0.34)',
-    trees: '#2A3038',
-    meadow: ['#3A4136', '#2A3029'],
-    back: 'rgba(30,37,30,0.42)',
-    rows: [['#20271F', '#283025'], ['#141A14', '#1C221A']],
-    seed: ['#283025', '#1C221A'],
-    lit: '238,222,176',
+    trees: '#3E3C45',
+    haze: 'rgba(150,132,120,0.22)',
+    meadow: ['#5A624F', '#485140', '#394134'],
+    rows: [['#232B22', '#2C3428'], ['#151B15', '#1D231B']],
+    lit: '244,228,184',
   },
-  // High contrast: a lighter evening sky and field behind darker grass.
+  // High contrast: a lighter evening sky and meadow behind near-black grass.
   hoog: {
     sky: ['#162030', '#2E3848', '#77707A', '#C6A682'],
     sun: 'rgba(236,196,140,0.36)',
-    trees: '#262B33',
-    meadow: ['#4A5244', '#363D33'],
-    back: 'rgba(16,20,16,0.55)',
+    trees: '#47444D',
+    haze: 'rgba(190,168,140,0.24)',
+    meadow: ['#7A826A', '#646C56', '#4F5745'],
     rows: [['#141912', '#191E16'], ['#060807', '#0B0E0A']],
-    seed: ['#191E16', '#0B0E0A'],
     lit: '255,240,200',
   },
 };
 
-/** The blades of one row, in design units: seeded, spread evenly with a little jitter, the same every time. */
-function rowBlades(spec, busy, seed, W) {
-  const [nFew, nMore, y0, y1, l0, l1, w0, w1, seeds] = spec;
+/** The blades of one row, in design units: seeded, spread evenly over [x0, x1] with a little jitter, the same every time. */
+function rowBlades(spec, busy, seed, x0, x1) {
+  const [nFew, nMore, y0, y1, l0, l1, w0, w1] = spec;
   const n = busy === 'meer' ? nMore : nFew;
   const rand = rng(seed);
+  const span = x1 - x0 + 40;
   const out = [];
   for (let k = 0; k < n; k++) {
-    const x = ((k + 0.5) / n) * (W + 40) - 20 + (rand() - 0.5) * (W / n) * 0.8;
+    const lean = (rand() - 0.5) * 0.3;
     out.push({
-      x,
+      x: x0 - 20 + ((k + 0.5) / n) * span + (rand() - 0.5) * (span / n) * 0.8,
       y: y0 + rand() * (y1 - y0),
       len: l0 + rand() * (l1 - l0),
       w: w0 + rand() * (w1 - w0),
-      lean: (rand() - 0.5) * 0.3,
-      seed: rand() < seeds ? 1 : 0,
+      lean,
+      // its own resting curve, mostly the way it leans: grass droops, it is never a straight spike
+      arch: (lean >= 0 ? 1 : -1) * (0.12 + rand() * 0.22),
     });
   }
   return out;
@@ -100,8 +101,7 @@ export function createWind() {
   let reduced = false;
   let faint = false;
   let touches = 0;
-  const head = { x: 0, y: 0, a: 0 };
-  const heads = []; // the seed heads' places, filled while the blades are drawn (no garbage per frame)
+  let grassTop = 0; // screen y: a hand above this sends its wind into the grass at this height
 
   function resize(w, h, opts) {
     st = stageFor(w, h);
@@ -110,10 +110,13 @@ export function createWind() {
     k = opts.fxScale;
     fx = opts.fx;
     const all = [];
+    const x0 = st.from(0, 0).x; // the design's visible width (a 4:3 screen cuts its sides off)
+    const x1 = st.from(w, 0).x;
+    grassTop = st.to(0, lay.horizon + 60).y;
     rows = lay.rows.map((spec, r) =>
-      rowBlades(spec, opts.busy, 31 + r * 17, st.W).map((b) => {
+      rowBlades(spec, opts.busy, 31 + r * 17, x0, x1).map((b) => {
         const p = st.to(b.x, b.y);
-        const blade = { x: p.x, y: p.y, len: b.len * st.s, w: b.w * st.s, lean: b.lean, seed: b.seed, row: r };
+        const blade = { x: p.x, y: p.y, len: b.len * st.s, w: b.w * st.s, lean: b.lean, arch: b.arch, row: r };
         all.push(blade);
         return blade;
       }),
@@ -123,12 +126,18 @@ export function createWind() {
     let i = 0;
     rows = rows.map((row) => row.map(() => grass.blades[i++]));
     const ctx = fx.getContext('2d');
+    // each row: darker low down, a shade lighter at the tips; the middle row's roots fade into the meadow (no blunt
+    // cut-off bottoms standing in the field)
     fills = lay.rows.map((spec, r) => {
       const top = st.to(0, spec[2] - spec[5]).y;
       const g = ctx.createLinearGradient(0, st.to(0, spec[3]).y, 0, top);
-      g.addColorStop(0, look.rows[r][0]);
-      g.addColorStop(0.45, look.rows[r][0]);
-      g.addColorStop(1, look.rows[r][1]);
+      const [lo, hi] = look.rows[r];
+      if (r === 0) {
+        g.addColorStop(0, `${lo}00`);
+        g.addColorStop(0.3, lo);
+      } else g.addColorStop(0, lo);
+      g.addColorStop(0.45, lo);
+      g.addColorStop(1, hi);
       return g;
     });
     zones = lay.zones.map(([x, y, r]) => onScreen({ ...st.to(x, y), r: Math.max(64, r * st.s) }, w, h));
@@ -162,45 +171,42 @@ export function createWind() {
     ctx.fillStyle = g;
     ctx.fillRect(-w * 1.5, -h * 2.4, w * 3, h * 4.8);
     ctx.restore();
-    // the meadow
+    // the meadow, lit by the sky: lighter towards the horizon
     const m = ctx.createLinearGradient(0, hy, 0, h);
     m.addColorStop(0, look.meadow[0]);
-    m.addColorStop(1, look.meadow[1]);
+    m.addColorStop(0.35, look.meadow[1]);
+    m.addColorStop(1, look.meadow[2]);
     ctx.fillStyle = m;
     ctx.fillRect(0, hy - 2, w, h - hy + 2);
-    // the far trees: one low, uneven line of small crowns in the haze (no single shapes to read)
+    // the far trees: a low, uneven line of crowns of many sizes in the haze, close to the sky's own tone
+    ctx.setTransform(ks * st.s, 0, 0, ks * st.s, ks * st.ox, ks * st.oy);
     const [tseed, th] = lay.trees;
     const tr = rng(tseed);
     ctx.beginPath();
-    ctx.moveTo(-40, lay.horizon + 6);
+    ctx.moveTo(-40, lay.horizon + 4);
     let tx = -40;
-    let ty = lay.horizon - th * 0.5;
+    let ty = lay.horizon - th * 0.4;
     ctx.lineTo(tx, ty);
     while (tx < st.W + 40) {
-      const nx = tx + 14 + tr() * 46;
-      const ny = lay.horizon - th * (0.15 + tr() * 0.85) * (0.45 + 0.55 * Math.abs(Math.sin(nx / 260 + 0.6)));
-      ctx.quadraticCurveTo((tx + nx) / 2, Math.min(ty, ny) - 3 - tr() * (nx - tx) * 0.3, nx, ny);
+      const gap = tr() < 0.2 ? 60 + tr() * 90 : 8 + tr() * 34; // now and then a long low stretch
+      const nx = tx + gap;
+      const ny = lay.horizon - th * (gap > 60 ? 0.1 + tr() * 0.2 : 0.25 + tr() * 0.75) * (0.5 + 0.5 * Math.abs(Math.sin(nx / 330 + 0.6)));
+      ctx.quadraticCurveTo((tx + nx) / 2, Math.min(ty, ny) - (gap > 60 ? 1 : 2 + tr() * gap * 0.25), nx, ny);
       tx = nx;
       ty = ny;
     }
-    ctx.lineTo(st.W + 40, lay.horizon + 6);
+    ctx.lineTo(st.W + 40, lay.horizon + 4);
     ctx.closePath();
     ctx.fillStyle = look.trees;
     ctx.fill();
-    // the short grass far off: still, many small blades in one tone
-    const [n, y0, y1, l0, l1, w0, w1] = lay.back;
-    const rand = rng(5);
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const x = (i / n) * (st.W + 20) - 10 + rand() * 10;
-      const y = y0 + rand() * (y1 - y0);
-      const len = l0 + rand() * (l1 - l0);
-      const wd = w0 + rand() * (w1 - w0);
-      const lean = (rand() - 0.5) * 0.5;
-      bladePath(ctx, x, y, len, wd, lean, 0);
-    }
-    ctx.fillStyle = look.back;
-    ctx.fill();
+    // a soft haze over the horizon: the trees and the meadow meet in it, no hard line
+    ctx.setTransform(ks, 0, 0, ks, 0, 0);
+    const hz = ctx.createLinearGradient(0, hy - 40 * st.s, 0, hy + 70 * st.s);
+    hz.addColorStop(0, look.haze.replace(/[\d.]+\)$/, '0)'));
+    hz.addColorStop(0.45, look.haze);
+    hz.addColorStop(1, look.haze.replace(/[\d.]+\)$/, '0)'));
+    ctx.fillStyle = hz;
+    ctx.fillRect(0, hy - 40 * st.s, w, 110 * st.s);
   }
 
   function drawTop(ctx, ks) {
@@ -216,14 +222,14 @@ export function createWind() {
   }
 
   /**
-   * One blade onto the current path: from its root, broadest there, curving to a point; `bend` bows it over (the tip
-   * bends most, the root least). Broad on purpose: thin stems read as scribbles.
+   * One blade onto the current path: from its root, broadest there, curving to a point; `arch` is its own resting
+   * curve, `bend` bows it over (the tip bends most, the root least). Broad on purpose: thin stems read as scribbles.
    */
-  function bladePath(ctx, x, y, len, wd, lean, bend, head = null) {
-    const a = lean + bend;
+  function bladePath(ctx, x, y, len, wd, lean, arch, bend) {
+    const a = lean + arch + bend;
     const tx = x + Math.sin(a) * len;
-    const ty = y - Math.cos(a) * len * (1 - Math.abs(bend) * 0.08);
-    const am = lean + bend * 0.35;
+    const ty = y - Math.cos(a) * len * (1 - Math.abs(arch + bend) * 0.08);
+    const am = lean + (arch + bend) * 0.35;
     const cx = x + Math.sin(am) * len * 0.55;
     const cy = y - Math.cos(am) * len * 0.55;
     const nx = Math.cos(am) * wd * 0.5;
@@ -232,33 +238,29 @@ export function createWind() {
     ctx.quadraticCurveTo(cx - nx * 0.75, cy - ny * 0.75, tx, ty);
     ctx.quadraticCurveTo(cx + nx * 0.75, cy + ny * 0.75, x + nx, y + ny);
     ctx.closePath();
-    if (head) {
-      // where a seed head sits: on the blade's own curve a little below the tip, and which way the curve runs there
-      const t = 0.86;
-      head.x = (1 - t) * (1 - t) * x + 2 * (1 - t) * t * cx + t * t * tx;
-      head.y = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cy + t * t * ty;
-      head.a = Math.atan2(2 * (1 - t) * (cy - y) + 2 * t * (ty - cy), 2 * (1 - t) * (cx - x) + 2 * t * (tx - cx));
-    }
   }
+
+  /** Where a hand's wind enters the grass: at its own height, or, from the sky, at the top of the grass below it. */
+  const into = (y) => Math.max(y, grassTop);
 
   // ---------- input ----------
 
   function down(hand) {
     hand.walk = 0;
     hand.gustAt = hand.t;
-    gust(grass, hand.x, hand.y, 0, faint ? 0.25 : hand.big ? 0.9 : 0.6);
+    gust(grass, hand.x, into(hand.y), 0, faint ? 0.25 : hand.big ? 0.9 : 0.6);
     touches++;
     dirty = true;
     return { breeze: hand.big ? 0.6 : 0.45 };
   }
 
   function move(hand, dx) {
-    brush(grass, hand.x, hand.y, dx, reduced, faint ? 0.3 : 1);
+    brush(grass, hand.x, into(hand.y), dx, reduced, faint ? 0.3 : 1);
     hand.walk = (hand.walk || 0) + dx;
     dirty = true;
     if (Math.abs(hand.walk) > GUST_WALK && hand.t - (hand.gustAt || 0) > GUST_GAP) {
       const s = clamp(Math.abs(hand.walk) / 240, 0.35, 1) * (faint ? 0.3 : 1);
-      gust(grass, hand.x, hand.y, Math.sign(hand.walk), s);
+      gust(grass, hand.x, into(hand.y), Math.sign(hand.walk), s);
       hand.walk = 0;
       hand.gustAt = hand.t;
       touches++;
@@ -293,33 +295,15 @@ export function createWind() {
     ctx.setTransform(k, 0, 0, k, 0, 0);
     rows.forEach((row, r) => {
       ctx.beginPath();
-      for (const b of row) {
-        bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.bend, b.seed ? head : null);
-        if (b.seed) heads.push(head.x, head.y, head.a);
-      }
+      for (const b of row) bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.arch, b.bend);
       ctx.fillStyle = fills[r];
       ctx.fill();
-      // seed heads: a slim spindle on the blade's curve a little below the tip, along it, part of the silhouette
-      ctx.beginPath();
-      let j = 0;
-      for (const b of row) {
-        if (!b.seed) continue;
-        const hx = heads[j++];
-        const hy = heads[j++];
-        const ha = heads[j++];
-        const along = b.len * 0.05;
-        ctx.moveTo(hx + along * Math.cos(ha), hy + along * Math.sin(ha));
-        ctx.ellipse(hx, hy, along, b.w * 0.3, ha, 0, Math.PI * 2);
-      }
-      heads.length = 0;
-      ctx.fillStyle = look.seed[r];
-      ctx.fill();
-      // reduced motion: the blades a touch reached hold a little light, fading
+      // reduced motion: the blades a touch reached hold a little light, gained and lost slowly
       for (const b of row) {
         if (b.lit < 0.01) continue;
         ctx.beginPath();
-        bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.bend);
-        ctx.fillStyle = `rgba(${look.lit},${(0.45 * b.lit).toFixed(3)})`;
+        bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.arch, b.bend);
+        ctx.fillStyle = `rgba(${look.lit},${(0.4 * b.lit).toFixed(3)})`;
         ctx.fill();
       }
     });

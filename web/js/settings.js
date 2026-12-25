@@ -101,7 +101,10 @@ export function cleanState(s = {}) {
 export function load(storage) {
   try {
     const raw = storage?.getItem(KEY);
-    return cleanState(raw ? JSON.parse(raw) : {});
+    const data = raw ? JSON.parse(raw) : {};
+    // a store from before the chooser (no `started`) belongs to a device a carer already set up: not a new device
+    if (data && typeof data.device === 'object' && data.device && !('started' in data.device)) data.device.started = true;
+    return cleanState(data);
   } catch {
     return cleanState({});
   }

@@ -166,3 +166,14 @@ test('settings: four scenes; what the app opens with; a new device opens on the 
   assert.equal(back.device.started, true);
   assert.equal(S.current(back).scene, 'licht');
 });
+
+test('settings: a store from before the chooser (no started) is a device already set up, not a new one', () => {
+  const mem = new Map([[S.KEY, JSON.stringify({ device: { profile: 'blad', pin: '' }, profiles: { blad: { scene: 'zand' } } })]]);
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const st = S.load(store);
+  assert.equal(st.device.started, true);
+  assert.equal(S.opensChooser(st), false);
+  assert.equal(S.current(st).scene, 'zand');
+  const none = { getItem: () => null, setItem: () => {} };
+  assert.equal(S.load(none).device.started, false, 'an empty store is a new device');
+});

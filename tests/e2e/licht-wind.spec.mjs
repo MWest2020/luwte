@@ -25,11 +25,41 @@ test('Licht: a held hand gathers the near lights, slowly; let go, they drift bac
   expect(Math.min(...s.at.map(dist))).toBeLessThan(90);
   expect(s.glow).toBeGreaterThan(0.2);
   await touch(page, 'touchEnd', []);
-  await page.waitForTimeout(9000);
+  await page.waitForTimeout(1000);
+  expect((await lightsAt(page)).gathered).toBeGreaterThan(0); // they stay a moment where the hand lifted
+  await page.waitForTimeout(16000);
   s = await lightsAt(page);
   expect(s.gathered).toBe(0);
   s.at.forEach((p, i) => expect(Math.hypot(p.x - s.homes[i].x, p.y - s.homes[i].y)).toBeLessThan(40));
 });
+
+test('Licht: a short tap still draws the lights a little way', async ({ page }) => {
+  await open(page, { scene: 'licht', motion: 'langzaam' });
+  const s0 = await lightsAt(page);
+  await touch(page, 'touchStart', [[640, 650]]);
+  await page.waitForTimeout(100);
+  await touch(page, 'touchEnd', []);
+  await page.waitForTimeout(2000);
+  const s = await lightsAt(page);
+  const moved = Math.max(...s.at.map((p, i) => Math.hypot(p.x - s0.at[i].x, p.y - s0.at[i].y)));
+  expect(moved).toBeGreaterThan(40);
+  expect(s.glow).toBeGreaterThan(0.1);
+});
+
+for (const [w, h] of [[800, 1280], [390, 844], [1024, 768], [1280, 800]]) {
+  test(`Licht on ${w}x${h}: every switch zone draws lights, and every light is on screen`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await open(page, { scene: 'licht', access: 'twee', motion: 'normaal' });
+    const s0 = await state(page);
+    for (const p of s0.scene_.homes) expect(p.x > 0 && p.x < w && p.y > 0 && p.y < h).toBe(true);
+    for (let k = 0; k < s0.scan.n; k++) {
+      if (k) await page.keyboard.press('Space');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(150);
+      expect((await lightsAt(page)).gathered, `zone ${k}`).toBeGreaterThanOrEqual(2);
+    }
+  });
+}
 
 test('Licht: reduced motion: nothing travels, the near lights only glow', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -67,6 +97,13 @@ test('Wind: a hand drawn over the grass bends it; then it sways back and the sce
   await page.evaluate(() => window.__luwte.resetStats());
   await page.waitForTimeout(800);
   expect((await page.evaluate(() => window.__luwte.stats())).frames).toBeLessThan(3);
+});
+
+test('Wind: a hand in the sky still bends the grass below it', async ({ page }) => {
+  await open(page, { scene: 'wind', motion: 'normaal' });
+  await drag(page, [200, 80], [800, 90], 24);
+  await page.waitForTimeout(300);
+  expect((await state(page)).scene_.bend).toBeGreaterThan(0.05);
 });
 
 test('Wind: a touch sends a gust both ways; a switch press sends one from its zone', async ({ page }) => {

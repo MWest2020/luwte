@@ -92,7 +92,7 @@ test('stage: cover scaling maps both ways; zones stay on screen', () => {
 
 // ---------- Licht ----------
 import { createLights, lightsStep, gathered, meanGlow, LIGHTS, GLOW_UP } from '../../web/js/core/lights.js';
-import { createGrass, gust, brush, grassStep, maxBend, tipOf, MAX_GUSTS, MAX_BEND } from '../../web/js/core/grass.js';
+import { createGrass, gust, brush, grassStep, maxBend, tipOf, MAX_GUSTS, MAX_BEND, MAX_SWING, LIT_UP } from '../../web/js/core/grass.js';
 
 const homes = Array.from({ length: 11 }, (_, k) => [100 + k * 100, 400 + (k % 3) * 10, 1]);
 const normal = { reduced: false, speed: 1 };
@@ -207,7 +207,7 @@ test('grass: never folds over, and at most MAX_GUSTS gusts at once', () => {
     grassStep(g, 0.05, normal);
     assert.ok(maxBend(g) <= MAX_BEND + 1e-9);
   }
-  assert.ok(g.gusts.length <= MAX_GUSTS);
+  assert.ok(g.gusts.filter((q) => !q.fast).length <= MAX_GUSTS, 'the oldest fade out fast');
 });
 
 test('grass: a hand drawn through bends the blades near it along its way', () => {
@@ -239,4 +239,58 @@ test('grass: a blade bent over has its tip to that side and a little lower', () 
   const b = { x: 100, y: 800, len: 300, lean: 0, bend: 0.5 };
   const t = tipOf(b);
   assert.ok(t.x > 200 && t.y > 500);
+});
+
+test('lights: once home and still, the step says nothing changes (the scene sleeps)', () => {
+  const l = createLights(homes, 'weinig', 300);
+  for (let i = 0; i < 100; i++) lightsStep(l, 0.05, [{ id: 1, x: 300, y: 650 }], normal);
+  let busy = true;
+  for (let i = 0; i < 2000 && busy; i++) busy = lightsStep(l, 0.05, [], normal);
+  assert.equal(busy, false);
+});
+
+test('lights: set off gently (no full speed in the first frame) and keep their places when another light joins', () => {
+  const l = createLights(homes, 'weinig', Infinity);
+  const hand = { id: 1, x: 300, y: 650 };
+  const p = l.lights[2];
+  const y0 = p.y;
+  lightsStep(l, 1 / 60, [hand], normal);
+  assert.ok(Math.abs(p.y - y0) < 0.5, 'barely moved in the first frame');
+  for (let i = 0; i < 300; i++) lightsStep(l, 0.05, [hand], normal);
+  const places = l.lights.map((q) => q.place);
+  assert.equal(new Set(places).size, places.length, 'each its own place');
+  // a second hand comes and goes: the lights that stayed with the first keep their places
+  const stay = l.lights.filter((q) => q.owner === 1).map((q) => [q, q.place]);
+  lightsStep(l, 0.05, [hand, { id: 2, x: 1100, y: 650 }], normal);
+  lightsStep(l, 0.05, [hand], normal);
+  for (const [q, k] of stay) if (q.owner === 1) assert.equal(q.place, k);
+});
+
+test('lights: the way home keeps its pace while the session fades', () => {
+  const l = createLights(homes, 'weinig', 300);
+  for (let i = 0; i < 200; i++) lightsStep(l, 0.05, [{ id: 1, x: 300, y: 650 }], normal);
+  for (let i = 0; i < 700; i++) lightsStep(l, 0.05, [], { reduced: false, speed: 0.06 });
+  for (const p of l.lights) assert.ok(Math.hypot(p.x - p.home.x, p.y - p.home.y) < 10);
+});
+
+test('grass: reduced motion lights the grass slowly (never a flash); grass still bent eases straight, no jump', () => {
+  const g = field();
+  for (let i = 0; i < 5; i++) brush(g, 400, 650, 40, true);
+  grassStep(g, 1 / 30, still);
+  assert.ok(g.blades[10].lit <= LIT_UP / 30 + 1e-9);
+  const h = field();
+  gust(h, 400, 650, 1, 1);
+  for (let i = 0; i < 20; i++) grassStep(h, 0.016, normal);
+  const b0 = maxBend(h);
+  assert.ok(b0 > 0.05);
+  grassStep(h, 0.016, still);
+  assert.ok(maxBend(h) > b0 * 0.9, 'not straight at once');
+  for (let i = 0; i < 300; i++) grassStep(h, 0.016, still);
+  assert.equal(maxBend(h), 0);
+});
+
+test('grass: a hand in the sky still bends the grass below it (the scene clamps its height); never faster than MAX_SWING', () => {
+  const g = field();
+  for (let i = 0; i < 30; i++) brush(g, 400, 650, 40);
+  for (const b of g.blades) assert.ok(Math.abs(b.v) <= MAX_SWING + 1e-9);
 });

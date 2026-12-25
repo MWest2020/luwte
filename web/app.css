@@ -107,30 +107,37 @@ body.hc #corner:not([data-step="0"]) .grow, body.hc #corner:not([data-step="0"])
 
 /* The picture chooser: four large tiles on the dusk, one per scene (mockup 03-kiezen). For the carer on a new device
    ("eerst") a title, a name under each picture and one line on the corner; for the player ("speler") pictures only.
-   Its ring (a switch or a keyboard, or focus) is the scenes' ring of light round the tile. */
-#kiezen { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; padding: 28px 40px 24px; background: linear-gradient(170deg, #26313B, #34333B); color: #EFE8DA; overflow: hidden; }
+   Its ring (a switch, a keyboard, or focus) is the scenes' ring of light round the picture, gliding in and out. It
+   dims with the carer's brightness (--dim, from main.js) but its ring stays light; on a pick it fades out. */
+#kiezen { --dim: 0; position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; padding: 28px 40px 24px; background: linear-gradient(rgba(11, 18, 22, var(--dim)), rgba(11, 18, 22, var(--dim))), linear-gradient(170deg, #26313B, #34333B); color: #EFE8DA; overflow: hidden; transition: opacity 0.6s ease; }
+#kiezen:focus { outline: none; }
+#kiezen.leaving { opacity: 0; pointer-events: none; }
 #kiezen .wordmark { color: #B9B2A4; text-align: center; }
 #kiezen h1 { margin: 6px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.005em; text-align: center; }
 #kiezen h1:focus { outline: none; }
 .k-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; width: min(100%, 1160px); }
-.k-tile { position: relative; display: grid; gap: 12px; justify-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.k-tile img { display: block; width: 100%; height: auto; max-height: calc(100vh - 230px); aspect-ratio: 3 / 4; object-fit: cover; border-radius: 26px; box-shadow: 0 0 0 1.5px rgba(255, 244, 220, .24), 0 10px 26px rgba(8, 12, 16, .35); }
-.k-tile span { font-size: 17px; font-weight: 600; color: #E2DACB; }
+.k-tile { position: relative; display: grid; gap: 12px; justify-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; }
+.k-pic { display: block; width: 100%; border-radius: 26px; box-shadow: 0 0 0 1.5px rgba(255, 244, 220, .24), 0 10px 26px rgba(8, 12, 16, .35); transition: box-shadow 0.5s ease; }
+.k-pic img { display: block; width: 100%; height: auto; max-height: calc(100vh - 230px); aspect-ratio: 3 / 4; object-fit: cover; border-radius: inherit; filter: brightness(calc(1 - var(--dim))); }
+.k-name { font-size: 17px; font-weight: 600; color: #E2DACB; }
 .k-tile:focus { outline: none; }
-.k-tile.on img, .k-tile:focus-visible img { box-shadow: 0 0 0 5px #FFFAEC, 0 0 0 7px rgba(40, 32, 20, .7), 0 0 26px 9px rgba(255, 243, 208, .42); }
-.k-tile.on.resting img { box-shadow: 0 0 0 4px rgba(255, 250, 236, .8), 0 0 0 6px rgba(40, 32, 20, .6), 0 0 14px 4px rgba(255, 243, 208, .2); }
-.k-tile:active img { filter: brightness(1.06); }
+body.hc .k-pic { box-shadow: 0 0 0 2.5px rgba(255, 244, 220, .7), 0 10px 26px rgba(8, 12, 16, .35); }
+.k-tile.on .k-pic, .k-tile:focus-visible .k-pic, body.hc .k-tile.on .k-pic, body.hc .k-tile:focus-visible .k-pic { box-shadow: 0 0 0 5px #FFFAEC, 0 0 0 7px rgba(40, 32, 20, .7), 0 0 26px 9px rgba(255, 243, 208, .42); }
+body.hc .k-tile.on .k-pic, body.hc .k-tile:focus-visible .k-pic { box-shadow: 0 0 0 7px #FFFAEC, 0 0 0 10px #1F180C, 0 0 18px 6px rgba(255, 243, 208, .35); }
+.k-tile.on.resting .k-pic { box-shadow: 0 0 0 4px rgba(255, 250, 236, .8), 0 0 0 6px rgba(40, 32, 20, .6), 0 0 14px 4px rgba(255, 243, 208, .2); }
+.k-tile:active .k-pic img { filter: brightness(calc(1.05 - var(--dim))); }
 .k-hint { margin: 0; max-width: 640px; text-align: center; font-size: 15.5px; line-height: 1.35; color: #CFC7B8; }
-#kiezen[data-mode="speler"] .k-head, #kiezen[data-mode="speler"] .k-hint, #kiezen[data-mode="speler"] .k-tile span { visibility: hidden; }
-#kiezen[data-mode="speler"] .k-tile img { max-height: calc(100vh - 150px); }
-body.hc .k-tile img { box-shadow: 0 0 0 2.5px rgba(255, 244, 220, .7), 0 10px 26px rgba(8, 12, 16, .35); }
+#kiezen[data-mode="speler"] { grid-template-rows: 1fr; }
+#kiezen[data-mode="speler"] .k-head, #kiezen[data-mode="speler"] .k-hint, #kiezen[data-mode="speler"] .k-name { display: none; }
+#kiezen[data-mode="speler"] .k-pic img { max-height: calc(100vh - 80px); }
 @media (orientation: portrait), (max-width: 760px) {
   #kiezen { padding: 22px 20px 20px; }
-  .k-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; width: min(100%, 560px); }
+  .k-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; width: min(100%, 560px); }
   .k-tile { gap: 6px; }
-  .k-tile img { max-height: calc((100vh - 250px) / 2); border-radius: 20px; }
-  #kiezen[data-mode="speler"] .k-tile img { max-height: calc((100vh - 120px) / 2); }
-  .k-tile span { font-size: 16px; }
+  .k-pic { border-radius: 20px; }
+  .k-pic img { max-height: calc((100vh - 260px) / 2); }
+  #kiezen[data-mode="speler"] .k-pic img { max-height: calc((100vh - 80px) / 2); }
+  .k-name { font-size: 16px; }
   .k-hint { font-size: 14.5px; }
 }
 
@@ -314,6 +321,7 @@ input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); back
 }
 @media (prefers-reduced-motion: reduce) {
   #scan { transition: none; }
+  #kiezen, .k-pic { transition: none; }
   #corner .grow, #corner .arm { transition: none; }
   .sw em, .sw em::after, .sw em::before { transition: none; }
   .sheet::after { display: none; }
