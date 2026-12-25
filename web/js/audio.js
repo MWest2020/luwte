@@ -1,7 +1,7 @@
 // Calm sound, synthesised with the Web Audio API (no sound files). Adapted from Bazibo (MWest2020/bazibo, MIT, same
 // maker), web/js/audio.js at commit d647dbeb: `unlock`, the soft clipper, `makeLimiter`, the envelope, `calmRoom`,
 // `calmNote` and `shh`; see NOTICE. Changes for Luwte: one master level (the carer's volume ceiling times the session
-// fade, smoothed so it never jumps), lower and softer notes, no other sounds.
+// fade, smoothed so it never jumps), lower and softer notes; `breeze` (Wind's gust) is Luwte's own.
 //
 // One calm scale (C major pentatonic, low), so any order of notes sounds fine; a slow attack (never a click), a long soft
 // tail; at most CALM_VOICES at once and at least CALM_GAP between two, so many hands on one tablet stay a soft hum.
@@ -88,7 +88,7 @@ function tone(type, f, t, dur, peak, attack) {
   o.stop(t + attack + dur * TAIL + 0.02);
 }
 
-function hiss(t, dur, peak, f0, f1, q) {
+function hiss(t, dur, peak, f0, f1, q, attack = 0.04) {
   const src = ac.createBufferSource();
   src.buffer = noise;
   const f = ac.createBiquadFilter();
@@ -97,7 +97,7 @@ function hiss(t, dur, peak, f0, f1, q) {
   f.frequency.setValueAtTime(f0, t);
   f.frequency.exponentialRampToValueAtTime(f1, t + dur);
   const g = ac.createGain();
-  env(g, t, peak, 0.04, dur);
+  env(g, t, peak, attack, dur);
   src.connect(f).connect(g).connect(master);
   src.start(t, Math.random() * 0.5, dur * TAIL + 0.02);
 }
@@ -132,4 +132,12 @@ export function shh(vol = 1) {
   const t = ac.currentTime + 0.01;
   if (!room(t, 0.5)) return;
   hiss(t, 0.5, 0.05 * vol, 1500, 900, 0.6);
+}
+
+/** The wind in the grass: a slow, low swell of filtered noise that comes in over a third of a second and dies away. */
+export function breeze(vol = 1) {
+  if (!on()) return;
+  const t = ac.currentTime + 0.01;
+  if (!room(t, 1.4)) return;
+  hiss(t, 1.4, 0.06 * vol, 520, 260, 0.7, 0.35);
 }

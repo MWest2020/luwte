@@ -71,6 +71,6 @@ test('zand: a hand rakes the sand, a tap presses it', async ({ page }) => {
 
 test('the play area has no words and no buttons, and leaves nothing to fail', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#play button')).toHaveCount(0);
+  await expect(page.locator('#play button:visible')).toHaveCount(0); // the chooser's tiles are hidden in play
   expect((await page.locator('#play').innerText()).trim()).toBe('');
 });

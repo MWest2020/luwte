@@ -11,7 +11,7 @@ export const keyLabel = (e) => KEY_NAMES[e.code] || (e.key && e.key.length === 1
 const volumeWord = (v) => (v <= 0.001 ? 'uit' : v < 0.3 ? 'heel zacht' : v < 0.55 ? 'zacht' : v < 0.8 ? 'middel' : 'luid');
 const brightWord = (v) => (v < 0.65 ? 'donker' : v < 0.9 ? 'gedempt' : 'helder');
 
-export function createCarer({ get, set, session, setSession, now, resume }) {
+export function createCarer({ get, set, session, setSession, now, resume, choose }) {
   const el = $('#carer');
   let beforeStill = null; // what "Alles stil" changed, to undo it
   let learning = null; // 'key1' | 'key2' while waiting for a switch press
@@ -68,6 +68,11 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
   $('#resume').addEventListener('click', () => {
     stopLearning();
     resume();
+  });
+  // hand the tablet over on the picture chooser: the player picks the scene
+  $('#choose-now').addEventListener('click', () => {
+    stopLearning();
+    choose();
   });
   el.querySelector('.profiles').addEventListener('click', (e) => {
     const b = e.target.closest('[data-profile]');
@@ -191,11 +196,11 @@ export function createCarer({ get, set, session, setSession, now, resume }) {
 
   // the session
   $('#more10').addEventListener('click', () => {
-    setSession(extend(session(), now(), 10));
+    setSession(extend(session(), now(), 10), true);
     render();
   });
   $('#finish').addEventListener('click', () => {
-    setSession(finishNow(session(), now()));
+    setSession(finishNow(session(), now()), true);
     stopLearning();
     resume();
   });

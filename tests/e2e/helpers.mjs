@@ -1,10 +1,11 @@
 // Shared helpers for the e2e tests: open the app with chosen settings, touch through CDP (several points at once).
+// The device counts as started (a scene was chosen before), so the app opens on the scene, not on the first-run chooser.
 export async function open(page, profile = {}, device = {}) {
   page.on('pageerror', (e) => console.log('pageerror:', String(e)));
   await page.addInitScript(
     ([p, d]) => {
       if (!sessionStorage.getItem('seeded')) {
-        localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', ...d }, profiles: { maan: p } }));
+        localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', started: true, ...d }, profiles: { maan: p } }));
         sessionStorage.setItem('seeded', '1');
       }
     },

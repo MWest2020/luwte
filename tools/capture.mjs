@@ -13,7 +13,7 @@ const browser = await chromium.launch();
 
 async function page(w, h, profile = {}, device = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, locale: 'nl-NL' });
-  await ctx.addInitScript(([p, d]) => localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', ...d }, profiles: { maan: p } })), [profile, device]);
+  await ctx.addInitScript(([p, d]) => localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', started: true, ...d }, profiles: { maan: p } })), [profile, device]);
   const pg = await ctx.newPage();
   await pg.goto(url);
   await pg.waitForSelector('html[data-ready="1"]');
