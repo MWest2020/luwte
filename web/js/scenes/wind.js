@@ -53,6 +53,7 @@ const LOOK = {
     cloud: 'rgba(170,140,124,0.12)',
     trees: '#3E3C45',
     haze: 'rgba(150,132,120,0.22)',
+    seam: 'rgba(120,118,108,0.6)',
     meadow: ['#646C57', '#5B644F', '#555E4A'],
     rows: ['#1D241C', '#121712'],
     lit: '214,192,146',
@@ -64,6 +65,7 @@ const LOOK = {
     cloud: 'rgba(170,140,124,0.08)',
     trees: '#47444D',
     haze: 'rgba(190,168,140,0.24)',
+    seam: 'rgba(130,126,112,0.55)',
     meadow: ['#7A826A', '#68705A', '#5A624E'],
     rows: ['#121610', '#070907'],
     lit: '226,204,156',
@@ -80,7 +82,7 @@ function rowBlades(spec, busy, seed, x0, x1) {
   for (let k = 0; k < n; k++) {
     // grass in a light steady breeze: most blades lean and droop the same way, a few a little the other way
     const one = rand() < 0.75;
-    const lean = one ? 0.02 + rand() * 0.12 : -(0.02 + rand() * 0.08);
+    const lean = one ? 0.02 + rand() * 0.12 : -(0.01 + rand() * 0.04);
     out.push({
       x: x0 - 20 + ((k + 0.5) / n) * span + (rand() - 0.5) * (span / n) * 0.8,
       y: y0 + rand() * (y1 - y0),
@@ -88,7 +90,7 @@ function rowBlades(spec, busy, seed, x0, x1) {
       w: w0 + rand() * (w1 - w0),
       lean,
       // its own resting curve, the way it leans: grass droops, it is never a straight spike
-      arch: one ? 0.12 + rand() * 0.22 : -(0.04 + rand() * 0.08),
+      arch: one ? 0.28 + rand() * 0.24 : -(0.06 + rand() * 0.08),
     });
   }
   return out;
@@ -213,11 +215,13 @@ export function createWind() {
     ctx.closePath();
     ctx.fillStyle = look.trees;
     ctx.fill();
-    // a soft haze over the horizon: the trees and the meadow meet in it, no hard line
+    // a soft haze over the horizon, thickest right on it: the trees and the meadow meet in it, no ruled line
     ctx.setTransform(ks, 0, 0, ks, 0, 0);
     const hz = ctx.createLinearGradient(0, hy - 40 * st.s, 0, hy + 70 * st.s);
     hz.addColorStop(0, look.haze.replace(/[\d.]+\)$/, '0)'));
-    hz.addColorStop(0.45, look.haze);
+    hz.addColorStop(0.36, look.haze);
+    hz.addColorStop(0.42, look.seam);
+    hz.addColorStop(0.5, look.haze);
     hz.addColorStop(1, look.haze.replace(/[\d.]+\)$/, '0)'));
     ctx.fillStyle = hz;
     ctx.fillRect(0, hy - 40 * st.s, w, 110 * st.s);
@@ -242,13 +246,28 @@ export function createWind() {
     ctx.fillStyle = look.rows[1];
     ctx.fill();
     ctx.setTransform(ks, 0, 0, ks, 0, 0);
-    // a soft vignette over the sky only: the meadow, where the hands are, keeps its contrast
+    // a soft vignette over the sky, fading out towards the horizon: the meadow, where the hands are, keeps its contrast
     const hy = st.to(0, lay.horizon).y;
     const v = ctx.createRadialGradient(w / 2, h * 0.5, Math.min(w, h) * 0.45, w / 2, h * 0.5, Math.hypot(w, h) * 0.62);
     v.addColorStop(0, 'rgba(10,14,16,0)');
     v.addColorStop(1, 'rgba(10,14,16,0.38)');
-    ctx.fillStyle = v;
-    ctx.fillRect(0, 0, w, hy);
+    const c = document.createElement('canvas');
+    c.width = ctx.canvas.width;
+    c.height = ctx.canvas.height;
+    const x = c.getContext('2d');
+    x.setTransform(ks, 0, 0, ks, 0, 0);
+    x.fillStyle = v;
+    x.fillRect(0, 0, w, hy);
+    x.globalCompositeOperation = 'destination-out';
+    const fade = x.createLinearGradient(0, hy - 90 * st.s, 0, hy);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(1, 'rgba(0,0,0,1)');
+    x.fillStyle = fade;
+    x.fillRect(0, hy - 90 * st.s, w, 90 * st.s);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'destination-over'; // under the short grass already drawn
+    ctx.drawImage(c, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   /**
@@ -259,7 +278,7 @@ export function createWind() {
     const a = lean + arch + bend;
     const tx = x + Math.sin(a) * len;
     const ty = y - Math.cos(a) * len * (1 - Math.abs(arch + bend) * 0.08);
-    const am = lean + (arch + bend) * 0.35;
+    const am = lean + arch * 0.13 + bend * 0.35; // the curve sits in the upper part: a blade droops, it is no wedge
     const cx = x + Math.sin(am) * len * 0.55;
     const cy = y - Math.cos(am) * len * 0.55;
     const nx = Math.cos(am) * wd * 0.5;
