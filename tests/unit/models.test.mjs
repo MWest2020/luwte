@@ -91,7 +91,7 @@ test('stage: cover scaling maps both ways; zones stay on screen', () => {
 });
 
 // ---------- Licht ----------
-import { createLights, lightsStep, gathered, meanGlow, LIGHTS, GLOW_UP } from '../../web/js/core/lights.js';
+import { createLights, lightsStep, gathered, meanGlow, LIGHTS, GLOW_UP, COME, FLOOR, MAX_SPEED } from '../../web/js/core/lights.js';
 import { createGrass, gust, brush, grassStep, maxBend, tipOf, MAX_GUSTS, MAX_BEND, MAX_SWING, LIT_UP } from '../../web/js/core/grass.js';
 
 const homes = Array.from({ length: 11 }, (_, k) => [100 + k * 100, 400 + (k % 3) * 10, 1]);
@@ -145,14 +145,26 @@ test('lights: reduced motion and after the end nothing travels; near lights stil
   }
 });
 
-test('lights: a light keeps to its hand while that hand stays, even when another hand is nearer', () => {
-  const l = createLights(homes, 'weinig', 300);
+test('lights: only the nearest few come to a hand; two hands each get some; the newest hand is answered at once', () => {
+  const l = createLights(homes, 'weinig', Infinity);
   const a = { id: 'a', x: 300, y: 600 };
-  for (let i = 0; i < 100; i++) lightsStep(l, 0.05, [a], normal);
-  const owner = l.lights[2].owner;
-  assert.equal(owner, 'a');
-  for (let i = 0; i < 10; i++) lightsStep(l, 0.05, [a, { id: 'b', x: l.lights[2].x + 5, y: l.lights[2].y }], normal);
-  assert.equal(l.lights[2].owner, 'a');
+  lightsStep(l, 0.05, [a], normal);
+  assert.equal(gathered(l), COME.weinig, 'the nearest four, not the whole field');
+  const b = { id: 'b', x: 350, y: 600 }; // right next to the first: it would get nothing by nearness alone
+  lightsStep(l, 0.05, [a, b], normal);
+  const of = (id) => l.lights.filter((p) => p.owner === id).length;
+  assert.ok(of('a') >= FLOOR && of('b') >= FLOOR, `a ${of('a')}, b ${of('b')}`);
+});
+
+test('lights: never faster than MAX_SPEED', () => {
+  const l = createLights(homes, 'weinig', Infinity);
+  const hand = { id: 1, x: 1200, y: 780 };
+  let prev = l.lights.map((p) => [p.x, p.y]);
+  for (let i = 0; i < 200; i++) {
+    lightsStep(l, 0.05, [hand], normal);
+    l.lights.forEach((p, k) => assert.ok(Math.hypot(p.x - prev[k][0], p.y - prev[k][1]) <= MAX_SPEED * 0.05 + 1e-6));
+    prev = l.lights.map((p) => [p.x, p.y]);
+  }
 });
 
 // ---------- Wind ----------
@@ -257,7 +269,7 @@ test('lights: set off gently (no full speed in the first frame) and keep their p
   lightsStep(l, 1 / 60, [hand], normal);
   assert.ok(Math.abs(p.y - y0) < 0.5, 'barely moved in the first frame');
   for (let i = 0; i < 300; i++) lightsStep(l, 0.05, [hand], normal);
-  const places = l.lights.map((q) => q.place);
+  const places = l.lights.filter((q) => q.owner !== null).map((q) => q.place);
   assert.equal(new Set(places).size, places.length, 'each its own place');
   // a second hand comes and goes: the lights that stayed with the first keep their places
   const stay = l.lights.filter((q) => q.owner === 1).map((q) => [q, q.place]);

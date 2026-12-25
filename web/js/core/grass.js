@@ -60,12 +60,16 @@ export function gust(g, x, y, dir = 0, strength = 1) {
  * A hand moved by dx (CSS px) to (x, y): the blades near it bend along the move (a hand through grass), never faster
  * than MAX_SWING. In reduced motion they are to catch light instead (they gain it slowly, in grassStep).
  */
-export function brush(g, x, y, dx, reduced = false, strength = 1) {
+export function brush(g, x, y, dx, reduced = false, strength = 1, dy = 0) {
+  const part = Math.min(40, Math.abs(dy)); // a hand moving up or down parts the grass: each side leans away from it
   for (const b of g.blades) {
     const f = near(g, b, x, y) * strength;
     if (f < 0.02) continue;
-    if (reduced) b.want = Math.min(1, b.want + f * Math.min(1, Math.abs(dx) / 40) * 0.5);
-    else b.v = clamp(b.v + clamp(dx, -40, 40) * 0.03 * f * b.give, -MAX_SWING, MAX_SWING);
+    if (reduced) b.want = Math.min(1, b.want + f * Math.min(1, Math.hypot(dx, dy) / 40) * 0.5);
+    else {
+      const push = clamp(dx, -40, 40) + (b.x >= x ? 1 : -1) * part * 0.6;
+      b.v = clamp(b.v + push * 0.03 * f * b.give, -MAX_SWING, MAX_SWING);
+    }
   }
 }
 
@@ -99,7 +103,7 @@ export function grassStep(g, dt, motion = { reduced: false, speed: 1 }) {
       light += k;
     }
     // light: the blade wants some (a touch, a gust), gains it slowly and loses it slowly
-    b.want = clamp(b.want + (reduced ? light * dt * 1.2 : 0) - LIT_DOWN * dt, 0, 1);
+    b.want = clamp(Math.max(b.want - LIT_DOWN * dt, reduced && light > 0.01 ? light * 1.5 : 0), 0, 1);
     const lit0 = b.lit;
     b.lit = b.want > b.lit ? Math.min(b.want, b.lit + LIT_UP * dt) : Math.max(b.want, b.lit - LIT_DOWN * dt);
     if (b.lit > 0 || b.lit !== lit0) moving = true;

@@ -220,6 +220,27 @@ test('a slow press, a press that drifts and a palm all pick the tile they went d
   }
 });
 
+test('one switch: a press on a ring that has come to rest wakes it; it does not pick (no time limit to look)', async ({ page }) => {
+  await open(page, { start: 'kiezen', scene: 'water', access: 'schakelaar', scanSeconds: 1.5 });
+  await expect(page.locator('.k-tile.on')).toHaveClass(/resting/, { timeout: 16000 });
+  await page.keyboard.press('Space');
+  expect((await state(page)).chooser).toBe(true);
+  await expect(page.locator('.k-tile.on')).not.toHaveClass(/resting/);
+  await page.waitForTimeout(1700);
+  await expect(page.locator('.k-tile.on')).toHaveAttribute('data-scene', 'zand');
+  await page.keyboard.press('Space');
+  expect((await state(page)).scene).toBe('zand');
+});
+
+test('a touch shows the ring on its tile at once, before it lifts', async ({ page }) => {
+  await open(page, { start: 'kiezen' });
+  const b = await page.locator('.k-tile[data-scene="licht"] .k-pic').boundingBox();
+  await touch(page, 'touchStart', [[b.x + b.width / 2, b.y + b.height / 2]]);
+  await expect(page.locator('.k-tile[data-scene="licht"]')).toHaveClass(/pressed/);
+  await touch(page, 'touchEnd', []);
+  expect((await state(page)).scene).toBe('licht');
+});
+
 test('Nu afronden on the carer screen over the chooser is kept: the gentle end comes, not a new session', async ({ page }) => {
   await open(page, { start: 'kiezen' });
   await holdCorner(page, 3600);

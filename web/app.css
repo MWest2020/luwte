@@ -122,15 +122,20 @@ body.hc #corner:not([data-step="0"]) .grow, body.hc #corner:not([data-step="0"])
 .k-name { font-size: 17px; font-weight: 600; color: #E2DACB; }
 .k-tile:focus { outline: none; }
 body.hc .k-pic { box-shadow: 0 0 0 2.5px rgba(255, 244, 220, .7), 0 10px 26px rgba(8, 12, 16, .35); }
-.k-tile.on .k-pic, .k-tile:focus-visible .k-pic, body.hc .k-tile.on .k-pic, body.hc .k-tile:focus-visible .k-pic { box-shadow: 0 0 0 5px #FFFAEC, 0 0 0 7px rgba(40, 32, 20, .7), 0 0 26px 9px rgba(255, 243, 208, .42); }
-body.hc .k-tile.on .k-pic, body.hc .k-tile:focus-visible .k-pic { box-shadow: 0 0 0 7px #FFFAEC, 0 0 0 10px #1F180C, 0 0 18px 6px rgba(255, 243, 208, .35); }
+.k-tile.on .k-pic, .k-tile.pressed .k-pic, .k-tile:focus-visible .k-pic, body.hc .k-tile.on .k-pic, body.hc .k-tile:focus-visible .k-pic { box-shadow: 0 0 0 5px #FFFAEC, 0 0 0 7px rgba(40, 32, 20, .7), 0 0 26px 9px rgba(255, 243, 208, .42); }
+body.hc .k-tile.on .k-pic, body.hc .k-tile.pressed .k-pic, body.hc .k-tile:focus-visible .k-pic { box-shadow: 0 0 0 7px #FFFAEC, 0 0 0 10px #1F180C, 0 0 18px 6px rgba(255, 243, 208, .35); }
 .k-tile.on.resting .k-pic { box-shadow: 0 0 0 4px rgba(255, 250, 236, .8), 0 0 0 6px rgba(40, 32, 20, .6), 0 0 14px 4px rgba(255, 243, 208, .2); }
+body.hc .k-tile.on.resting .k-pic { box-shadow: 0 0 0 6px rgba(255, 250, 236, .9), 0 0 0 9px #1F180C; }
+body.still #kiezen, body.still .k-pic { transition: none; }
+/* while the chooser fades out, the scene's own ring waits (no two rings at once) */
+#play:has(#kiezen.leaving) #scan { opacity: 0 !important; }
 .k-tile:active .k-pic img { filter: brightness(calc(1.05 - var(--dim))); }
 .k-hint { margin: 0; max-width: 640px; text-align: center; font-size: 15.5px; line-height: 1.35; color: #CFC7B8; }
 #kiezen[data-mode="speler"] { grid-template-rows: 1fr; }
 #kiezen[data-mode="speler"] .k-head, #kiezen[data-mode="speler"] .k-hint, #kiezen[data-mode="speler"] .k-name { display: none; }
+#kiezen[data-mode="speler"] .k-tiles { width: min(100%, 1240px); gap: 32px; }
 #kiezen[data-mode="speler"] .k-pic img { max-height: calc(100vh - 80px); }
-@media (orientation: portrait), (max-width: 760px) {
+@media (orientation: portrait) {
   #kiezen { padding: 22px 20px 20px; }
   .k-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; width: min(100%, 560px); }
   .k-tile { gap: 6px; }

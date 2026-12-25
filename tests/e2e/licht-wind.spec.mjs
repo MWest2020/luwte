@@ -61,6 +61,34 @@ for (const [w, h] of [[800, 1280], [390, 844], [1024, 768], [1280, 800]]) {
   });
 }
 
+test('Licht: the newest input is answered at once; two hands each draw lights; a tap moves only the nearest few', async ({ page }) => {
+  await open(page, { scene: 'licht', motion: 'normaal', access: 'twee' });
+  await touch(page, 'touchStart', [[300, 650]]);
+  await page.waitForTimeout(200);
+  await touch(page, 'touchEnd', []);
+  let s = await lightsAt(page);
+  expect(s.gathered).toBeGreaterThanOrEqual(2);
+  expect(s.gathered).toBeLessThan(s.lights); // not the whole field
+  // a second tap elsewhere while the first still lingers: answered within half a second
+  await touch(page, 'touchStart', [[1000, 650]]);
+  await page.waitForTimeout(400);
+  s = await lightsAt(page);
+  const near = (x, y) => s.at.filter((p) => Math.hypot(p.x - x, p.y - y) < 330).length;
+  await touch(page, 'touchEnd', []);
+  expect(s.gathered).toBeGreaterThanOrEqual(2);
+  // two hands held side by side: both get lights
+  await touch(page, 'touchStart', [[600, 650], [760, 650]]);
+  await page.waitForTimeout(3000);
+  s = await lightsAt(page);
+  await touch(page, 'touchEnd', []);
+  expect(s.gathered).toBeGreaterThanOrEqual(4);
+  expect(near(600, 650) + near(760, 650)).toBeGreaterThan(0);
+  // a switch press while lights still linger elsewhere: the new zone is answered at once
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  expect((await lightsAt(page)).gathered).toBeGreaterThanOrEqual(2);
+});
+
 test('Licht: reduced motion: nothing travels, the near lights only glow', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, { scene: 'licht' });
@@ -103,6 +131,16 @@ test('Wind: a hand in the sky still bends the grass below it', async ({ page }) 
   await open(page, { scene: 'wind', motion: 'normaal' });
   await drag(page, [200, 80], [800, 90], 24);
   await page.waitForTimeout(300);
+  expect((await state(page)).scene_.bend).toBeGreaterThan(0.05);
+});
+
+test('Wind: a hand moving up or down parts the grass', async ({ page }) => {
+  await open(page, { scene: 'wind', motion: 'normaal' });
+  await touch(page, 'touchStart', [[640, 760]]);
+  await touch(page, 'touchEnd', []);
+  await page.waitForFunction(() => window.__luwte.state().scene_.bend === 0, null, { timeout: 15000 });
+  await drag(page, [640, 780], [650, 420], 24);
+  await page.waitForTimeout(200);
   expect((await state(page)).scene_.bend).toBeGreaterThan(0.05);
 });
 

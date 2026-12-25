@@ -1,6 +1,6 @@
 // Licht: soft warm lights over a dark far shore and still water at dusk (docs/design/mockups-v0/03-kiezen.html, the
 // chooser's third picture; design-v0 section 5), a dark reed bed close by in the corners. A hand on the screen draws
-// the lights to it, slowly; they settle round it and glow a little warmer, stay a moment after the hand lifts (a short
+// the few lights nearest it, slowly (every hand some, the newest input at once); they settle round it and glow a little warmer, stay a moment after the hand lifts (a short
 // tap draws them too), and then drift back over the shore and rest. Each light over the shore lies on the water as a
 // soft streak that starts at the shore line and fades downwards; a light that came down over the water has a short
 // glow under it. A switch press draws the lights to the scanned place for a few seconds.
@@ -25,7 +25,7 @@ const L = {
     homes: [[190, 436, 1.15], [258, 414, 0.7], [560, 444, 0.95], [668, 410, 1.25], [742, 440, 0.75], [1010, 426, 1], [1130, 446, 0.8], [318, 450, 0.6], [870, 448, 0.65], [470, 402, 0.6], [1200, 416, 0.65]],
     zones: [[250, 640, 125], [540, 250, 125], [820, 630, 125], [1080, 250, 125]],
     seed: 9,
-    reeds: [[-10, 812, 1, 1.25], [1290, 812, -1, 1.1]],
+    reeds: [[-10, 812, 1, 0.9], [1290, 812, -1, 0.8]],
   },
   port: {
     shore: 430,
@@ -40,20 +40,21 @@ const LOOK = {
   normaal: {
     sky: ['#1A2431', '#2B3547', '#4C4A57', '#77625C'],
     glow: 'rgba(214,172,130,0.22)',
-    cloud: 'rgba(150,128,122,0.12)',
-    shore: '#161D26', rim: null,
+    cloud: 'rgba(150,128,122,0.07)',
+    shore: '#161D26',
     mist: 'rgba(150,138,136,0.13)',
     water: ['#2A3242', '#202836', '#18202B'],
-    reeds: '#0D1219',
+    reeds: '#131A20',
     core: [255, 242, 212], mid: [236, 206, 150], halo: [205, 168, 110],
     rest: 0.6, refl: 0.5,
   },
-  // High contrast: a darker sky and water, a soft light line along the shore, brighter lights with a firmer core.
+  // High contrast: a darker sky overhead and darker water, a brighter band of evening light low behind the black shore
+  // (it sets the shore off without a drawn line), brighter lights with a firmer core.
   hoog: {
-    sky: ['#0F1620', '#1A2230', '#2C2E3A', '#4A4248'],
-    glow: 'rgba(214,172,130,0.16)',
-    cloud: 'rgba(150,128,122,0.08)',
-    shore: '#080C11', rim: 'rgba(169,178,191,0.6)',
+    sky: ['#0F1620', '#1A2230', '#3A3842', '#7A6660'],
+    glow: 'rgba(222,180,136,0.3)',
+    cloud: 'rgba(150,128,122,0.05)',
+    shore: '#05080C',
     mist: 'rgba(150,138,136,0.08)',
     water: ['#151C28', '#111823', '#0C121A'],
     reeds: '#04070A',
@@ -87,8 +88,8 @@ export function createLicht() {
       const p = st.to(x0 + (x / st.W) * (x1 - x0), y);
       return [p.x, p.y, s];
     });
-    // every light can come to any hand: a touch anywhere on the screen always draws some
-    lights = createLights(homes, opts.busy, Infinity, 24 * clamp(st.s, 0.7, 1.4));
+    // any light can come to a hand: a touch anywhere on the screen always draws its nearest few
+    lights = createLights(homes, opts.busy, Infinity, 34 * clamp(st.s, 0.7, 1.4));
     zones = lay.zones.map(([x, y, r]) => onScreen({ ...st.to(x, y), r: Math.max(64, r * st.s) }, w, h));
     pulls.length = 0;
     for (const layer of [opts.under, opts.over]) layer.replaceChildren();
@@ -129,11 +130,18 @@ export function createLicht() {
     pts.push([x, y0 - 14]);
     while (x < st.W + 40) {
       if (r() < 0.3) {
-        // a clump of trees: rounded crowns over the land, the middle ones highest
-        const cw = 50 + r() * 70;
-        const ch = 26 + r() * 18;
-        for (const [fx, fy] of [[0.1, 0.55], [0.3, 0.85], [0.5, 1], [0.7, 0.8], [0.9, 0.5]]) pts.push([x + cw * fx, y0 - ch * fy - r() * 4]);
-        x += cw;
+        // a clump of trees: three to six crowns of different sizes, overlapping, highest somewhere in the middle
+        const n = 3 + Math.floor(r() * 4);
+        let cx = x;
+        for (let k = 0; k < n; k++) {
+          const cw = 24 + r() * 20;
+          const mid = 1 - Math.abs(k - (n - 1) / 2) / n;
+          const top = (16 + r() * 14) * (0.6 + 0.4 * mid);
+          pts.push([cx + cw * 0.5, y0 - top]);
+          pts.push([cx + cw, y0 - top * (0.72 + r() * 0.1)]);
+          cx += cw;
+        }
+        x = cx;
       } else {
         // low land, now and then a long gentle rise
         x += 50 + r() * 110;
@@ -165,8 +173,9 @@ export function createLicht() {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, shoreY + 2);
     haze(ctx, w * 0.32, shoreY, w * 0.6, w * 0.19, look.glow);
-    haze(ctx, w * 0.62, shoreY * 0.56, w * 0.36, 9 * st.s, look.cloud);
-    haze(ctx, w * 0.24, shoreY * 0.74, w * 0.28, 7 * st.s, look.cloud);
+    haze(ctx, w * 0.62, shoreY * 0.56, w * 0.34, 28 * st.s, look.cloud);
+    haze(ctx, w * 0.5, shoreY * 0.6, w * 0.22, 20 * st.s, look.cloud);
+    haze(ctx, w * 0.22, shoreY * 0.76, w * 0.26, 22 * st.s, look.cloud);
     // the water: the sky's last light just under the shore, darker towards the viewer
     const water = ctx.createLinearGradient(0, shoreY, 0, h);
     water.addColorStop(0, look.water[0]);
@@ -185,14 +194,6 @@ export function createLicht() {
     ctx.closePath();
     ctx.fillStyle = look.shore;
     ctx.fill();
-    if (look.rim) {
-      ctx.beginPath();
-      linePath(ctx, pts);
-      ctx.strokeStyle = look.rim;
-      ctx.lineWidth = 1.5 / Math.max(0.5, st.s);
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-    }
     // a thin mist where shore and water meet: no hard line
     ctx.setTransform(ks, 0, 0, ks, 0, 0);
     const m = ctx.createLinearGradient(0, shoreY - 8 * st.s, 0, shoreY + 22 * st.s);
@@ -203,8 +204,9 @@ export function createLicht() {
     ctx.fillRect(0, shoreY - 8 * st.s, w, 30 * st.s);
   }
 
-  // A reed bed close by: a few broad dark blades, curved, leaning out of the corner [lean, length, width, curve].
-  const REEDS = [[0.05, 250, 15, 0.18], [0.22, 300, 17, 0.25], [0.38, 210, 14, 0.3], [-0.08, 190, 13, 0.12], [0.55, 170, 13, 0.36], [0.14, 340, 16, 0.2], [0.3, 140, 12, 0.4], [0.46, 260, 14, 0.28], [0.1, 120, 11, 0.3]];
+  // A reed bed close by: upright, slender stems from several roots, gently bowed, two with a seed head
+  // [lean, length, width, curve, seed head].
+  const REEDS = [[0.04, 250, 9, 0.06, 0], [0.12, 320, 10, 0.1, 1], [0.2, 220, 8, 0.14, 0], [-0.04, 190, 8, 0.05, 0], [0.28, 170, 8, 0.18, 0], [0.08, 360, 10, 0.08, 1], [0.16, 140, 7, 0.2, 0], [0.24, 280, 9, 0.12, 0]];
 
   function drawTop(ctx, ks) {
     const { w, h } = st;
@@ -214,20 +216,31 @@ export function createLicht() {
     ctx.fillStyle = look.reeds;
     for (const [x, y, side, sc] of lay.reeds) {
       ctx.beginPath();
-      REEDS.forEach(([lean, len, wd, curve], i) => {
-        const bx = x + side * i * 9 * sc;
+      REEDS.forEach(([lean, len, wd, curve, head], i) => {
+        const bx = x + side * (i * 17 + (i % 3) * 5) * sc;
         const a = side * lean;
         const L2 = len * sc;
-        const tx = bx + Math.sin(a + side * curve) * L2;
-        const ty = y - Math.cos(a + side * curve) * L2;
+        const ta = a + side * curve;
+        const tx = bx + Math.sin(ta) * L2;
+        const ty = y - Math.cos(ta) * L2;
         const cx = bx + Math.sin(a) * L2 * 0.55;
         const cy = y - Math.cos(a) * L2 * 0.55;
         const nx = Math.cos(a) * wd * sc * 0.5;
         const ny = Math.sin(a) * wd * sc * 0.5;
         ctx.moveTo(bx - nx, y - ny);
-        ctx.quadraticCurveTo(cx - nx * 0.7, cy - ny * 0.7, tx, ty);
-        ctx.quadraticCurveTo(cx + nx * 0.7, cy + ny * 0.7, bx + nx, y + ny);
+        ctx.quadraticCurveTo(cx - nx * 0.6, cy - ny * 0.6, tx, ty);
+        ctx.quadraticCurveTo(cx + nx * 0.6, cy + ny * 0.6, bx + nx, y + ny);
         ctx.closePath();
+        if (head) {
+          // a seed head: a slim spindle a little below the tip, along the stem there
+          const t = 0.82;
+          const hx = (1 - t) * (1 - t) * bx + 2 * (1 - t) * t * cx + t * t * tx;
+          const hy = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cy + t * t * ty;
+          const ha = Math.atan2(ty - cy, tx - cx);
+          const rx = L2 * 0.07;
+          ctx.moveTo(hx + Math.cos(ha) * rx, hy + Math.sin(ha) * rx);
+          ctx.ellipse(hx, hy, rx, wd * sc * 0.55, ha, 0, Math.PI * 2);
+        }
       });
       ctx.fill();
     }
@@ -322,8 +335,8 @@ export function createLicht() {
   }
 
   function down(hand) {
-    // a new hand with the id of one still lingering takes its place
-    for (let i = pulls.length - 1; i >= 0; i--) if (pulls[i].id === hand.id) pulls.splice(i, 1);
+    // the newest input answers at once: lights still lingering where a hand lifted (or at a switch press) let go
+    pulls.length = 0;
     touches++;
     return { note: noteAt(hand.x), vol: 0.4, dur: 3 };
   }
@@ -336,6 +349,7 @@ export function createLicht() {
 
   function act(i) {
     const z = zones[i % zones.length];
+    pulls.length = 0; // the newest press answers at once
     hold(`pull${pullN++}`, z.x, z.y, faint ? 1.5 : PULL);
     touches++;
     return { note: noteAt(z.x), vol: 0.45, dur: 3 };
@@ -361,11 +375,14 @@ export function createLicht() {
       // the shore line); a light over the water: a short glow just under it. Both meet without a jump at the shore.
       const d = p.y - shoreY;
       const above = clamp(-d / reach, 0, 1);
-      const sy = 0.25 + 0.75 * above;
-      const peak = d < 0 ? shoreY - d * 0.9 : p.y + 12 * st.s * clamp(d / reach, 0, 1);
+      const below = clamp(d / reach, 0, 1);
+      // over the water the glow under a light widens and flattens into a soft shimmer, never a hanging drip
+      const sx = 1 + 1.2 * below;
+      const sy = 0.25 + 0.75 * above - 0.15 * below;
+      const peak = d < 0 ? shoreY - d * 0.9 : p.y + 12 * st.s * below;
       const r = reflEls[i];
       const top = peak - r.hh * 2 * 0.1 * sy;
-      place(r, p.x, top, 1, sy, look.refl * (0.6 + 0.4 * above) * (0.65 + 0.35 * p.glow));
+      place(r, p.x, top, sx, sy, look.refl * (0.6 + 0.4 * above - 0.2 * below) * (0.65 + 0.35 * p.glow));
     });
   }
 

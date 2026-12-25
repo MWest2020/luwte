@@ -1,4 +1,5 @@
-// Licht's model: a few soft lights over a far shore at dusk. A hand held on the screen draws the lights slowly to it,
+// Licht's model: a few soft lights over a far shore at dusk. A hand held on the screen draws the few lights nearest it
+// (the nearest four, five with "meer"; at least two for every hand, also when several hands are down) slowly to it,
 // where they settle in a loose cluster round it and glow a little warmer; let go, and they stay a moment and then
 // drift slowly back to their own place over the shore and rest there (the scene sleeps). A switch press draws them
 // to the scanned place for a while. The idea (lights that gather to a held hand) comes from Bazibo's Rusttafel
@@ -9,6 +10,9 @@
 // near a hand only glow warmer where they are.
 
 export const LIGHTS = Object.freeze({ weinig: 7, meer: 11 });
+export const COME = Object.freeze({ weinig: 4, meer: 5 }); // how many lights come to one hand
+export const FLOOR = 2; // every hand gets at least this many
+export const MAX_SPEED = 200; // CSS px a second at speed 1: no light ever rushes
 export const GATHER = 0.55; // per second at speed 1: how fast a light closes on its place by a hand (a few seconds)
 export const HOME = 0.3; // per second at speed 1: the slower way back
 export const HOME_MIN_SPEED = 0.5; // the way home keeps this pace while the session fades (no light left half-way)
@@ -27,14 +31,52 @@ const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 export function createLights(homes, busy = 'weinig', reach = Infinity, spread = 26) {
   const n = LIGHTS[busy] || LIGHTS.weinig;
   const lights = homes.slice(0, n).map(([x, y, s]) => ({ x, y, home: { x, y }, s, glow: 0, owner: null, place: -1, go: 1 }));
-  return { lights, t: 0, reach, spread, faint: false };
+  return { lights, t: 0, reach, spread, come: COME[busy] || COME.weinig, faint: false };
+}
+
+/**
+ * Which hand each light follows: a light comes to a hand when it is among that hand's `come` nearest lights (by where
+ * the lights live, so the choice holds still while the hands do) and no other such hand is nearer; then every hand with
+ * fewer than FLOOR lights takes its nearest free lights, or else from the hand with the most. Returns light -> hand.
+ */
+export function assign(l, hands) {
+  const owner = new Map();
+  if (!hands.length) return owner;
+  const dist = (p, h) => Math.hypot(h.x - p.home.x, h.y - p.home.y);
+  const near = hands.map((h) =>
+    l.lights
+      .filter((p) => dist(p, h) < l.reach)
+      .sort((a, b) => dist(a, h) - dist(b, h))
+      .slice(0, l.come),
+  );
+  for (const p of l.lights) {
+    let best = null;
+    hands.forEach((h, i) => {
+      if (near[i].includes(p) && (!best || dist(p, h) < dist(p, best))) best = h;
+    });
+    if (best) owner.set(p, best);
+  }
+  for (const h of hands) {
+    const mine = () => l.lights.filter((p) => owner.get(p) === h).length;
+    const byNear = [...l.lights].filter((p) => dist(p, h) < l.reach).sort((a, b) => dist(a, h) - dist(b, h));
+    for (const p of byNear) {
+      if (mine() >= FLOOR) break;
+      if (!owner.has(p)) owner.set(p, h);
+    }
+    for (const p of byNear) {
+      if (mine() >= FLOOR) break;
+      const other = owner.get(p);
+      if (other === h) continue;
+      if (l.lights.filter((q) => owner.get(q) === other).length > FLOOR) owner.set(p, h);
+    }
+  }
+  return owner;
 }
 
 /**
  * One step. `hands`: [{ id, x, y }] (held hands and lingering touches or switch pulls); `motion`: { reduced, speed }.
- * Each light follows the hand it already follows while that hand stays, else the nearest hand within `reach`, and
- * keeps its place round that hand while it stays (a light joining or leaving never shuffles the others). Returns
- * whether anything still changes.
+ * Each light keeps its place round its hand while it stays with it (a light joining or leaving never shuffles the
+ * others). Returns whether anything still changes.
  */
 export function lightsStep(l, dt, hands, motion = { reduced: false, speed: 1 }) {
   const still = motion.reduced || l.faint;
@@ -42,20 +84,9 @@ export function lightsStep(l, dt, hands, motion = { reduced: false, speed: 1 }) 
   l.t += dt * sp;
   const byId = new Map(hands.map((h) => [h.id, h]));
   let busy = false;
-  // who follows whom
+  const owners = assign(l, hands);
   for (const p of l.lights) {
-    let h = p.owner !== null ? byId.get(p.owner) : null;
-    if (!h) {
-      h = null;
-      let best = l.reach;
-      for (const q of hands) {
-        const d = Math.hypot(q.x - p.x, q.y - p.y);
-        if (d < best) {
-          best = d;
-          h = q;
-        }
-      }
-    }
+    const h = owners.get(p);
     const id = h ? h.id : null;
     if (id !== p.owner) {
       p.owner = id;
@@ -95,8 +126,16 @@ export function lightsStep(l, dt, hands, motion = { reduced: false, speed: 1 }) 
     }
     p.go = Math.min(1, p.go + dt / RAMP);
     const k = ease(rate * p.go * p.go, dt);
-    p.x += (tx - p.x) * k;
-    p.y += (ty - p.y) * k;
+    let mx = (tx - p.x) * k;
+    let my = (ty - p.y) * k;
+    const cap = MAX_SPEED * Math.max(sp, HOME_MIN_SPEED) * dt;
+    const m = Math.hypot(mx, my);
+    if (m > cap) {
+      mx *= cap / m;
+      my *= cap / m;
+    }
+    p.x += mx;
+    p.y += my;
     busy = true;
   }
   return busy;

@@ -92,6 +92,7 @@ function motion() {
 function applyLook() {
   const c = cur();
   document.body.classList.toggle('hc', c.contrast === 'hoog');
+  document.body.classList.toggle('still', S.motionOf(c.motion, prefersReduced()).reduced); // the chooser's glides too
   dim.style.opacity = String(Math.round((1 - c.brightness) * 100) / 100);
   // the scan ring lies above the dimming (its contrast must hold at every brightness) but its light dims with it
   cornerLift = 0.6 + 0.4 * ((c.brightness - S.BRIGHT_MIN) / (1 - S.BRIGHT_MIN));
@@ -789,7 +790,7 @@ function pick(name) {
   audio.unlock();
   guardBack();
   dropPresses(); // a switch press still waiting on the chooser does not act in the scene
-  chooser.close(true);
+  chooser.close(!S.motionOf(cur().motion, prefersReduced()).reduced);
   state = S.setStarted(S.update(state, { scene: name }));
   S.save(store, state);
   session = createSession(cur().session, cur().fade, now());
@@ -798,6 +799,7 @@ function pick(name) {
   useScene(cur().scene);
   setAudio();
   if (cur().access !== 'geen') wakeLock();
+  $('#say').textContent = LABELS[cur().scene].split(':')[0]; // a screen reader hears which scene came
   schedule();
 }
 

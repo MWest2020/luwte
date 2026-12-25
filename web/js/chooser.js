@@ -29,20 +29,27 @@ export function createChooser({ pick, say, paused = () => false, touched = () =>
     if (b) {
       e.preventDefault();
       downOn.set(e.pointerId, b);
+      b.classList.add('pressed'); // the ring shows on the touched tile at once, also for a long press
     }
   });
+  const unpress = (id) => {
+    const b = downOn.get(id);
+    downOn.delete(id);
+    if (b && ![...downOn.values()].includes(b)) b.classList.remove('pressed');
+    return b;
+  };
   window.addEventListener('pointerup', (e) => {
-    const b = downOn.get(e.pointerId);
-    downOn.delete(e.pointerId);
+    const b = unpress(e.pointerId);
     if (b && open_) pick(b.dataset.scene);
   });
-  window.addEventListener('pointercancel', (e) => downOn.delete(e.pointerId));
-  // a click from a pointer was handled on its release; a keyboard's click (detail 0) picks the focused tile
+  window.addEventListener('pointercancel', (e) => unpress(e.pointerId));
+  // a click from a pointer was handled on its release; a keyboard's click (detail 0) picks the focused tile, but only
+  // without switch scanning (there a press goes through the switch's acceptance time and debounce in main.js)
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-scene]');
     if (!b) return;
     e.preventDefault();
-    if (e.detail === 0 && open_) pick(b.dataset.scene);
+    if (e.detail === 0 && open_ && !scan) pick(b.dataset.scene);
   });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -76,6 +83,7 @@ export function createChooser({ pick, say, paused = () => false, touched = () =>
   function open(mode, scene, access, seconds) {
     clearTimeout(fading);
     el.classList.remove('leaving');
+    el.inert = false;
     el.dataset.mode = mode;
     el.hidden = false;
     open_ = true;
@@ -97,31 +105,37 @@ export function createChooser({ pick, say, paused = () => false, touched = () =>
     announce();
   }
 
-  /** Close: at once, or (`fade`) fading out over the scene that now plays under it. */
+  /** Close: at once, or (`fade`) fading out over the scene that now plays under it (the picked ring stays till gone). */
   function close(fade = false) {
     open_ = false;
     clearInterval(timer);
     timer = 0;
     scan = null;
     downOn.clear();
-    ring();
     stage.inert = false;
     stage.removeAttribute('aria-hidden');
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!fade || reduced) {
+    const done = () => {
       el.hidden = true;
-      return;
-    }
-    el.classList.add('leaving');
-    fading = setTimeout(() => {
-      if (open_) return;
-      el.hidden = true;
+      el.inert = false;
       el.classList.remove('leaving');
-    }, FADE_MS);
+      for (const t of tiles) t.classList.remove('pressed');
+      ring();
+    };
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!fade || reduced) return done();
+    el.inert = true; // out of the keyboard's and the screen reader's way while it fades
+    el.classList.add('leaving');
+    fading = setTimeout(() => !open_ && done(), FADE_MS);
   }
 
-  /** A switch press: pick the ringed tile. */
+  /** A switch press: pick the ringed tile; a press on a ring that has come to rest wakes it (the player may look). */
   function act(i = scan?.i) {
+    if (scan?.resting) {
+      scanActed(scan);
+      ring();
+      announce();
+      return;
+    }
     if (scan) scanActed(scan);
     pick(tiles[i ?? 0].dataset.scene);
   }
