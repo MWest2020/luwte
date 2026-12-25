@@ -41,7 +41,7 @@ const LOOK = {
     sky: ['#1A2431', '#2B3547', '#4C4A57', '#77625C'],
     glow: 'rgba(214,172,130,0.22)',
     cloud: 'rgba(150,128,122,0.07)',
-    moon: 'rgba(232,222,198,0.72)', moonGlow: 'rgba(220,210,190,0.06)',
+    moon: 'rgba(232,222,198,0.6)', moonGlow: 'rgba(220,210,190,0.06)',
     shore: '#161D26',
     mist: 'rgba(150,138,136,0.13)',
     water: ['#2A3242', '#202836', '#18202B'],
@@ -180,16 +180,22 @@ export function createLicht() {
     const my = shoreY * 0.24;
     const mr = 15 * clamp(st.s, 0.8, 1.4);
     haze(ctx, mx, my, mr * 5, mr * 5, look.moonGlow);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(mx, my, mr, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = look.moon;
-    ctx.beginPath();
-    ctx.arc(mx, my, mr, 0, Math.PI * 2);
-    ctx.arc(mx - mr * 0.42, my - mr * 0.18, mr * 0.95, 0, Math.PI * 2, true);
-    ctx.fill('evenodd');
-    ctx.restore();
+    // the crescent on its own small canvas: the disc, with the dark part cut away (no hairline round the dark side)
+    const ms = ctx.getTransform().a;
+    const mc = document.createElement('canvas');
+    mc.width = mc.height = Math.ceil(mr * 2.4 * ms);
+    const m2 = mc.getContext('2d');
+    m2.scale(ms, ms);
+    m2.translate(mr * 1.2, mr * 1.2);
+    m2.fillStyle = look.moon;
+    m2.beginPath();
+    m2.arc(0, 0, mr, 0, Math.PI * 2);
+    m2.fill();
+    m2.globalCompositeOperation = 'destination-out';
+    m2.beginPath();
+    m2.arc(-mr * 0.42, -mr * 0.18, mr * 1.02, 0, Math.PI * 2);
+    m2.fill();
+    ctx.drawImage(mc, mx - mr * 1.2, my - mr * 1.2, mr * 2.4, mr * 2.4);
     haze(ctx, w * 0.62, shoreY * 0.56, w * 0.34, 28 * st.s, look.cloud);
     haze(ctx, w * 0.5, shoreY * 0.6, w * 0.22, 20 * st.s, look.cloud);
     haze(ctx, w * 0.22, shoreY * 0.76, w * 0.26, 22 * st.s, look.cloud);

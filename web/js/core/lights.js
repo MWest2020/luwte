@@ -55,6 +55,11 @@ export function assign(l, hands) {
     hands.forEach((h, i) => {
       if (near[i].includes(p) && (!best || dist(p, h) < dist(p, best))) best = h;
     });
+    // a trembling hand on the border of two sets: a light stays with the hand it follows while that hand stays near
+    // where the light joined it (it would else start again and again and never arrive); the FLOOR pass below still
+    // has the last word, so a second hand close by always gets its share
+    const cur = p.owner !== null ? hands.find((h) => h.id === p.owner) : null;
+    if (cur && Math.hypot(cur.x - p.at.x, cur.y - p.at.y) < STAY) best = cur;
     if (best) owner.set(p, best);
   }
   for (const h of hands) {
@@ -87,13 +92,7 @@ export function lightsStep(l, dt, hands, motion = { reduced: false, speed: 1 }) 
   let busy = false;
   const owners = assign(l, hands);
   for (const p of l.lights) {
-    let h = owners.get(p);
-    // a trembling hand on the border of two sets: a light stays with the hand it follows while that hand stays near
-    // where the light joined it (it would else start again and again and never arrive)
-    // (but never at the cost of another hand's FLOOR: two hands side by side both get some)
-    const cur = p.owner !== null ? byId.get(p.owner) : null;
-    const needed = h && [...owners.values()].filter((q) => q === h).length <= FLOOR;
-    if (cur && h !== cur && !needed && Math.hypot(cur.x - p.at.x, cur.y - p.at.y) < STAY) h = cur;
+    const h = owners.get(p);
     const id = h ? h.id : null;
     if (h && id !== p.owner) p.at = { x: h.x, y: h.y };
     if (id !== p.owner) {

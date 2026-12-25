@@ -23,8 +23,12 @@ items:
     title: First playtest with one carer (Ipse de Bruggen), only with Mark's yes
     status: todo
     blocked_by: mark
-  - id: licht
-    title: Third scene Licht; a real switch user tries the scanning
+  - id: scenes-v1
+    title: Scenes Licht and Wind and the picture chooser (every scene findable on a new device, Eerst kiezen per profile; the carer lock unchanged)
+    status: done
+    evidence: "docs/prototype-v1.md (PR #4): 96 Playwright e2e + 46 unit tests green on the agent host; two independent reviews (agy, Opus) at 8 or more on calm, accessibility and look; 57-60 fps at 4x CPU slowing; scan ring contrast >= 4.3:1 on both new scenes"
+  - id: switch-user
+    title: A real switch user tries the scanning (scenes and chooser)
     status: todo
     blocked_by: carer-playtest
   - id: android

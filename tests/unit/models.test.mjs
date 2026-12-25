@@ -154,6 +154,16 @@ test('lights: only the nearest few come to a hand; two hands each get some; the 
   lightsStep(l, 0.05, [a, b], normal);
   const of = (id) => l.lights.filter((p) => p.owner === id).length;
   assert.ok(of('a') >= FLOOR && of('b') >= FLOOR, `a ${of('a')}, b ${of('b')}`);
+  // the same after the first hand has held its lights a while (they stay with it: the floor still wins)
+  for (const [ax, bx] of [[200, 260], [600, 680], [640, 700]]) {
+    const m = createLights(homes, 'weinig', Infinity);
+    const A = { id: 'A', x: ax, y: 650 };
+    for (let i = 0; i < 60; i++) lightsStep(m, 0.05, [A], normal);
+    const B = { id: 'B', x: bx, y: 650 };
+    for (let i = 0; i < 100; i++) lightsStep(m, 0.05, [A, B], normal);
+    const n = (id) => m.lights.filter((p) => p.owner === id).length;
+    assert.ok(n('A') >= FLOOR && n('B') >= FLOOR, `A at ${ax} ${n('A')}, B at ${bx} ${n('B')}`);
+  }
 });
 
 test('lights: never faster than MAX_SPEED', () => {

@@ -34,7 +34,7 @@ Zand, de schakelbediening en het scherm van de begeleider" (default yes). This i
   nothing from another origin, no accounts, no analytics, no tracking. `tests/unit/files.test.mjs` fails on any URL
   to another origin.
 
-Not in v0 (design-v0 asks for them later): the Licht and Wind scenes, the picture chooser, a hovering mouse or
+Not in v0 (design-v0 asks for them later; Licht, Wind and the chooser came in v1, [prototype-v1.md](prototype-v1.md)): the Licht and Wind scenes, the picture chooser, a hovering mouse or
 eye-gaze pointer answering by itself and a dwell setting ("Kijken"), Android Switch Access (the play screen has no
 focusable targets for it to scan; switch interfaces that send keys work), a low-tones-only sound option, warm/cool.
 The device back button closes the carer screen and goes to the pincode when there is one; without a pincode it stays
