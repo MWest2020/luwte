@@ -25,6 +25,19 @@
     <div id="scan" aria-hidden="true" hidden></div>
     <div id="veil" aria-hidden="true"></div>
   </div>
+  <div id="kiezen" hidden data-mode="eerst">
+    <div class="k-head">
+      <p class="wordmark" aria-hidden="true">luwte</p>
+      <h1 id="kiezen-title" tabindex="-1">Kies een scène</h1>
+    </div>
+    <div class="k-tiles" role="group" aria-label="Kies een scène">
+      <button type="button" class="k-tile" data-scene="water" aria-label="Water"><img src="img/water.jpg" alt="" width="300" height="400"><span aria-hidden="true">Water</span></button>
+      <button type="button" class="k-tile" data-scene="zand" aria-label="Zand"><img src="img/zand.jpg" alt="" width="300" height="400"><span aria-hidden="true">Zand</span></button>
+      <button type="button" class="k-tile" data-scene="licht" aria-label="Licht"><img src="img/licht.jpg" alt="" width="300" height="400"><span aria-hidden="true">Licht</span></button>
+      <button type="button" class="k-tile" data-scene="wind" aria-label="Wind"><img src="img/wind.jpg" alt="" width="300" height="400"><span aria-hidden="true">Wind</span></button>
+    </div>
+    <p class="k-hint">Later een andere scène of andere instellingen: houd de hoek rechtsboven 3 seconden vast.</p>
+  </div>
   <div id="corner" aria-hidden="true" data-step="0">
     <svg viewBox="0 0 132 132" width="132" height="132" aria-hidden="true" focusable="false">
       <path class="arm" d="M90,20H112V42" pathLength="1"/>
@@ -153,10 +166,17 @@
         <fieldset class="plain">
           <legend class="lab">Speelt nu en begint de volgende keer met</legend>
           <div class="seg pics" data-key="scene">
-            <label><input type="radio" name="scene" value="water"><span><i class="pic pic-water" aria-hidden="true"></i>Water</span></label>
-            <label><input type="radio" name="scene" value="zand"><span><i class="pic pic-zand" aria-hidden="true"></i>Zand</span></label>
+            <label><input type="radio" name="scene" value="water"><span><img class="pic" src="img/water.jpg" alt="" width="300" height="400">Water</span></label>
+            <label><input type="radio" name="scene" value="zand"><span><img class="pic" src="img/zand.jpg" alt="" width="300" height="400">Zand</span></label>
+            <label><input type="radio" name="scene" value="licht"><span><img class="pic" src="img/licht.jpg" alt="" width="300" height="400">Licht</span></label>
+            <label><input type="radio" name="scene" value="wind"><span><img class="pic" src="img/wind.jpg" alt="" width="300" height="400">Wind</span></label>
           </div>
         </fieldset>
+        <fieldset class="plain">
+          <legend class="lab">Bij het openen van Luwte</legend>
+          <div class="seg" data-key="start"><label><input type="radio" name="start" value="scene"><span>Meteen spelen</span></label><label><input type="radio" name="start" value="kiezen"><span>Eerst kiezen</span></label></div>
+        </fieldset>
+        <button type="button" class="out wide" id="choose-now">Nu laten kiezen<small>de speler kiest met een plaatje</small></button>
       </section>
       <section class="card" aria-labelledby="h-sessie">
         <h2 id="h-sessie">Sessie</h2>

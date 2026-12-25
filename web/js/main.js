@@ -1,5 +1,6 @@
 // Luwte's play screen: the scene, the hands, the switch scanning, the carer corner, the session and its gentle end.
-// The carer screen's controls are in carer.js; the models are pure (settings, session, scan, touch, core/*).
+// The carer screen's controls are in carer.js, the picture chooser in chooser.js; the models are pure (settings,
+// session, scan, touch, core/*).
 import * as S from './settings.js';
 import { createSession, sessionLevel } from './session.js';
 import { createScan, scanTick, scanMove, scanActed } from './scan.js';
@@ -7,7 +8,10 @@ import { handFor, handRadius, centre, PALM } from './touch.js';
 import * as audio from './audio.js';
 import { createWater } from './scenes/water.js';
 import { createZand } from './scenes/zand.js';
+import { createLicht } from './scenes/licht.js';
+import { createWind } from './scenes/wind.js';
 import { createCarer } from './carer.js';
+import { createChooser } from './chooser.js';
 
 const $ = (s) => document.querySelector(s);
 const TEST = new URLSearchParams(location.search).has('test');
@@ -38,8 +42,15 @@ const dim = $('#dim');
 const veil = $('#veil');
 const corner = $('#corner');
 
-const scenes = { water: createWater(), zand: createZand() };
+const scenes = { water: createWater(), zand: createZand(), licht: createLicht(), wind: createWind() };
+const LABELS = {
+  water: 'Water: een vijver in de avond, van boven gezien. Raak het water aan.',
+  zand: 'Zand: geharkt zand rond stenen, van boven gezien. Raak het zand aan.',
+  licht: 'Licht: zachte lichtjes boven een stil meer in de avond. Houd een hand op het scherm.',
+  wind: 'Wind: lang gras in de avond. Veeg over het scherm.',
+};
 let scene = null;
+const chooser = createChooser({ pick, say: (t) => ($('#say').textContent = t) });
 let size = { w: 0, h: 0, dpr: 1 };
 let clockSkip = 0; // test hook: time jumps forward
 const now = () => performance.now() + clockSkip;
@@ -78,8 +89,7 @@ function applyLook() {
   corner.style.opacity = String(Math.round((0.45 + 0.55 * shown) * cornerLift * 100) / 100);
   scanEl.style.setProperty('--lift', String(Math.round((0.55 + 0.45 * ((c.brightness - S.BRIGHT_MIN) / (1 - S.BRIGHT_MIN))) * 100) / 100));
   play.dataset.scene = c.scene;
-  const label = c.scene === 'water' ? 'Water: een vijver in de avond, van boven gezien. Raak het water aan.' : 'Zand: geharkt zand rond stenen, van boven gezien. Raak het zand aan.';
-  stage.setAttribute('aria-label', label);
+  stage.setAttribute('aria-label', LABELS[c.scene] || LABELS.water);
 }
 
 function soundLevel() {
@@ -99,7 +109,7 @@ function setAudio() {
 /** Show a scene. A new one (another scene, contrast, busyness or profile) starts fresh; else the player's sand stays. */
 function useScene(name, fresh = true) {
   const c = cur();
-  const sig = [name, c.contrast, name === 'water' ? c.busy : '', state.device.profile].join('|'); // Zand has no busyness
+  const sig = [name, c.contrast, name === 'zand' ? '' : c.busy, state.device.profile].join('|'); // Zand has no busyness
   if (!fresh && sig === sceneSig && scene) {
     newScan();
     applyLook();
@@ -172,11 +182,14 @@ function placeScan(jump = false) {
 
 function sound(ev) {
   if (!ev) return;
-  // the sand's breath first, the note a moment later (two sounds at the same instant: the calm limiter drops one)
+  // the sand's breath (or the wind's) first, the note a moment later (two sounds at the same instant: the calm limiter
+  // drops one)
   if (ev.shh) audio.shh(ev.shh);
+  if (ev.breeze) audio.breeze(ev.breeze);
   if (ev.note !== undefined) {
-    if (ev.shh) setTimeout(() => audio.calmNote(ev.note, ev.vol ?? 0.5), 90);
-    else audio.calmNote(ev.note, ev.vol ?? 0.5);
+    const note = () => audio.calmNote(ev.note, ev.vol ?? 0.5, ev.dur);
+    if (ev.shh || ev.breeze) setTimeout(note, 90);
+    else note();
   }
 }
 
@@ -199,6 +212,7 @@ stage.addEventListener('pointerdown', (e) => handDown(e));
 /** A touch on the scene (also one on the carer corner: the corner is never a dead patch for a player). */
 function handDown(e) {
   e.preventDefault();
+  if (chooser.isOpen()) return; // the corner over the chooser: the hidden scene does not answer
   audio.unlock();
   setAudio();
   if (!ended()) wakeLock();
@@ -264,8 +278,12 @@ stage.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- switches and keys ----------
 
+/** The ring that switches and keys move now: the chooser's while it is open, else the scene's. */
+const activeScan = () => (chooser.isOpen() ? chooser.scan() : scan);
+
 /** A switch press acts on zone i (the zone the ring was on when the press began). */
 function switchAct(i = scan?.i) {
+  if (chooser.isOpen()) return chooser.act(i);
   if (!scan) return;
   audio.unlock();
   setAudio();
@@ -288,6 +306,7 @@ function switchAct(i = scan?.i) {
 }
 
 function switchMove(d) {
+  if (chooser.isOpen()) return chooser.move(d);
   if (!scan) return;
   if (ended()) return switchAct(scan.i); // after the end: the same faint answer as any press
   wakeLock();
@@ -323,7 +342,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   const c = cur();
-  if (c.access === 'geen' || !scan) return;
+  const ring = activeScan();
+  if (c.access === 'geen' || !ring) return;
   let which = null;
   if (c.access === 'schakelaar') which = S.isKey(e, c.key1) ? 'key1' : null;
   else if (c.access === 'twee') which = S.isKey(e, c.key1) ? 'key1' : S.isKey(e, c.key2) ? 'key2' : null;
@@ -337,9 +357,9 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return; // a held switch is one press
   guardBack();
   if (which === 'next' || which === 'prev') return switchMove(which === 'next' ? 1 : -1);
-  const zone = scan.i; // the zone the player pressed on, even if the ring moves on while the press is accepted
+  const zone = ring.i; // the zone the player pressed on, even if the ring moves on while the press is accepted
   const run = () => {
-    if (scan) scan.held = false;
+    ring.held = false;
     const t = now();
     if (t - lastSwitch[which] < c.debounce * 1000) return; // a bounce or a tremor
     lastSwitch[which] = t;
@@ -348,7 +368,7 @@ window.addEventListener('keydown', (e) => {
   };
   const ms = (c.access === 'toetsenbord' ? 0 : c.accept) * 1000;
   if (!ms) return run();
-  scan.held = true; // the ring waits while the switch is down
+  ring.held = true; // the ring waits while the switch is down
   clearTimeout(accepting.get(e.code || e.key));
   accepting.set(
     e.code || e.key,
@@ -365,7 +385,8 @@ window.addEventListener('keyup', (e) => {
   if (t) {
     clearTimeout(t);
     accepting.delete(e.code || e.key);
-    if (scan) scan.held = false;
+    const ring = activeScan();
+    if (ring) ring.held = false;
   }
 });
 
@@ -560,6 +581,10 @@ const carer = createCarer({
   },
   now,
   resume: () => backToPlay(),
+  choose: () => {
+    backToPlay();
+    showChooser('speler');
+  },
 });
 
 function armCarerIdle() {
@@ -592,6 +617,14 @@ function applied(what) {
 function backToPlay() {
   clearTimeout(pinIdle);
   clearTimeout(carerIdle);
+  // from the carer screen over the chooser: the carer has chosen, play starts (from the pincode's Terug: the chooser stays)
+  if (!carerEl.hidden && chooser.isOpen()) {
+    chooser.close();
+    state = S.setStarted(state);
+    S.save(store, state);
+    session = createSession(cur().session, cur().fade, now());
+    shown = 1;
+  }
   lock.hidden = true;
   carerEl.hidden = true;
   play.inert = false;
@@ -605,7 +638,7 @@ function backToPlay() {
 // ---------- the loop ----------
 
 const visible = () => document.visibilityState !== 'hidden';
-const running = () => carerShut() && visible();
+const running = () => carerShut() && visible() && !chooser.isOpen();
 
 function stopLoop() {
   if (raf) cancelAnimationFrame(raf);
@@ -716,11 +749,39 @@ if ('serviceWorker' in navigator && !TEST && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+// ---------- the picture chooser ----------
+
+/** Open the chooser: "eerst" (a new device, for the carer) or "speler" (pictures only). The scene behind sleeps. */
+function showChooser(mode) {
+  letGo();
+  stopLoop();
+  const c = cur();
+  chooser.open(mode, c.scene, c.access, c.scanSeconds);
+}
+
+/** A tile picked (a touch, a click, a switch): that scene fills the screen and a session starts. */
+function pick(name) {
+  if (!chooser.isOpen() || !carerShut()) return;
+  audio.unlock();
+  guardBack();
+  chooser.close();
+  state = S.setStarted(S.update(state, { scene: name }));
+  S.save(store, state);
+  session = createSession(cur().session, cur().fade, now());
+  shown = 1;
+  applyLook();
+  useScene(cur().scene);
+  setAudio();
+  if (cur().access !== 'geen') wakeLock();
+  schedule();
+}
+
 // Start. Nothing here waits for a gesture, for sound or for storage; if a scene fails to draw, the still dusk picture
 // stays and the carer gets a short note (index.html #boot-note), never a blank screen.
 try {
   applyLook();
   useScene(cur().scene);
+  if (S.opensChooser(state)) showChooser(state.device.started ? 'speler' : 'eerst');
   document.documentElement.dataset.ready = '1';
 } catch (err) {
   document.documentElement.dataset.boot = 'failed';
@@ -742,6 +803,7 @@ if (TEST) {
       session: { ...sessionLevel(session, now()), shown },
       carer: !carerEl.hidden,
       lock: !lock.hidden,
+      chooser: chooser.isOpen(),
       scene_: scene.state(),
       settings: cur(),
       device: state.device,

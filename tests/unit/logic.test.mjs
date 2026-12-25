@@ -147,3 +147,22 @@ test('settings: the two switches never share a key; Android space and enter matc
   assert.equal(S.current(S.update(st, { accept: 0.3 })).accept, 0.3);
   assert.equal(S.current(S.update(st, { accept: 5 })).accept, 0);
 });
+
+test('settings: four scenes; what the app opens with; a new device opens on the chooser until a scene is chosen', () => {
+  assert.deepEqual([...S.SCENES], ['water', 'zand', 'licht', 'wind']);
+  const fresh = S.cleanState({});
+  assert.equal(fresh.device.started, false);
+  assert.equal(S.opensChooser(fresh), true, 'a new device: the chooser, so every scene is seen');
+  const started = S.setStarted(fresh);
+  assert.equal(S.opensChooser(started), false, 'then straight into the scene');
+  assert.equal(S.opensChooser(S.update(started, { start: 'kiezen' })), true, 'unless the profile asks for the chooser');
+  assert.equal(S.cleanProfile({ start: 'menu' }).start, 'scene');
+  assert.equal(S.cleanProfile({ scene: 'wind' }).scene, 'wind');
+  assert.equal(S.cleanState({ device: { started: 'yes' } }).device.started, false, 'only a real true counts');
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  S.save(store, S.update(started, { scene: 'licht' }));
+  const back = S.load(store);
+  assert.equal(back.device.started, true);
+  assert.equal(S.current(back).scene, 'licht');
+});

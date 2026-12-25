@@ -1,6 +1,7 @@
 // The carer's settings, kept on this device only (localStorage; nothing leaves the device). Two levels:
-// - the device: which profile is in use and the optional 4-digit pincode for the carer screen (one pincode for the
-//   device, not per profile: the mockups' open point);
+// - the device: which profile is in use, the optional 4-digit pincode for the carer screen (one pincode for the
+//   device, not per profile: the mockups' open point) and whether a scene was ever chosen on it (until then the app
+//   opens on the picture chooser, so a carer sees every scene);
 // - per profile (four anonymous profiles, a symbol each, no names): every sensory and access setting and the scene.
 // Every value read back is checked and clamped, so a damaged or old store never breaks the play screen. Pure apart
 // from the `storage` passed in; tests/unit/logic.test.mjs.
@@ -9,7 +10,9 @@ import { LENGTHS, FADES } from './session.js';
 
 export const KEY = 'luwte.v1';
 export const PROFILES = Object.freeze(['maan', 'blad', 'golf', 'steen']);
-export const SCENES = Object.freeze(['water', 'zand']);
+export const SCENES = Object.freeze(['water', 'zand', 'licht', 'wind']);
+/** What the app opens with: straight into the profile's scene, or the picture chooser first (the player picks). */
+export const STARTS = Object.freeze(['scene', 'kiezen']);
 export const ACCESS = Object.freeze(['geen', 'schakelaar', 'twee', 'toetsenbord']);
 export const CONTRASTS = Object.freeze(['normaal', 'hoog']);
 export const MOTIONS = Object.freeze(['stil', 'langzaam', 'normaal']);
@@ -23,6 +26,7 @@ export const MODIFIER_KEYS = Object.freeze(['Shift', 'Control', 'Alt', 'Meta', '
 /** The calm end: soft, dimmed, slow, few things; contrast starts at normal (low vision; design-v0 principle 6). */
 export const DEFAULTS = Object.freeze({
   scene: 'water',
+  start: 'scene',
   sound: true,
   volume: 0.4,
   brightness: 0.85,
@@ -52,6 +56,7 @@ export function cleanProfile(p = {}) {
   const d = DEFAULTS;
   return {
     scene: pick(p.scene, SCENES, d.scene),
+    start: pick(p.start, STARTS, d.start),
     sound: typeof p.sound === 'boolean' ? p.sound : d.sound,
     volume: num(p.volume, 0, 1, d.volume),
     brightness: num(p.brightness, BRIGHT_MIN, 1, d.brightness),
@@ -86,11 +91,11 @@ export function isKey(e, k) {
 
 const pinOk = (p) => (typeof p === 'string' && /^\d{4}$/.test(p) ? p : '');
 
-/** The whole store: { device: { profile, pin }, profiles: { maan: {...}, ... } }. */
+/** The whole store: { device: { profile, pin, started }, profiles: { maan: {...}, ... } }. */
 export function cleanState(s = {}) {
   const profiles = {};
   for (const id of PROFILES) profiles[id] = cleanProfile(s.profiles?.[id]);
-  return { device: { profile: pick(s.device?.profile, PROFILES, PROFILES[0]), pin: pinOk(s.device?.pin) }, profiles };
+  return { device: { profile: pick(s.device?.profile, PROFILES, PROFILES[0]), pin: pinOk(s.device?.pin), started: s.device?.started === true }, profiles };
 }
 
 export function load(storage) {
@@ -128,6 +133,14 @@ export function useProfile(state, id) {
 export function setPin(state, pin) {
   return { ...state, device: { ...state.device, pin: pinOk(pin) } };
 }
+
+/** A scene was chosen on this device (the first-run chooser is done). */
+export function setStarted(state) {
+  return { ...state, device: { ...state.device, started: true } };
+}
+
+/** Whether the app opens on the picture chooser: on a new device, or when the profile asks for it. */
+export const opensChooser = (state) => !state.device.started || current(state).start === 'kiezen';
 
 export const pinMatches = (state, typed) => !state.device.pin || state.device.pin === String(typed);
 

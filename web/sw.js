@@ -6,7 +6,7 @@
 // - Cloudflare Access's own paths (/cdn-cgi/) are never touched, and a redirect (an expired Access session) is passed
 //   on as it is, so the browser can follow it to the login.
 // - VERSION changes with every release that changes a file (tests/unit/files.test.mjs checks the list).
-const VERSION = 'luwte-v0.2.0';
+const VERSION = 'luwte-v0.3.0';
 const FILES = [
   './',
   'app.css',
@@ -14,6 +14,7 @@ const FILES = [
   'icon.svg',
   'js/main.js',
   'js/carer.js',
+  'js/chooser.js',
   'js/settings.js',
   'js/session.js',
   'js/scan.js',
@@ -22,9 +23,17 @@ const FILES = [
   'js/audio.js',
   'js/core/pond.js',
   'js/core/tray.js',
+  'js/core/lights.js',
+  'js/core/grass.js',
   'js/scenes/stage.js',
   'js/scenes/water.js',
   'js/scenes/zand.js',
+  'js/scenes/licht.js',
+  'js/scenes/wind.js',
+  'img/water.jpg',
+  'img/zand.jpg',
+  'img/licht.jpg',
+  'img/wind.jpg',
 ];
 
 self.addEventListener('install', (e) => {

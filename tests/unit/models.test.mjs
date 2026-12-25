@@ -89,3 +89,154 @@ test('stage: cover scaling maps both ways; zones stay on screen', () => {
   const z = onScreen({ x: 5, y: 5, r: 80 }, 1000, 700);
   assert.ok(z.x - z.r >= 0 && z.y - z.r >= 0);
 });
+
+// ---------- Licht ----------
+import { createLights, lightsStep, gathered, meanGlow, LIGHTS, GLOW_UP } from '../../web/js/core/lights.js';
+import { createGrass, gust, brush, grassStep, maxBend, tipOf, MAX_GUSTS, MAX_BEND } from '../../web/js/core/grass.js';
+
+const homes = Array.from({ length: 11 }, (_, k) => [100 + k * 100, 400 + (k % 3) * 10, 1]);
+const normal = { reduced: false, speed: 1 };
+
+test('lights: busyness sets how many; a held hand gathers the near ones, slowly, and they glow', () => {
+  assert.equal(createLights(homes, 'weinig').lights.length, LIGHTS.weinig);
+  assert.equal(createLights(homes, 'meer').lights.length, LIGHTS.meer);
+  const l = createLights(homes, 'weinig', 300);
+  const hand = { id: 1, x: 300, y: 650 };
+  const p = l.lights[2]; // home at (300, 400): within reach
+  const far = l.lights[6]; // home at (700, 400): out of reach
+  lightsStep(l, 0.05, [hand], normal);
+  const d1 = Math.hypot(p.x - hand.x, p.y - hand.y);
+  assert.ok(d1 > 200, 'not there at once: it travels');
+  for (let i = 0; i < 200; i++) lightsStep(l, 0.05, [hand], normal);
+  assert.ok(Math.hypot(p.x - hand.x, p.y - hand.y) < 90, 'settled round the hand');
+  assert.ok(Math.abs(far.x - 700) < 10 && Math.abs(far.y - 400) < 10, 'a far light stays home');
+  assert.ok(p.glow > 0.99 && far.glow === 0);
+  assert.ok(gathered(l) >= 2 && gathered(l) < l.lights.length);
+});
+
+test('lights: let go, they drift back home and their glow fades, never faster than GLOW_DOWN', () => {
+  const l = createLights(homes, 'weinig', 300);
+  const hand = { id: 1, x: 300, y: 650 };
+  for (let i = 0; i < 200; i++) lightsStep(l, 0.05, [hand], normal);
+  const g0 = meanGlow(l);
+  lightsStep(l, 0.1, [], normal);
+  assert.ok(g0 - meanGlow(l) <= 0.031, 'a slow fade');
+  for (let i = 0; i < 600; i++) lightsStep(l, 0.05, [], normal);
+  for (const p of l.lights) assert.ok(Math.hypot(p.x - p.home.x, p.y - p.home.y) < 8);
+  assert.equal(gathered(l), 0);
+  assert.equal(meanGlow(l), 0);
+});
+
+test('lights: glow rises no faster than GLOW_UP a second (no flash), also for a big step', () => {
+  const l = createLights(homes, 'weinig', 300);
+  lightsStep(l, 0.1, [{ id: 1, x: 300, y: 420 }], normal);
+  assert.ok(l.lights[2].glow <= GLOW_UP * 0.1 + 1e-9);
+});
+
+test('lights: reduced motion and after the end nothing travels; near lights still warm', () => {
+  for (const [motion, faint] of [[still, false], [normal, true]]) {
+    const l = createLights(homes, 'weinig', 300);
+    l.faint = faint;
+    const before = l.lights.map((p) => [p.x, p.y]);
+    for (let i = 0; i < 100; i++) lightsStep(l, 0.05, [{ id: 1, x: 300, y: 600 }], motion);
+    assert.deepEqual(l.lights.map((p) => [p.x, p.y]), before);
+    assert.ok(l.lights[2].glow > 0.4 && l.lights[2].glow <= 1);
+    if (faint) assert.ok(l.lights[2].glow < 0.5, 'after the end only faintly');
+  }
+});
+
+test('lights: a light keeps to its hand while that hand stays, even when another hand is nearer', () => {
+  const l = createLights(homes, 'weinig', 300);
+  const a = { id: 'a', x: 300, y: 600 };
+  for (let i = 0; i < 100; i++) lightsStep(l, 0.05, [a], normal);
+  const owner = l.lights[2].owner;
+  assert.equal(owner, 'a');
+  for (let i = 0; i < 10; i++) lightsStep(l, 0.05, [a, { id: 'b', x: l.lights[2].x + 5, y: l.lights[2].y }], normal);
+  assert.equal(l.lights[2].owner, 'a');
+});
+
+// ---------- Wind ----------
+
+const field = () =>
+  createGrass(
+    Array.from({ length: 30 }, (_, k) => ({ x: k * 40, y: 800, len: 300, w: 18, lean: 0, seed: 0, row: 1 })),
+    150,
+  );
+
+test('grass: still at the start, so the scene can sleep', () => {
+  const g = field();
+  assert.equal(grassStep(g, 0.016, normal), false);
+  assert.equal(maxBend(g), 0);
+});
+
+test('grass: a gust bends the blades it passes, travels, fades and the grass comes to rest', () => {
+  const g = field();
+  gust(g, 200, 650, 1, 1);
+  let first = null;
+  let t = 0;
+  let farBent = false;
+  while (grassStep(g, 0.016, normal) && t < 30) {
+    t += 0.016;
+    if (first === null && Math.abs(g.blades[5].bend) > 0.01) first = t;
+    if (Math.abs(g.blades[12].bend) > 0.01) farBent = true;
+  }
+  assert.ok(first !== null && first < 0.5, 'the blade at the gust bends at once');
+  assert.ok(farBent, 'the gust travels on and bends blades further along');
+  assert.ok(g.blades[5].bend === 0 || Math.abs(g.blades[5].bend) < 0.01);
+  assert.ok(t < 20, 'comes to rest');
+  assert.equal(maxBend(g), 0);
+});
+
+test('grass: a gust to the right bends to the right; a touch sends one both ways', () => {
+  const g = field();
+  gust(g, 600, 650, 1, 1);
+  for (let i = 0; i < 20; i++) grassStep(g, 0.016, normal);
+  assert.ok(g.blades[16].bend > 0);
+  const h = field();
+  gust(h, 600, 650, 0, 1);
+  assert.equal(h.gusts.length, 2);
+  for (let i = 0; i < 40; i++) grassStep(h, 0.016, normal);
+  assert.ok(h.blades[12].bend < 0 && h.blades[18].bend > 0);
+});
+
+test('grass: never folds over, and at most MAX_GUSTS gusts at once', () => {
+  const g = field();
+  for (let i = 0; i < 40; i++) {
+    gust(g, 600, 650, 1, 1);
+    brush(g, 600, 650, 40);
+    grassStep(g, 0.05, normal);
+    assert.ok(maxBend(g) <= MAX_BEND + 1e-9);
+  }
+  assert.ok(g.gusts.length <= MAX_GUSTS);
+});
+
+test('grass: a hand drawn through bends the blades near it along its way', () => {
+  const g = field();
+  brush(g, 400, 650, -30);
+  for (let i = 0; i < 10; i++) grassStep(g, 0.016, normal);
+  assert.ok(g.blades[10].bend < 0);
+  assert.equal(g.blades[29].bend, 0, 'far blades are untouched');
+});
+
+test('grass: reduced motion: nothing bends and no gust travels; the blades near a touch catch light and lose it', () => {
+  const g = field();
+  gust(g, 400, 650, 0, 1);
+  brush(g, 400, 650, 30, true);
+  let lit = 0;
+  for (let i = 0; i < 30; i++) {
+    grassStep(g, 0.05, still);
+    lit = Math.max(lit, g.blades[10].lit);
+    assert.equal(maxBend(g), 0);
+  }
+  assert.ok(lit > 0.2);
+  assert.equal(g.blades[29].lit, 0);
+  for (let i = 0; i < 200; i++) grassStep(g, 0.05, still);
+  assert.equal(g.blades[10].lit, 0);
+  assert.equal(grassStep(g, 0.05, still), false);
+});
+
+test('grass: a blade bent over has its tip to that side and a little lower', () => {
+  const b = { x: 100, y: 800, len: 300, lean: 0, bend: 0.5 };
+  const t = tipOf(b);
+  assert.ok(t.x > 200 && t.y > 500);
+});

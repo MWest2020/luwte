@@ -16,6 +16,8 @@ body {
 /* The first paint, before any script: the dusk water as a still picture (never a blank or black screen). */
 #play { background: radial-gradient(ellipse at 72% 20%, rgba(214, 172, 130, 0.3), transparent 60%), linear-gradient(135deg, #27404E, #34525F 55%, #2C4754); }
 #play[data-scene="zand"] { background: #d6c8ab; }
+#play[data-scene="licht"] { background: linear-gradient(#1A2431, #2B3547 30%, #77625C 58%, #2A3242 59%, #18202B); }
+#play[data-scene="wind"] { background: linear-gradient(#1B2532, #544F5A 50%, #866F5F 58%, #2B342C 59%, #1F261F); }
 /* Only if the app did not start within 4 s (or failed): a short note for the carer, top left, never in normal play. */
 .boot-note { position: fixed; left: 16px; top: 16px; right: 140px; z-index: 20; margin: 0; padding: 12px 16px; border-radius: 12px; background: #F4F0E7; color: #1F2A30; font: 16px/1.35 system-ui, sans-serif; opacity: 0; visibility: hidden; animation: bootNote 0.4s ease-out 4s forwards; }
 html[data-ready="1"] .boot-note { display: none; }
@@ -54,8 +56,9 @@ html[data-boot="failed"] .boot-note { animation-delay: 0s; }
 @keyframes ringIn { from { opacity: 0; } }
 /* resting (two idle rounds, until the next press): the same ring, its light and bloom at half; nothing moves */
 #scan.resting { --q: 0.6; --g: 0.5; animation: none; }
-/* on dark water the light band carries the contrast by itself: a thinner band, a small halo, no shadow edge to speak of */
-#play[data-scene="water"] #scan {
+/* on dark water (and the dark dusk of Licht and Wind) the light band carries the contrast by itself: a thinner band, a
+   small halo, no shadow edge to speak of */
+#play:not([data-scene="zand"]) #scan {
   --band: 5px;
   border-color: rgba(255, 243, 214, calc(0.32 + 0.58 * var(--a)));
   background: none;
@@ -75,7 +78,7 @@ body.hc #scan {
     inset 0 0 0 var(--edge) #2A2011,
     inset 0 0 6px calc(var(--edge) + 1px) rgba(42, 32, 17, 0.4);
 }
-body.hc #play[data-scene="water"] #scan {
+body.hc #play:not([data-scene="zand"]) #scan {
   --band: 7px;
   border-color: rgba(255, 246, 224, calc(0.5 + 0.5 * var(--a)));
   box-shadow:
@@ -101,6 +104,35 @@ body.hc #corner:not([data-step="0"]) .grow, body.hc #corner:not([data-step="0"])
 #corner[data-step="1"] .grow { stroke-dasharray: 0.4 1; }
 #corner[data-step="2"] .grow { stroke-dasharray: 0.7 1; }
 #corner[data-step="3"] .grow { stroke-dasharray: 1 1; }
+
+/* The picture chooser: four large tiles on the dusk, one per scene (mockup 03-kiezen). For the carer on a new device
+   ("eerst") a title, a name under each picture and one line on the corner; for the player ("speler") pictures only.
+   Its ring (a switch or a keyboard, or focus) is the scenes' ring of light round the tile. */
+#kiezen { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; padding: 28px 40px 24px; background: linear-gradient(170deg, #26313B, #34333B); color: #EFE8DA; overflow: hidden; }
+#kiezen .wordmark { color: #B9B2A4; text-align: center; }
+#kiezen h1 { margin: 6px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.005em; text-align: center; }
+#kiezen h1:focus { outline: none; }
+.k-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; width: min(100%, 1160px); }
+.k-tile { position: relative; display: grid; gap: 12px; justify-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.k-tile img { display: block; width: 100%; height: auto; max-height: calc(100vh - 230px); aspect-ratio: 3 / 4; object-fit: cover; border-radius: 26px; box-shadow: 0 0 0 1.5px rgba(255, 244, 220, .24), 0 10px 26px rgba(8, 12, 16, .35); }
+.k-tile span { font-size: 17px; font-weight: 600; color: #E2DACB; }
+.k-tile:focus { outline: none; }
+.k-tile.on img, .k-tile:focus-visible img { box-shadow: 0 0 0 5px #FFFAEC, 0 0 0 7px rgba(40, 32, 20, .7), 0 0 26px 9px rgba(255, 243, 208, .42); }
+.k-tile.on.resting img { box-shadow: 0 0 0 4px rgba(255, 250, 236, .8), 0 0 0 6px rgba(40, 32, 20, .6), 0 0 14px 4px rgba(255, 243, 208, .2); }
+.k-tile:active img { filter: brightness(1.06); }
+.k-hint { margin: 0; max-width: 640px; text-align: center; font-size: 15.5px; line-height: 1.35; color: #CFC7B8; }
+#kiezen[data-mode="speler"] .k-head, #kiezen[data-mode="speler"] .k-hint, #kiezen[data-mode="speler"] .k-tile span { visibility: hidden; }
+#kiezen[data-mode="speler"] .k-tile img { max-height: calc(100vh - 150px); }
+body.hc .k-tile img { box-shadow: 0 0 0 2.5px rgba(255, 244, 220, .7), 0 10px 26px rgba(8, 12, 16, .35); }
+@media (orientation: portrait), (max-width: 760px) {
+  #kiezen { padding: 22px 20px 20px; }
+  .k-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; width: min(100%, 560px); }
+  .k-tile { gap: 6px; }
+  .k-tile img { max-height: calc((100vh - 250px) / 2); border-radius: 20px; }
+  #kiezen[data-mode="speler"] .k-tile img { max-height: calc((100vh - 120px) / 2); }
+  .k-tile span { font-size: 16px; }
+  .k-hint { font-size: 14.5px; }
+}
 
 /* ---------- sheets: the pincode and the carer screen ---------- */
 :root {
@@ -183,12 +215,13 @@ fieldset.row > legend.rl { float: left; }
 .seg input:focus-visible + span, .opts input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* (a fieldset paints from the middle of its legend, so the dividing line is the legend's own) */
 .keys fieldset .lab { width: 100%; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.seg.pics { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 .seg.pics span { min-height: 104px; gap: 8px; padding: 10px 8px; align-content: center; }
-/* the two scenes as small quiet pictures: the pond at dusk with one lily pad, raked sand round a stone */
-.pic { display: block; width: 84px; height: 54px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(31, 42, 48, 0.18); }
+/* the four scenes as small pictures, the same as on the chooser */
+.pic { display: block; width: 100px; height: 64px; object-fit: cover; border-radius: 9px; box-shadow: 0 0 0 1px rgba(31, 42, 48, 0.18); }
 .seg input:checked + span .pic { box-shadow: 0 0 0 2px rgba(246, 241, 230, 0.82); }
-.pic-water { background: radial-gradient(circle at 30% 68%, #5E6F53 0 8px, #4E5F47 8.5px 10px, transparent 10.5px), radial-gradient(circle at 78% 20%, rgba(214, 172, 130, .55), transparent 60%), linear-gradient(135deg, #27404E, #34525F); }
-.pic-zand { background: radial-gradient(circle at 56% 52%, #6E726B 0 7px, rgba(74, 58, 30, .35) 7.5px 8.5px, transparent 9px), repeating-radial-gradient(circle at 56% 52%, #D9CCB0 0 8px, #CBBD9E 9.5px 10.5px, #D9CCB0 12px); }
+.out.wide { width: 100%; margin-top: 14px; display: grid; place-items: center; padding: 8px 12px; line-height: 1.2; }
+.out.wide small { font-size: 13.5px; font-weight: 400; color: var(--sub); }
 .opts { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 8px; }
 .opts label { display: flex; }
 .opts span { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 60px; padding: 8px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--mute); font-size: 15.5px; line-height: 1.2; }
