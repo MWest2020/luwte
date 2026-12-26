@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as S from '../../web/js/settings.js';
 import { createSession, sessionLevel, extend, finishNow, minutesLeft, MIN_FADE } from '../../web/js/session.js';
 import { createScan, scanTick, scanMove, scanActed, clampScan, SCAN_MIN, SCAN_MAX } from '../../web/js/scan.js';
-import { handFor, handRadius, centre } from '../../web/js/touch.js';
+import { placeTouch, handRadius, centre, FINGER_GAP, MAX_TOUCHES } from '../../web/js/touch.js';
 import { ratio, over } from '../../web/js/contrast.js';
 
 const mem = () => {
@@ -105,13 +105,81 @@ test('scan: moves by itself at the set pace, wraps, waits after an action', () =
   assert.equal(clampScan('x'), 3);
 });
 
-test('touch: fingers close together are one hand', () => {
+const held = (id, pts, big = false) => ({ id, big, x: pts[0][0], y: pts[0][1], pts: new Map(pts.map(([x, y], i) => [id * 100 + i, { x, y }])) });
+
+test('touch: every finger is its own touch, a palm or a fist is one hand', () => {
   const R = handRadius(1280, 800);
   assert.ok(R >= 90 && R <= 170);
-  const hands = new Map([[1, { id: 1, x: 300, y: 300 }]]);
-  assert.equal(handFor(hands, 340, 330, R), 1);
-  assert.equal(handFor(hands, 800, 300, R), null);
+  const opts = { radius: R, max: MAX_TOUCHES.weinig };
+  // nothing held: a new touch
+  assert.deepEqual(placeTouch([], 300, 300, false, opts), { join: null, absorb: [] });
+  // a second finger beside the first (fingertips side by side are further apart than FINGER_GAP): its own touch
+  const one = [held(1, [[300, 300]])];
+  assert.equal(placeTouch(one, 300 + 80, 300, false, opts).join, null);
+  assert.equal(placeTouch(one, 300 + FINGER_GAP + 1, 300, false, opts).join, null);
+  // closer than a fingertip: the same contact
+  assert.equal(placeTouch(one, 300 + FINGER_GAP - 4, 300, false, opts).join, 1);
+  // a resting palm takes every touch within its reach (one gentle touch), not one further away
+  const palm = [held(1, [[300, 300]], true)];
+  assert.equal(placeTouch(palm, 300 + R - 5, 300, false, opts).join, 1);
+  assert.equal(placeTouch(palm, 300 + R + 30, 300, false, opts).join, null);
+  // a palm landing over fingers already down takes them in; a finger far away goes on by itself
+  const fingers = [held(1, [[300, 300]]), held(2, [[390, 300]]), held(3, [[1000, 500]])];
+  assert.deepEqual(placeTouch(fingers, 340, 330, true, opts), { join: 1, absorb: [2] });
+  // a palm far from every finger: a hand of its own
+  assert.deepEqual(placeTouch(fingers, 640, 700, true, opts), { join: null, absorb: [] });
+  // Drukte: at most MAX_TOUCHES answer at once; one more is part of the nearest
+  const five = [0, 1, 2, 3, 4].map((i) => held(i + 1, [[100 + i * 200, 300]]));
+  assert.equal(placeTouch(five, 520, 600, false, opts).join, 3);
+  assert.equal(placeTouch(five, 520, 600, false, { radius: R, max: MAX_TOUCHES.meer }).join, null);
   assert.deepEqual(centre([{ x: 0, y: 0 }, { x: 10, y: 20 }]), { x: 5, y: 10 });
+});
+
+test('settings: every scene by default, a scene may have its own values', () => {
+  let st = S.load(mem());
+  st = S.update(st, { contrast: 'hoog', motion: 'normaal' });
+  for (const sc of S.SCENES) assert.equal(S.effective(st, sc).contrast, 'hoog', `${sc} follows every scene`);
+  // Zand's own contrast: only Zand, and only that setting
+  st = S.update(st, { contrast: 'normaal' }, 'zand');
+  assert.equal(S.effective(st, 'zand').contrast, 'normaal');
+  assert.equal(S.effective(st, 'zand').motion, 'normaal');
+  assert.equal(S.effective(st, 'water').contrast, 'hoog');
+  assert.deepEqual(S.ownKeys(st, 'zand'), ['contrast']);
+  assert.equal(S.base(st).contrast, 'hoog');
+  // a change for every scene does not touch Zand's own value; the current scene's values are the ones in use
+  st = S.update(st, { contrast: 'hoog', brightness: 0.6 });
+  assert.equal(S.effective(st, 'zand').contrast, 'normaal');
+  assert.equal(S.effective(st, 'zand').brightness, 0.6);
+  st = S.update(st, { scene: 'zand' });
+  assert.equal(S.current(st).contrast, 'normaal');
+  // a setting that holds for every scene (the switch key, the scene itself) is never a scene's own
+  st = S.update(st, { key1: { code: 'KeyJ', label: 'J' }, start: 'kiezen' }, 'zand');
+  assert.deepEqual(S.ownKeys(st, 'zand'), ['contrast']);
+  assert.equal(S.base(st).key1.code, 'KeyJ');
+  // values are checked; Zand back to every scene's settings
+  st = S.update(st, { volume: 7, session: 3 }, 'zand');
+  assert.equal(S.effective(st, 'zand').volume, 1);
+  assert.equal(S.effective(st, 'zand').session, S.DEFAULTS.session);
+  st = S.clearOwn(st, 'zand', ['volume']);
+  assert.deepEqual(S.ownKeys(st, 'zand'), ['contrast', 'session']);
+  st = S.clearOwn(st, 'zand');
+  assert.deepEqual(S.ownKeys(st, 'zand'), []);
+  assert.equal(S.current(st).contrast, 'hoog');
+  // saved and loaded; a damaged store keeps what it can
+  const store = mem();
+  S.save(store, S.update(st, { motion: 'stil' }, 'licht'));
+  assert.equal(S.effective(S.load(store), 'licht').motion, 'stil');
+  const bad = mem();
+  bad.setItem(S.KEY, JSON.stringify({ device: { profile: 'maan', started: true }, profiles: { maan: { own: { zand: { contrast: 'paars', motion: 'stil', nonsense: 1 }, maan: { x: 1 }, wind: 'x' } } } }));
+  const b = S.load(bad);
+  assert.deepEqual(S.ownKeys(b, 'zand'), ['contrast', 'motion']);
+  assert.equal(S.effective(b, 'zand').contrast, 'normaal');
+  assert.equal(S.effective(b, 'zand').motion, 'stil');
+  assert.deepEqual(Object.keys(b.profiles.maan.own), ['zand']);
+  // Zand's tool: fingers by default, the rake only when the carer picks it
+  assert.equal(S.current(b).zandTool, 'vingers');
+  assert.equal(S.current(S.update(b, { zandTool: 'hark' })).zandTool, 'hark');
+  assert.equal(S.current(S.update(b, { zandTool: 'schep' })).zandTool, 'vingers');
 });
 
 test('contrast: the scan ring edge against the scenes, at every contrast and the lowest brightness', () => {

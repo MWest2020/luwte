@@ -89,6 +89,10 @@ body.hc #play:not([data-scene="zand"]) #scan {
 
 /* The carer corner: a faint bracket 20 px in from the edges, an invisible hit area round it. Not an icon and not a
    spinner: idle it is two short quiet lines; held, each line grows along its edge in three steps, one a second. */
+/* once, after the first scene is chosen on a new device: how a carer comes back (gone at the first touch, or after a while) */
+.back-hint { position: absolute; top: 30px; right: 118px; z-index: 4; display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 16px 12px 20px; border-radius: 14px; background: rgba(18, 26, 30, 0.86); color: #F3ECDD; font-size: 17px; line-height: 1.25; pointer-events: none; opacity: 1; transition: opacity 1.2s ease; max-width: calc(100% - 150px); }
+.back-hint svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.back-hint.going { opacity: 0; }
 #corner { position: absolute; top: 0; right: 0; width: 112px; height: 112px; color: #EADFCB; touch-action: none; z-index: 3; }
 #play[data-scene="zand"] #corner { color: #4A3B24; }
 #play.dusk #corner { color: #EADFCB; }
@@ -197,19 +201,45 @@ body.still #kiezen, body.still .k-pic { transition: none; }
 .p-maan { --chip: #4A6878; } .p-blad { --chip: #566E44; } .p-golf { --chip: #3E6670; } .p-steen { --chip: #7A5A48; }
 .big { min-height: 64px; border-radius: 16px; padding: 0 26px; display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 700; text-align: left; white-space: nowrap; }
 .big small { display: block; font-size: 14px; font-weight: 400; margin-top: 1px; }
-.stil { margin-inline: auto; background: #F6E9E1; color: var(--clay); box-shadow: inset 0 0 0 2.5px var(--clay); border-radius: 32px; }
+.kies { margin-left: auto; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2.5px var(--sel); padding: 0 22px; }
+.kies small { color: var(--sub); }
+.tiles4 { flex: none; width: 26px; height: 26px; fill: var(--sel); }
+.stil { background: #F6E9E1; color: var(--clay); box-shadow: inset 0 0 0 2.5px var(--clay); border-radius: 32px; }
 .stil .bars { flex: none; width: 14px; height: 22px; border-left: 4.5px solid currentColor; border-right: 4.5px solid currentColor; border-radius: 2px; }
 .stil[aria-pressed="true"] { background: var(--clay); color: #FBF3EE; }
 .verder { background: var(--moss); color: var(--cream); padding-right: 22px; }
+/* narrower bars: the two buttons' small lines go, the words stay */
+@media (max-width: 1420px) {
+  .kies small, .stil small { display: none; }
+  .big { padding: 0 18px; gap: 12px; }
+  .bar { gap: 14px 16px; }
+  .profiles { padding-left: 14px; }
+  .profiles > span { white-space: normal; line-height: 1.15; width: min-content; }
+}
 .chev { flex: none; width: 11px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; margin-left: 4px; }
 
 .grid { display: grid; grid-template-columns: 1.05fr 1.1fr 0.95fr; gap: 16px; padding: 18px 24px 32px; align-items: start; }
+/* which scenes the settings below hold for: every scene, or only the one that plays now (its own values) */
+.scope { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; background: var(--card); border-radius: 20px; padding: 12px 20px; box-shadow: 0 1px 0 var(--line); }
+.scope fieldset { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+.scope legend { float: left; margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.scope .seg { min-width: 340px; }
+.scope-state { flex: 1 1 360px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.scope .note { margin: 0; flex: 1 1 240px; }
+.scope.mine { box-shadow: inset 0 0 0 2.5px var(--clay); }
+.scope.mine .seg input:checked + span { background: var(--clay); }
+.scope-tag { margin-left: 6px; padding: 2px 9px; border-radius: 10px; background: var(--soft); color: var(--sub); font-size: 12.5px; letter-spacing: .04em; text-transform: none; white-space: nowrap; }
+.scope-tag.mine { background: var(--clay); color: #FBF3EE; }
+/* a setting this scene has its own value for */
+.rl .own-tag { display: table; margin: 4px 0 0; }
+.own-tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 9px; background: #F6E9E1; color: var(--clay); box-shadow: inset 0 0 0 1.5px var(--clay); font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none; white-space: nowrap; vertical-align: middle; }
+.own-tag[hidden] { display: none; }
 .col { display: grid; gap: 16px; min-width: 0; }
 .card { background: var(--card); border-radius: 20px; padding: 18px 20px 20px; box-shadow: 0 1px 0 var(--line); min-width: 0; }
 .card h2 { font-size: 13.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--sub); margin: 0 0 6px; }
 .card > .note { margin-bottom: 6px; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.row { display: grid; grid-template-columns: 90px 1fr; gap: 8px 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 108px 1fr; gap: 8px 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
 .row:first-of-type { border-top: 0; padding-top: 8px; }
 .row:last-child { padding-bottom: 0; }
 .rl { font-weight: 700; font-size: 17px; padding: 0; float: left; }
@@ -298,8 +328,9 @@ input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); back
 @media (max-width: 720px) {
   .sheet h1 { font-size: 24px; }
   /* the bar stays, but only its last row: scrolled, the title and the profiles slide away under the top edge and the two
-     big buttons remain (rows of fixed height, so the offset is known: 14 + 50 + 12 + 64 + 12, less 8 of air) */
-  .bar { top: -144px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 12px 10px; }
+     big buttons remain (rows of fixed height, so the offset is known: 14 + 50 + 12 + 64 + 12 + 56 + 12, less 8 of air;
+     Andere scène kiezen is the third row and slides away too) */
+  .bar { top: -212px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 12px 10px; }
   .who, .profiles { grid-column: 1 / -1; }
   .who { height: 50px; align-content: center; }
   .profiles { gap: 6px; padding: 0 8px 0 16px; font-size: 14.5px; min-height: 0; height: 64px; }
@@ -309,6 +340,9 @@ input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); back
   .big { font-size: 18px; padding: 0 16px; justify-content: center; }
   .stil { margin: 0; }
   .stil small { display: none; }
+  .kies { grid-column: 1 / -1; margin: 0; justify-content: center; }
+  .scope .seg { min-width: 0; width: 100%; }
+  .scope fieldset { width: 100%; }
   .grid { grid-template-columns: 1fr; padding: 14px 12px 28px; gap: 14px; }
   .col { gap: 14px; }
   .card { padding: 16px 16px 18px; }

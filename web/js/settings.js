@@ -3,6 +3,8 @@
 //   device, not per profile: the mockups' open point) and whether a scene was ever chosen on it (until then the app
 //   opens on the picture chooser, so a carer sees every scene);
 // - per profile (four anonymous profiles, a symbol each, no names): every sensory and access setting and the scene.
+//   These hold for every scene ("Alle scènes"); a scene may have its own value for some of them (`own`, set on the
+//   carer screen under "Alleen <scène>"), which then wins for that scene only.
 // Every value read back is checked and clamped, so a damaged or old store never breaks the play screen. Pure apart
 // from the `storage` passed in; tests/unit/logic.test.mjs.
 import { clampScan, SCAN_DEFAULT } from './scan.js';
@@ -18,6 +20,10 @@ export const CONTRASTS = Object.freeze(['normaal', 'hoog']);
 export const MOTIONS = Object.freeze(['stil', 'langzaam', 'normaal']);
 export const BUSY = Object.freeze(['weinig', 'meer']);
 export const BRIGHT_MIN = 0.5;
+/** How Zand answers a finger: each finger draws its own groove, or each touch rakes a few parallel lines. */
+export const ZAND_TOOLS = Object.freeze(['vingers', 'hark']);
+/** The settings a scene may have its own value for (the rest, such as the switch keys, hold for every scene). */
+export const SCENE_KEYS = Object.freeze(['sound', 'volume', 'brightness', 'contrast', 'motion', 'busy', 'access', 'scanSeconds', 'accept', 'debounce', 'session', 'fade']);
 /** Keys a switch may not use: the carer's Escape hold, and Tab (focus). */
 export const RESERVED_KEYS = Object.freeze(['Escape', 'Tab']);
 /** Keys that are never a switch on their own (a modifier is pressed with something else). */
@@ -41,6 +47,7 @@ export const DEFAULTS = Object.freeze({
   fade: 60,
   accept: 0,
   debounce: 0.25,
+  zandTool: 'vingers',
 });
 /** A second press of the same switch within this time (s) is a bounce or a tremor, not a press. */
 export const DEBOUNCES = Object.freeze([0.25, 0.5, 1]);
@@ -51,8 +58,24 @@ const pick = (v, list, d) => (list.includes(v) ? v : d);
 const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, Number(v))) : d);
 const keyOk = (k, d) => (k && typeof k.code === 'string' && k.code && !RESERVED_KEYS.includes(k.code) ? { code: k.code, label: String(k.label || k.code).slice(0, 24) } : { ...d });
 
-/** A profile's settings, every field checked (unknown fields dropped). */
+/** A profile's settings, every field checked (unknown fields dropped); `own`: each scene's own values, checked too. */
 export function cleanProfile(p = {}) {
+  const base = cleanFields(p);
+  const own = {};
+  for (const sc of SCENES) {
+    const o = p.own?.[sc];
+    if (!o || typeof o !== 'object') continue;
+    const keys = SCENE_KEYS.filter((k) => k in o && o[k] !== undefined);
+    if (!keys.length) continue;
+    const full = cleanFields({ ...base, ...pickKeys(o, keys) });
+    own[sc] = pickKeys(full, keys);
+  }
+  return { ...base, own };
+}
+
+const pickKeys = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+
+function cleanFields(p = {}) {
   const d = DEFAULTS;
   return {
     scene: pick(p.scene, SCENES, d.scene),
@@ -70,6 +93,7 @@ export function cleanProfile(p = {}) {
     fade: pick(Number(p.fade), FADES, d.fade),
     accept: pick(Number(p.accept), ACCEPTS, d.accept),
     debounce: pick(Number(p.debounce), DEBOUNCES, d.debounce),
+    zandTool: pick(p.zandTool, ZAND_TOOLS, d.zandTool),
   };
 }
 
@@ -119,13 +143,51 @@ export function save(storage, state) {
   }
 }
 
-/** The settings in use: the active profile's. */
-export const current = (state) => state.profiles[state.device.profile];
+/** The active profile's settings for every scene ("Alle scènes"), without any scene's own values. */
+export function base(state) {
+  const { own, ...b } = state.profiles[state.device.profile];
+  return b;
+}
 
-/** Change the active profile's settings (a new state; the patch is checked). */
-export function update(state, patch) {
+/** The settings that hold in `scene` (default: the profile's scene): the profile's, with that scene's own values. */
+export function effective(state, scene) {
+  const p = state.profiles[state.device.profile];
+  const { own, ...b } = p;
+  return { ...b, ...(own?.[scene ?? p.scene] || {}) };
+}
+
+/** The settings in use: the active profile's, in its scene. */
+export const current = (state) => effective(state);
+
+/** Which settings `scene` has its own value for (in SCENE_KEYS order). */
+export const ownKeys = (state, scene) => SCENE_KEYS.filter((k) => k in (state.profiles[state.device.profile].own?.[scene] || {}));
+
+/**
+ * Change the active profile's settings (a new state; the patch is checked). `scope`: 'all' (every scene) or a scene's
+ * name: then the patch's SCENE_KEYS become that scene's own values (the rest still holds for every scene).
+ */
+export function update(state, patch, scope = 'all') {
   const id = state.device.profile;
-  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...state.profiles[id], ...patch }) } };
+  const p = state.profiles[id];
+  let next;
+  if (scope === 'all' || !SCENES.includes(scope)) next = { ...p, ...patch, own: p.own };
+  else {
+    const mine = {};
+    const rest = {};
+    for (const [k, v] of Object.entries(patch)) (SCENE_KEYS.includes(k) ? mine : rest)[k] = v;
+    // the scene's own values start from what it shows now (a slider moved under "Alleen Zand" starts where it was)
+    next = { ...p, ...rest, own: { ...p.own, [scope]: { ...(p.own?.[scope] || {}), ...mine } } };
+  }
+  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile(next) } };
+}
+
+/** `scene` follows every scene's settings again (or only for `keys`). */
+export function clearOwn(state, scene, keys = null) {
+  const id = state.device.profile;
+  const p = state.profiles[id];
+  const o = { ...(p.own?.[scene] || {}) };
+  for (const k of keys || Object.keys(o)) delete o[k];
+  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...p, own: { ...p.own, [scene]: o } }) } };
 }
 
 export function useProfile(state, id) {

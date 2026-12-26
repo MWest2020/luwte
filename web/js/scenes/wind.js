@@ -418,6 +418,7 @@ export function createWind() {
       gusts: grass.gusts.length,
       bend: maxBend(grass),
       lit: grass.blades.reduce((m, b) => Math.max(m, b.lit), 0),
+      bentAt: grass.blades.filter((b) => Math.abs(b.bend) > 0.03).map((b) => Math.round(b.x)), // where blades bend now
       touches,
     }),
   };

@@ -424,6 +424,7 @@ export function createLicht() {
     state: () => ({
       lights: lights.lights.length,
       gathered: gathered(lights),
+      owners: [...new Set(lights.lights.map((p) => p.owner).filter((o) => o !== null))].length, // how many hands lights follow
       glow: meanGlow(lights),
       touches,
       at: lights.lights.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })),

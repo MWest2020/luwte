@@ -4,7 +4,7 @@
 import * as S from './settings.js';
 import { createSession, sessionLevel } from './session.js';
 import { createScan, scanTick, scanMove, scanActed } from './scan.js';
-import { handFor, handRadius, centre, PALM } from './touch.js';
+import { placeTouch, handRadius, centre, PALM, MAX_TOUCHES } from './touch.js';
 import * as audio from './audio.js';
 import { createWater } from './scenes/water.js';
 import { createZand } from './scenes/zand.js';
@@ -27,7 +27,8 @@ const store = (() => {
   }
 })();
 let state = S.load(store);
-const cur = () => S.current(state);
+// the settings in use: the scene's (every scene's, with its own values); over the picture chooser every scene's
+const cur = () => (chooser?.isOpen() ? S.base(state) : S.current(state));
 const prefersReduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const play = $('#play');
@@ -50,7 +51,9 @@ const LABELS = {
   wind: 'Wind: lang gras in de avond. Veeg over het scherm.',
 };
 let scene = null;
-const chooser = createChooser({
+// eslint-disable-next-line prefer-const
+let chooser = null;
+chooser = createChooser({
   pick,
   say: (t) => ($('#say').textContent = t),
   paused: () => !carerShut() || document.visibilityState === 'hidden',
@@ -72,7 +75,7 @@ let audioLevel = -1;
 let cornerLift = 1;
 const CARER_IDLE = 5 * 60000; // ms: a carer screen left open goes back to play (its buttons are within a player's reach)
 let carerIdle = 0;
-const hands = new Map(); // hand id -> { id, x, y, big, t, pts: Map(pointerId -> {x, y}) }
+const hands = new Map(); // hand id -> { id, x, y, big, t, pts: Map(pointerId -> {x, y}) }: a finger, or a palm or fist
 const pointerHand = new Map(); // pointerId -> hand id
 let raf = 0;
 let lastT = 0;
@@ -99,6 +102,7 @@ function applyLook() {
   corner.style.opacity = String(Math.round((0.45 + 0.55 * shown) * cornerLift * 100) / 100);
   scanEl.style.setProperty('--lift', String(Math.round((0.55 + 0.45 * ((c.brightness - S.BRIGHT_MIN) / (1 - S.BRIGHT_MIN))) * 100) / 100));
   play.dataset.scene = c.scene;
+  scene?.configure?.(c);
   // the chooser dims with the carer's brightness too (its ring stays light)
   $('#kiezen').style.setProperty('--dim', String(Math.round((1 - c.brightness) * 100) / 100));
   stage.setAttribute('aria-label', LABELS[c.scene] || LABELS.water);
@@ -129,6 +133,7 @@ function useScene(name, fresh = true) {
   }
   sceneSig = sig;
   scene = scenes[name] || scenes.water;
+  scene.configure?.(c);
   layout(true);
 }
 
@@ -233,13 +238,30 @@ function handDown(e) {
   guardBack();
   const p = pointOf(e);
   const big = e.width >= PALM || e.height >= PALM;
-  const id = handFor(hands, p.x, p.y, handRadius(size.w, size.h));
-  if (id !== null) {
-    // another finger of a hand already down (a palm, a fist): part of that hand, no new answer
-    const h = hands.get(id);
+  // every finger answers on its own; a palm or a fist is one hand (touch.js)
+  const at = placeTouch(hands, p.x, p.y, big, { radius: handRadius(size.w, size.h), max: MAX_TOUCHES[cur().busy] || MAX_TOUCHES.weinig });
+  if (at.join !== null) {
+    // part of a hand already down: no new answer
+    const h = hands.get(at.join);
     h.pts.set(e.pointerId, p);
-    pointerHand.set(e.pointerId, id);
-    h.big = true;
+    pointerHand.set(e.pointerId, h.id);
+    for (const id of at.absorb) {
+      // a palm landing over fingers: they become this one hand and stop drawing
+      const o = hands.get(id);
+      if (!o) continue;
+      for (const [pid, q] of o.pts) {
+        h.pts.set(pid, q);
+        pointerHand.set(pid, h.id);
+      }
+      hands.delete(id);
+      scene.up(o);
+    }
+    if (big || at.absorb.length || h.pts.size >= 3) h.big = true;
+    // the hand's middle moves to its new contacts without drawing a line there
+    const c = centre([...h.pts.values()]);
+    h.x = c.x;
+    h.y = c.y;
+    schedule();
     return;
   }
   const h = { id: e.pointerId, x: p.x, y: p.y, big, t: now(), pts: new Map([[e.pointerId, p]]) };
@@ -517,6 +539,7 @@ let waitUntil = 0; // after three wrong codes, a short wait (no lockout)
 
 function openLock() {
   if (!carerShut()) return;
+  hideBackHint();
   dropPresses(); // a switch held at that moment does not act behind the sheet
   letGo();
   setAudio();
@@ -793,6 +816,7 @@ function pick(name) {
   audio.unlock();
   guardBack();
   dropPresses(); // a switch press still waiting on the chooser does not act in the scene
+  const first = !state.device.started; // the first scene ever chosen on this device: the carer is still watching
   chooser.close(!S.motionOf(cur().motion, prefersReduced()).reduced);
   state = S.setStarted(S.update(state, { scene: name }));
   S.save(store, state);
@@ -803,7 +827,29 @@ function pick(name) {
   setAudio();
   if (cur().access !== 'geen') wakeLock();
   $('#say').textContent = LABELS[cur().scene].split(':')[0]; // a screen reader hears which scene came
+  if (first) showBackHint();
   schedule();
+}
+
+// Once, after the first scene is chosen on a new device: one line for the carer on how to come back (the corner). It
+// never takes a touch (the scene answers under it) and fades after a while; the play screen has no words otherwise.
+const backHint = $('#back-hint');
+const HINT_MS = 9000;
+let hintTimer = 0;
+function showBackHint() {
+  clearTimeout(hintTimer);
+  backHint.classList.remove('going');
+  backHint.hidden = false;
+  hintTimer = setTimeout(hideBackHint, HINT_MS);
+}
+function hideBackHint() {
+  clearTimeout(hintTimer);
+  if (backHint.hidden) return;
+  backHint.classList.add('going');
+  hintTimer = setTimeout(() => {
+    backHint.hidden = true;
+    backHint.classList.remove('going');
+  }, 1300);
 }
 
 // Start. Nothing here waits for a gesture, for sound or for storage; if a scene fails to draw, the still dusk picture
@@ -834,6 +880,7 @@ if (TEST) {
       carer: !carerEl.hidden,
       lock: !lock.hidden,
       chooser: chooser.isOpen(),
+      hint: !backHint.hidden,
       scene_: scene.state(),
       settings: cur(),
       device: state.device,

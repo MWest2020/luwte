@@ -1,5 +1,7 @@
 // The carer screen: every control is a native control (radio groups, range inputs, switches as buttons with
 // role="switch"), labelled in Dutch, at least 44 px high. Changes are saved on this device at once.
+// Prikkels, Bediening and Sessie hold for every scene ("Alle scènes", the default), or, under "Alleen <scène>", for the
+// scene that plays now only (its own values, marked "eigen voor <scène>" on every setting it has one for).
 import * as S from './settings.js';
 import { extend, finishNow, minutesLeft, sessionLevel } from './session.js';
 import { clampScan, SCAN_STEP, SCAN_MIN, SCAN_MAX } from './scan.js';
@@ -10,14 +12,43 @@ export const keyLabel = (e) => KEY_NAMES[e.code] || (e.key && e.key.length === 1
 
 const volumeWord = (v) => (v <= 0.001 ? 'uit' : v < 0.3 ? 'heel zacht' : v < 0.55 ? 'zacht' : v < 0.8 ? 'middel' : 'luid');
 const brightWord = (v) => (v < 0.65 ? 'donker' : v < 0.9 ? 'gedempt' : 'helder');
+export const SCENE_NAMES = { water: 'Water', zand: 'Zand', licht: 'Licht', wind: 'Wind' };
+const KEY_WORDS = { sound: 'geluid', volume: 'volume', brightness: 'helderheid', contrast: 'contrast', motion: 'beweging', busy: 'drukte', access: 'bediening', scanSeconds: 'scantempo', accept: 'een druk telt na', debounce: 'tweede druk', session: 'duur', fade: 'uitdoven' };
+/** Where each scene setting sits on the screen (its own-value mark goes into that row's label). */
+const ROWS = {
+  sound: () => $('#l-geluid'),
+  volume: () => $('#l-geluid'),
+  brightness: () => $('#brightness').closest('.row').querySelector('.rl'),
+  scanSeconds: () => $('#l-scan'),
+};
+const rowLabel = (k) => (ROWS[k] ? ROWS[k]() : document.querySelector(`[data-key="${k}"]`)?.closest('fieldset')?.querySelector('legend'));
+const list = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} en ${words[words.length - 1]}`);
 
 export function createCarer({ get, set, session, setSession, now, resume, choose }) {
   const el = $('#carer');
   let beforeStill = null; // what "Alles stil" changed, to undo it
   let learning = null; // 'key1' | 'key2' while waiting for a switch press
+  let scope = 'all'; // 'all': the settings for every scene; 'scene': the playing scene's own
 
-  const cur = () => S.current(get());
-  const patch = (p, what = 'setting') => set(S.update(get(), p), what);
+  const sceneNow = () => S.base(get()).scene;
+  /** The values the controls show: every scene's, or the playing scene's (its own where it has them). */
+  const cur = () => (scope === 'all' ? S.base(get()) : S.current(get()));
+  const patch = (p, what = 'setting') => set(S.update(get(), p, scope === 'all' ? 'all' : sceneNow()), what);
+  // the fade in use may have changed (a change for every scene, or the scene's own): the running session follows it
+  const syncFade = () => setSession({ ...session(), fade: S.current(get()).fade * 1000 });
+
+  el.querySelector('#scope').addEventListener('change', (e) => {
+    scope = e.target.value === 'scene' ? 'scene' : 'all';
+    beforeStill = null;
+    render();
+  });
+  $('#scope-clear').addEventListener('click', () => {
+    set(S.clearOwn(get(), sceneNow()), 'session');
+    syncFade();
+    beforeStill = null;
+    render();
+    el.querySelector('#scope input:checked')?.focus();
+  });
 
   // radio groups (segmented and option lists)
   el.addEventListener('change', (e) => {
@@ -27,7 +58,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
       const v = ['session', 'fade', 'accept', 'debounce'].includes(key) ? Number(t.value) : t.value;
       if (key === 'fade') {
         patch({ fade: v });
-        setSession({ ...session(), fade: v * 1000 });
+        syncFade();
       } else patch({ [key]: v }, key === 'session' ? 'session' : 'setting');
       if (key === 'motion' || key === 'session') beforeStill = null;
       render();
@@ -207,7 +238,45 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
 
   function render() {
     const st = get();
-    const c = S.current(st);
+    const c = cur();
+    // which scenes the settings hold for, and which ones the playing scene has its own value for
+    const sc = sceneNow();
+    const name = SCENE_NAMES[sc];
+    const own = S.ownKeys(st, sc);
+    for (const r of el.querySelectorAll('#scope input')) r.checked = r.value === scope;
+    $('#scope-scene').textContent = `Alleen ${name}`;
+    el.querySelector('.scope').classList.toggle('mine', scope === 'scene');
+    const words = [...new Set(own.map((k) => KEY_WORDS[k]))];
+    $('#scope-note').textContent =
+      scope === 'all'
+        ? own.length
+          ? `${name} heeft een eigen ${list(words)}: daar geldt die van ${name}.`
+          : `Elke scène, ook ${name}, gebruikt deze instellingen.`
+        : own.length
+          ? `Wat u nu kiest, geldt alleen in ${name}. Eigen voor ${name}: ${list(words)}.`
+          : `Wat u nu kiest, geldt alleen in ${name}. Nu volgt ${name} nog alle scènes.`;
+    $('#scope-clear').hidden = !own.length;
+    $('#scope-clear').textContent = `${name} weer als alle scènes`;
+    for (const t of el.querySelectorAll('.scope-tag')) {
+      t.textContent = scope === 'all' ? 'alle scènes' : `alleen ${name}`;
+      t.classList.toggle('mine', scope === 'scene');
+    }
+    const labs = new Map(); // a row's label -> the scene settings in that row
+    for (const k of S.SCENE_KEYS) {
+      const lab = rowLabel(k);
+      if (lab) labs.set(lab, [...(labs.get(lab) || []), k]);
+    }
+    for (const [lab, keys] of labs) {
+      let tag = lab.querySelector('.own-tag');
+      if (!tag) {
+        tag = document.createElement('span');
+        tag.className = 'own-tag';
+        lab.append(tag);
+      }
+      tag.hidden = !keys.some((k) => own.includes(k));
+      tag.textContent = `eigen voor ${name}`;
+    }
+    $('#keys-all').hidden = scope === 'all';
     for (const b of el.querySelectorAll('[data-profile]')) {
       const on = b.dataset.profile === st.device.profile;
       b.setAttribute('aria-checked', String(on));
@@ -254,6 +323,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
   /** On opening: nothing half done from an earlier visit. */
   function open() {
     pinOpen = false;
+    scope = 'all'; // every visit starts on the settings for every scene
     stopLearning();
     $('#pin-note').textContent = get().device.pin ? 'Er is een pincode. Een nieuwe vervangt hem.' : '';
     $('#learn-note').textContent = '';
