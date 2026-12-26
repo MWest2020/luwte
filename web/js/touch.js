@@ -14,7 +14,7 @@
 // Pure; tests/unit/logic.test.mjs.
 
 /** How close (CSS px) a touch must be to a resting palm to be part of it, for a screen of w x h. */
-export const handRadius = (w, h) => Math.max(90, Math.min(170, Math.min(w, h) * 0.16));
+export const handRadius = (w, h) => Math.max(125, Math.min(170, Math.min(w, h) * 0.16)); // a hand is a hand on a phone too
 
 /** A touch point this large (CSS px, from PointerEvent width/height) is a palm or a fist by itself. */
 export const PALM = 60;
@@ -22,7 +22,7 @@ export const PALM = 60;
 /** CSS px (about 7 mm): two fingertips side by side are further apart than this; two parts of one contact are not. */
 export const FINGER_GAP = 44;
 
-/** How many touches answer at once at Drukte Weinig / Meer (more fingers than that join the nearest one). */
+/** How many touches answer at once at Drukte Weinig / Meer (one more is silent until there is room again). */
 export const MAX_TOUCHES = Object.freeze({ weinig: 5, meer: 10 });
 
 const each = (hands) => (hands.values ? [...hands.values()] : [...hands]);
@@ -56,10 +56,14 @@ export function placeTouch(hands, x, y, big, { radius, gap = FINGER_GAP, max = I
   // a palm or a fist rests: a touch within its reach is part of it (a palm landing there also takes in the fingers)
   const palm = nearest(list.filter((h) => h.big), x, y);
   if (palm.hand && palm.d <= radius) return { join: palm.hand.id, absorb: big ? within(list, x, y, radius, palm.hand.id) : [], silent: false };
+  // a palm comes down: a hand of its own that takes in the fingers under and round it (the same hand arriving); one
+  // more than Drukte allows with nothing to take in is silent
+  if (big) {
+    const absorb = within(list, x, y, radius);
+    return { join: null, absorb, silent: !absorb.length && list.length >= max };
+  }
   // one answer per hand (Zand's rake: a hand holds one rake, as in v1): every touch within reach is that hand
   if (oneHand && d <= radius) return { join: hand.id, absorb: [], silent: false };
-  // a palm comes down: a hand of its own that takes in the fingers under and round it (the same hand arriving)
-  if (big) return { join: null, absorb: within(list, x, y, radius), silent: false };
   // closer than two fingertips can be: the same contact
   if (d < gap) return { join: hand.id, absorb: [], silent: false };
   // as many touches answer as Drukte allows; another one is silent

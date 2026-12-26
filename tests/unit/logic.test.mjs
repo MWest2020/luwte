@@ -199,7 +199,13 @@ test('settings: every scene by default, a scene may have its own values', () => 
     assert.equal(S.effective(still, sc).motion, 'stil', sc);
   }
   assert.equal(S.effective(still, 'zand').volume, 0.9, 'the rest stays');
-  assert.deepEqual(S.ownKeys(S.clearStill(still), 'water'), []);
+  // undo: sound and motion as they were, everywhere; a change made in between stays
+  const back = S.restoreStill(S.update(still, { brightness: 0.6, scene: 'licht' }), S.stillOf(q));
+  assert.equal(S.effective(back, 'zand').motion, 'normaal');
+  assert.equal(S.effective(back, 'water').motion, 'langzaam');
+  assert.equal(S.base(back).sound, true);
+  assert.equal(S.base(back).brightness, 0.6);
+  assert.equal(S.base(back).scene, 'licht');
 });
 
 test('contrast: the scan ring edge against the scenes, at every contrast and the lowest brightness', () => {

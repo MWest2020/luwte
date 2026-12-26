@@ -22,14 +22,14 @@ kunnen instellen aub."
     and sends its own gusts.
   - **A palm is still one gentle touch** (the v1 rule). A contact of 60 px or more (PointerEvent width/height) is a
     palm or a fist, also when it grows to that size while it rests (a contact is smallest when it lands); while it
-    rests, every touch within the hand's reach (90–170 px) is part of it, and a palm landing over fingers already down
+    rests, every touch within the hand's reach (125–170 px) is part of it, and a palm landing over fingers already down
     takes them in (they stop drawing, the palm answers once). Two contacts closer than 44 px (about 7 mm, less than
     two fingertips side by side) are one finger split in two; a hand of three such contacts counts as a fist.
   - **Drukte limits the fingers**: at most 5 touches answer at once with Drukte *Weinig*, 10 with *Meer*; one more is
-    silent (it moves nothing). The sound stays a soft hum: the calm limiter (at most a few voices, 70 ms apart) is
+    silent (it moves nothing) until the others lift; then it answers. The sound stays a soft hum: the calm limiter (at most a few voices, 70 ms apart) is
     unchanged.
-  - **Tremor**: a finger that bounces off the glass and comes back within 40 px (within the switch debounce, at least
-    0.25 s) goes on as the same touch, with no second answer. A trembling finger is one touch that moves a little; a
+  - **Tremor**: a finger that bounces off the glass and comes back within 40 px and 250 ms goes on as the same touch
+    (no second answer, and it answers again as it moves); steady tapping on one spot answers every tap. A trembling finger is one touch that moves a little; a
     slow press counts. Switches, keys and the scan ring are unchanged, also with fingers on the glass.
   - **Known limits, to measure on the target tablets**: a device that reports no contact size (width/height 1) never
     shows a palm, so a palm's separate contacts (often 70–130 px apart) answer as fingers; a fist's knuckles dragged
@@ -49,7 +49,8 @@ kunnen instellen aub."
   - "Zand weer als alle scènes" drops Zand's own values (the session keeps running unless its length changes);
   - choosing another scene in the Scène card puts the bar back on *Alle scènes*;
   - **Alles stil** always silences and stills what plays now, whatever the bar says (every scene, and every scene's
-    own sound and motion); a second press puts back exactly what was there.
+    own sound and motion); a second press in the same visit puts back sound and motion as they were, and nothing else.
+  - A change for every scene that makes a scene's own value the same as every scene's ends that scene's own value.
   - The switch keys, the scene, the start setting, the Zand tool and the pincode hold for every scene. The carer screen
     opens on *Alle scènes* every visit. Over the picture chooser the every-scene settings apply (the chooser's ring
     and brightness); a picked scene brings its own.
@@ -58,13 +59,14 @@ kunnen instellen aub."
   - **"Andere scène kiezen"** is a large button in the carer screen's bar, next to "Alles stil" and "Verder spelen"
     (it opens the picture chooser; v1's "Nu laten kiezen" lay at the bottom of the Scène card). On a phone it is the
     bar's third row.
-  - **Once per device, with its first scene** (after the first pick on a new device, or at the first start of a device
-    set up before v2), one line shows at the top right for 9 s, next to the carer corner: "Terug: houd de hoek
-    rechtsboven 3 seconden vast", with an arrow to the corner. It takes no touch (the scene answers under it), fades
-    out, goes at once when the carer screen opens, and does not come back on that device. The play area itself still
+  - **Until the carer screen has been opened once on the device**, every scene start (after the first pick on a new
+    device, and on a device set up before v2) shows one line at the top right for 9 s, next to the carer corner:
+    "Terug: houd de hoek rechtsboven 3 seconden vast", with an arrow to the corner. It takes no touch (the scene
+    answers under it), fades out (at once with reduced motion), goes at once when the carer screen opens, and from
+    then on does not come back on that device. The play area itself still
     has no words (the line lies over it, outside `#play`).
-  - **A corner hold let go after one to three seconds** (the corner's line had begun to grow) shows "Houd 3 seconden
-    vast" for 4 s: someone is looking for the way in. A short tap shows nothing.
+  - **A corner hold let go after 0.7 to 3 seconds** shows "Houd 3 seconden vast" for 4 s, at most once in ten minutes
+    (the play screen has no words otherwise): someone is looking for the way in. A short tap shows nothing.
   - The way back stays out of a player's reach: nothing in play leads to the chooser but the 3 s corner hold (or
     Escape held 3 s), as in v1.
 

@@ -189,7 +189,16 @@ export function update(state, patch, scope = 'all') {
   const id = state.device.profile;
   const p = state.profiles[id];
   let next;
-  if (scope === 'all' || !SCENES.includes(scope)) next = { ...p, ...patch, own: p.own };
+  if (scope === 'all' || !SCENES.includes(scope)) {
+    // a scene's own value that is now the same as every scene's: that scene follows every scene again for it
+    const b = cleanFields({ ...p, ...patch });
+    const own = {};
+    for (const [sc, o] of Object.entries(p.own || {})) {
+      own[sc] = { ...o };
+      for (const k of Object.keys(patch)) if (k in own[sc] && JSON.stringify(cleanFields({ ...b, [k]: own[sc][k] })[k]) === JSON.stringify(b[k])) delete own[sc][k];
+    }
+    next = { ...p, ...patch, own };
+  }
   else {
     const mine = {};
     const rest = {};
@@ -209,15 +218,34 @@ export function allStill(state) {
   const id = state.device.profile;
   const p = state.profiles[id];
   const own = {};
-  for (const [sc, o] of Object.entries(p.own || {})) own[sc] = { ...o, ...('sound' in o ? { sound: false } : {}), ...('motion' in o ? { motion: 'stil' } : {}) };
+  for (const [sc, o] of Object.entries(p.own || {})) {
+    // a scene's own sound and motion go: every scene is silent and still now (no marks left saying so)
+    const { sound, motion, ...rest } = o;
+    own[sc] = rest;
+  }
   return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...p, sound: false, motion: 'stil', own }) } };
 }
 
-/** Every scene's own sound and motion dropped (Alles stil undone without a snapshot). */
-export function clearStill(state) {
-  let st = state;
-  for (const sc of SCENES) st = clearOwn(st, sc, ['sound', 'motion']);
-  return st;
+/** Sound and motion as they are now, every scene's and each scene's own (for Alles stil's undo). */
+export function stillOf(state) {
+  const p = state.profiles[state.device.profile];
+  const own = {};
+  for (const [sc, o] of Object.entries(p.own || {})) own[sc] = pickKeys(o, ['sound', 'motion'].filter((k) => k in o));
+  return { sound: p.sound, motion: p.motion, own };
+}
+
+/** Put back sound and motion from `still` (stillOf); every other setting stays as it is now. */
+export function restoreStill(state, still) {
+  const id = state.device.profile;
+  const p = state.profiles[id];
+  const own = {};
+  for (const sc of SCENES) {
+    const o = { ...(p.own?.[sc] || {}) };
+    delete o.sound;
+    delete o.motion;
+    own[sc] = { ...o, ...(still.own?.[sc] || {}) };
+  }
+  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...p, sound: still.sound, motion: still.motion, own }) } };
 }
 
 /** `scene` follows every scene's settings again (or only for `keys`). */

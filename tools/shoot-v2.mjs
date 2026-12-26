@@ -10,7 +10,7 @@ const url = `http://127.0.0.1:${port}/index.html?test`;
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=384'] });
 
-async function page(w, h, profile, device = { profile: 'maan', started: true }) {
+async function page(w, h, profile, device = { profile: 'maan', started: true, hinted: true }) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, locale: 'nl-NL', bypassCSP: true });
   await ctx.addInitScript(
     ([p, d]) => {

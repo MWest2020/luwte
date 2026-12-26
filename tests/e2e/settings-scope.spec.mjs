@@ -98,7 +98,7 @@ test('Andere scène kiezen sits in the carer bar, visible without scrolling, on 
   expect(s.carer).toBe(false);
 });
 
-test('a new device: after the first pick, one line tells the carer how to come back; it goes by itself and never again', async ({ page }) => {
+test('a new device: after the first pick, one line tells the carer how to come back; it goes by itself, and not again once the carer screen was opened', async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
       localStorage.removeItem('luwte.v1');
@@ -117,6 +117,13 @@ test('a new device: after the first pick, one line tells the carer how to come b
   const axe = await new AxeBuilder({ page }).include('#play').include('#back-hint').analyze();
   expect(axe.violations).toEqual([]);
   await expect(page.locator('#back-hint')).toBeHidden({ timeout: 13000 });
+  // the carer screen was never opened: the next start shows it again
+  await page.reload();
+  await page.waitForSelector('html[data-ready="1"]');
+  expect((await state(page)).hint).toBe(true);
+  // once the carer screen has been opened, never again
+  await carer(page);
+  await page.locator('#resume').click();
   await page.reload();
   await page.waitForSelector('html[data-ready="1"]');
   expect((await state(page)).hint).toBe(false);
@@ -176,7 +183,7 @@ test("under every scene, a scene's own value is named on its row; another scene 
   await expect(page.locator('#scope input[value="all"]')).toBeChecked();
 });
 
-test('a device from before v2 shows the line on how to come back once, at its first start', async ({ page }) => {
+test('a device from before v2 shows the line on how to come back at its start, until the carer screen is opened', async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
       localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', started: true }, profiles: { maan: { scene: 'licht' } } }));
@@ -186,17 +193,24 @@ test('a device from before v2 shows the line on how to come back once, at its fi
   await page.goto('index.html?test');
   await page.waitForSelector('html[data-ready="1"]');
   await expect(page.locator('#back-hint')).toBeVisible();
+  await carer(page);
+  await expect(page.locator('#back-hint')).toBeHidden();
+  await page.locator('#resume').click();
   await page.reload();
   await page.waitForSelector('html[data-ready="1"]');
   expect((await state(page)).hint).toBe(false);
 });
 
-test('a corner hold let go after a second or two says to hold three seconds', async ({ page }) => {
+test('a corner hold let go after a long press says to hold three seconds (at most once in ten minutes)', async ({ page }) => {
   await open(page);
   await holdCorner(page, 1600);
   await expect(page.locator('#back-hint')).toBeVisible();
   await expect(page.locator('#back-hint')).toHaveText('Houd 3 seconden vast');
   expect((await state(page)).carer).toBe(false);
+  // not again right away
+  await expect(page.locator('#back-hint')).toBeHidden({ timeout: 7000 });
+  await holdCorner(page, 1600);
+  await expect(page.locator('#back-hint')).toBeHidden();
   // a short tap says nothing
   await page.reload();
   await page.waitForSelector('html[data-ready="1"]');

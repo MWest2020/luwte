@@ -197,3 +197,36 @@ test('zand with Hark: the fingers of one hand hold one rake, as in v1', async ({
   expect((await state(page)).hands).toBe(1);
   await touch(page, 'touchEnd', []);
 });
+
+test('steady tapping on one spot answers every tap (the tremor rule only takes a bounce under 250 ms)', async ({ page }) => {
+  await open(page, { scene: 'water', debounce: 1 });
+  for (let i = 0; i < 4; i++) {
+    await touch(page, 'touchStart', [[500, 400, 8]]);
+    await page.waitForTimeout(60);
+    await touch(page, 'touchEnd', []);
+    await page.waitForTimeout(340);
+  }
+  expect((await state(page)).scene_.rings).toBe(4);
+});
+
+test('a silent finger answers once the others have lifted', async ({ page }) => {
+  await open(page, { scene: 'water' });
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id, radiusX: 8, radiusY: 8 })) });
+  const five = [...Array(5)].map((_, i) => [150 + i * 220, 200, i + 1]);
+  await send('touchStart', [...five, [640, 650, 6]]);
+  await page.waitForTimeout(50);
+  expect((await state(page)).hands).toBe(5);
+  expect((await state(page)).scene_.rings).toBe(5);
+  // the five lift (CDP: touchEnd lists the points that lift); the sixth, still down, moves on and answers now
+  await send('touchEnd', five);
+  await page.waitForTimeout(50);
+  await send('touchMove', [[650, 650, 6]]);
+  await page.waitForTimeout(50);
+  await send('touchMove', [[680, 655, 6]]);
+  await page.waitForTimeout(80);
+  const s = await state(page);
+  expect(s.hands).toBe(1);
+  expect(s.scene_.rings).toBe(6);
+  await send('touchEnd', []);
+});

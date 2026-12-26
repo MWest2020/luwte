@@ -47,12 +47,12 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
 
   el.querySelector('#scope').addEventListener('change', (e) => {
     scope = e.target.value === 'scene' ? 'scene' : 'all';
-    beforeStill = null;
     render();
   });
   $('#scope-clear').addEventListener('click', () => {
-    const had = S.ownKeys(get(), sceneNow());
-    set(S.clearOwn(get(), sceneNow()), had.includes('session') ? 'session' : 'setting');
+    const was = S.current(get()).session;
+    set(S.clearOwn(get(), sceneNow()), 'setting');
+    if (S.current(get()).session !== was) set(get(), 'session'); // a new length counts from now
     syncFade();
     beforeStill = null;
     render();
@@ -76,9 +76,11 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
         if (S.current(get()).session !== was) set(get(), 'session');
       } else patch({ [key]: v });
       if (key === 'scene') {
-        // another scene: the scope goes back to every scene (never "Alleen Water" without the carer choosing it)
+        // another scene: the scope goes back to every scene (never "Alleen Water" without the carer choosing it), and
+        // its own fade and length apply (a new length counts from now)
         scope = 'all';
         syncFade();
+        if (S.current(get()).session !== before.session) set(get(), 'session');
       }
       if (key === 'motion' || key === 'session') beforeStill = null;
       render();
@@ -113,13 +115,13 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
   };
   $('#all-still').addEventListener('click', () => {
     const st = get();
-    const id = st.device.profile;
     if (isStill()) {
-      if (beforeStill) set({ ...st, profiles: { ...st.profiles, [id]: beforeStill } }, 'setting');
-      else set(S.update(S.clearStill(st), { sound: true, motion: S.DEFAULTS.motion }), 'setting');
+      // back: only sound and motion, as they were (every scene's and each scene's own); nothing else is touched
+      if (beforeStill) set(S.restoreStill(st, beforeStill), 'setting');
+      else set(S.update(S.clearOwn(st, sceneNow(), ['sound', 'motion']), { sound: true, motion: S.DEFAULTS.motion }), 'setting');
       beforeStill = null;
     } else {
-      beforeStill = st.profiles[id];
+      beforeStill = S.stillOf(st);
       set(S.allStill(st), 'setting');
     }
     render();
@@ -299,7 +301,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
       if (!tag) {
         tag = document.createElement('span');
         tag.className = 'own-tag';
-        lab.append(tag);
+        lab.append(' ', tag); // with a space: a screen reader reads the label and the mark as two words
       }
       const mine = keys.filter((k) => own.includes(k));
       tag.hidden = !mine.length;
@@ -353,6 +355,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
   /** On opening: nothing half done from an earlier visit. */
   function open() {
     pinOpen = false;
+    beforeStill = null; // Alles stil's undo belongs to one visit
     scope = 'all'; // every visit starts on the settings for every scene
     stopLearning();
     $('#pin-note').textContent = get().device.pin ? 'Er is een pincode. Een nieuwe vervangt hem.' : '';
