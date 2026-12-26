@@ -6,9 +6,10 @@ sand, lights, wind in the grass. Nothing to win, nothing to get wrong, no time p
 behind a carer lock. Offline, no accounts, no tracking.
 
 **Status:** playable prototype (web, private): four scenes (Water, Zand, Licht, Wind) and a picture chooser, 25 Dec
-2026. Design: [docs/plans/design-v0.md](docs/plans/design-v0.md); mockups: [docs/design/mockups-v0/](docs/design/mockups-v0/);
+2026; v2 (26 Dec): every finger answers on its own, settings for every scene or per scene, an easier way back. Design: [docs/plans/design-v0.md](docs/plans/design-v0.md); mockups: [docs/design/mockups-v0/](docs/design/mockups-v0/);
 what the prototype does and how it was checked: [docs/prototype-v0.md](docs/prototype-v0.md) and
-[docs/prototype-v1.md](docs/prototype-v1.md) (Licht, Wind, the chooser).
+[docs/prototype-v1.md](docs/prototype-v1.md) (Licht, Wind, the chooser) and [docs/prototype-v2.md](docs/prototype-v2.md)
+(fingers, settings for every scene, the way back).
 
 ## Run it
 

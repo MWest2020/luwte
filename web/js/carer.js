@@ -22,6 +22,14 @@ const ROWS = {
   scanSeconds: () => $('#l-scan'),
 };
 const rowLabel = (k) => (ROWS[k] ? ROWS[k]() : document.querySelector(`[data-key="${k}"]`)?.closest('fieldset')?.querySelector('legend'));
+/** A setting's value in the carer screen's own words (the option's label). */
+function valueWord(k, c) {
+  if (k === 'sound' || k === 'volume') return c.sound ? volumeWord(c.volume) : 'uit';
+  if (k === 'brightness') return brightWord(c.brightness);
+  if (k === 'scanSeconds') return `${String(c.scanSeconds).replace('.', ',')} s`;
+  const r = document.querySelector(`[data-key="${k}"] input[value="${c[k]}"]`);
+  return (r?.nextElementSibling?.firstChild?.textContent || String(c[k])).trim().toLowerCase();
+}
 const list = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} en ${words[words.length - 1]}`);
 
 export function createCarer({ get, set, session, setSession, now, resume, choose }) {
@@ -43,7 +51,8 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     render();
   });
   $('#scope-clear').addEventListener('click', () => {
-    set(S.clearOwn(get(), sceneNow()), 'session');
+    const had = S.ownKeys(get(), sceneNow());
+    set(S.clearOwn(get(), sceneNow()), had.includes('session') ? 'session' : 'setting');
     syncFade();
     beforeStill = null;
     render();
@@ -56,10 +65,21 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     if (t.type === 'radio' && t.closest('[data-key]')) {
       const key = t.closest('[data-key]').dataset.key;
       const v = ['session', 'fade', 'accept', 'debounce'].includes(key) ? Number(t.value) : t.value;
+      const before = S.current(get());
       if (key === 'fade') {
         patch({ fade: v });
         syncFade();
-      } else patch({ [key]: v }, key === 'session' ? 'session' : 'setting');
+      } else if (key === 'session') {
+        // a new length counts from now, if it is the length that plays (not when the scene has its own)
+        const was = before.session;
+        patch({ session: v }, 'setting');
+        if (S.current(get()).session !== was) set(get(), 'session');
+      } else patch({ [key]: v });
+      if (key === 'scene') {
+        // another scene: the scope goes back to every scene (never "Alleen Water" without the carer choosing it)
+        scope = 'all';
+        syncFade();
+      }
       if (key === 'motion' || key === 'session') beforeStill = null;
       render();
     }
@@ -85,14 +105,22 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     beforeStill = null;
     render();
   });
+  // Alles stil is the carer's quick calm: it silences and stills what plays now, whatever the scope (every scene and
+  // every scene's own sound and motion), and a second press puts back exactly what was there
+  const isStill = () => {
+    const c = S.current(get());
+    return c.sound === false && c.motion === 'stil';
+  };
   $('#all-still').addEventListener('click', () => {
-    const c = cur();
-    if (c.sound === false && c.motion === 'stil') {
-      patch(beforeStill || { sound: true, motion: S.DEFAULTS.motion });
+    const st = get();
+    const id = st.device.profile;
+    if (isStill()) {
+      if (beforeStill) set({ ...st, profiles: { ...st.profiles, [id]: beforeStill } }, 'setting');
+      else set(S.update(S.clearStill(st), { sound: true, motion: S.DEFAULTS.motion }), 'setting');
       beforeStill = null;
     } else {
-      beforeStill = { sound: c.sound, motion: c.motion };
-      patch({ sound: false, motion: 'stil' });
+      beforeStill = st.profiles[id];
+      set(S.allStill(st), 'setting');
     }
     render();
   });
@@ -273,8 +301,10 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
         tag.className = 'own-tag';
         lab.append(tag);
       }
-      tag.hidden = !keys.some((k) => own.includes(k));
-      tag.textContent = `eigen voor ${name}`;
+      const mine = keys.filter((k) => own.includes(k));
+      tag.hidden = !mine.length;
+      // under every scene, say what the scene uses instead (the control shows every scene's value)
+      tag.textContent = scope === 'all' && mine.length ? `${name}: ${valueWord(mine[0], S.current(st))}` : `eigen voor ${name}`;
     }
     $('#keys-all').hidden = scope === 'all';
     for (const b of el.querySelectorAll('[data-profile]')) {
@@ -297,7 +327,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     $('#brightness').style.setProperty('--fill', `${Math.round(((c.brightness - S.BRIGHT_MIN) / (1 - S.BRIGHT_MIN)) * 100)}%`);
     $('#bright-out').textContent = brightWord(c.brightness);
     $('#brightness').setAttribute('aria-valuetext', `${brightWord(c.brightness)}, ${Math.round(c.brightness * 100)} procent`);
-    $('#all-still').setAttribute('aria-pressed', String(!c.sound && c.motion === 'stil'));
+    $('#all-still').setAttribute('aria-pressed', String(isStill()));
     const scanning = c.access === 'schakelaar';
     $('#scan-hint').textContent = scanning ? 'tijd per plek' : 'alleen bij één schakelaar';
     $('#scan-less').disabled = !scanning || c.scanSeconds <= SCAN_MIN;

@@ -76,7 +76,7 @@ test('the switch keys hold for every scene, also under Alleen Zand', async ({ pa
 });
 
 test('Andere scène kiezen sits in the carer bar, visible without scrolling, on a tablet and a phone', async ({ page }) => {
-  for (const [w, h] of [[1280, 800], [390, 844], [360, 740]]) {
+  for (const [w, h] of [[1280, 800], [768, 1024], [390, 844], [360, 740]]) {
     await page.setViewportSize({ width: w, height: h });
     await open(page);
     await carer(page);
@@ -114,7 +114,7 @@ test('a new device: after the first pick, one line tells the carer how to come b
   const r = await page.locator('#back-hint').boundingBox();
   await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
   expect((await state(page)).scene_.strokes).toBeGreaterThan(0);
-  const axe = await new AxeBuilder({ page }).include('#play').analyze();
+  const axe = await new AxeBuilder({ page }).include('#play').include('#back-hint').analyze();
   expect(axe.violations).toEqual([]);
   await expect(page.locator('#back-hint')).toBeHidden({ timeout: 13000 });
   await page.reload();
@@ -148,3 +148,58 @@ for (const scope of ['all', 'scene']) {
     expect(axe.violations).toEqual([]);
   });
 }
+
+test('Alles stil silences and stills what plays, also when the scene has its own sound and motion; again: back', async ({ page }) => {
+  await open(page, { scene: 'zand', sound: true, motion: 'langzaam', own: { zand: { sound: true, motion: 'normaal', volume: 0.8 } } });
+  await carer(page);
+  await expect(page.locator('#all-still')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#all-still').click();
+  await expect(page.locator('#all-still')).toHaveAttribute('aria-pressed', 'true');
+  let s = await state(page);
+  expect(s.settings.sound).toBe(false);
+  expect(s.settings.motion).toBe('stil');
+  await page.locator('#all-still').click();
+  s = await state(page);
+  expect(s.settings.sound).toBe(true);
+  expect(s.settings.motion).toBe('normaal');
+  expect(s.settings.volume).toBe(0.8);
+});
+
+test("under every scene, a scene's own value is named on its row; another scene sets the scope back to every scene", async ({ page }) => {
+  await open(page, { scene: 'zand', contrast: 'normaal', own: { zand: { contrast: 'hoog' } } });
+  await carer(page);
+  const mark = page.locator('[data-key="contrast"]').locator('xpath=ancestor::fieldset[1]').locator('.own-tag');
+  await expect(mark).toHaveText('Zand: hoog');
+  await page.locator('#scope input[value="scene"]').check({ force: true });
+  await expect(mark).toHaveText('eigen voor Zand');
+  await page.locator('[data-key="scene"] input[value="licht"]').check({ force: true });
+  await expect(page.locator('#scope input[value="all"]')).toBeChecked();
+});
+
+test('a device from before v2 shows the line on how to come back once, at its first start', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', started: true }, profiles: { maan: { scene: 'licht' } } }));
+      sessionStorage.setItem('seeded', '1');
+    }
+  });
+  await page.goto('index.html?test');
+  await page.waitForSelector('html[data-ready="1"]');
+  await expect(page.locator('#back-hint')).toBeVisible();
+  await page.reload();
+  await page.waitForSelector('html[data-ready="1"]');
+  expect((await state(page)).hint).toBe(false);
+});
+
+test('a corner hold let go after a second or two says to hold three seconds', async ({ page }) => {
+  await open(page);
+  await holdCorner(page, 1600);
+  await expect(page.locator('#back-hint')).toBeVisible();
+  await expect(page.locator('#back-hint')).toHaveText('Houd 3 seconden vast');
+  expect((await state(page)).carer).toBe(false);
+  // a short tap says nothing
+  await page.reload();
+  await page.waitForSelector('html[data-ready="1"]');
+  await holdCorner(page, 300);
+  await expect(page.locator('#back-hint')).toBeHidden();
+});

@@ -11,7 +11,7 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=384'] });
 
 async function page(w, h, profile, device = { profile: 'maan', started: true }) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, locale: 'nl-NL' });
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, locale: 'nl-NL', bypassCSP: true });
   await ctx.addInitScript(
     ([p, d]) => {
       if (sessionStorage.getItem('seeded')) return;
@@ -103,6 +103,8 @@ for (const [tag, w, h] of [['tablet', 1280, 800], ['phone', 390, 844]]) {
   await pg.locator('#scope input[value="scene"]').check({ force: true });
   await pg.waitForTimeout(200);
   await pg.screenshot({ path: `${out}/carer-alleen-zand-${tag}.png` });
+  // the whole carer screen (it scrolls inside a fixed sheet): let it grow to its full height for this one picture
+  await pg.addStyleTag({ content: '#carer { position: absolute !important; height: auto !important; overflow: visible !important; } .bar { position: static !important; }' });
   await pg.screenshot({ path: `${out}/carer-alleen-zand-full-${tag}.png`, fullPage: true });
   await pg.context().close();
   // a new device: the chooser, a pick, the one-line hint

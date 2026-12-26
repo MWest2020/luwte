@@ -2,9 +2,15 @@
 // makes its own ring), and several fingers at once answer each on their own. A palm or a fist is still one hand: one
 // soft answer, never ten touches and never nothing. What tells them apart:
 // - a contact this large (PointerEvent width/height, CSS px) is a palm or a fist by itself (PALM);
-// - two contacts closer than a fingertip (FINGER_GAP) are one finger split in two, or the knuckles of a fist;
+// - two contacts closer than a fingertip (FINGER_GAP) are one finger split in two; a hand of three such contacts is
+//   taken for a fist;
+// - a contact that grows to palm size while it rests becomes a palm then (contacts are smallest when they land);
 // - while a palm (or a fist) rests, every touch within the hand's reach is part of it, and a palm landing over fingers
-//   already down takes them in (they stop drawing: one gentle touch).
+//   already down takes them in (they stop drawing: one gentle touch);
+// - past Drukte's number of touches, one more touch is silent (it moves nothing).
+// Limits: a device that reports no contact size (width/height 1) never shows a palm, so a palm's separate contacts
+// (often 70-130 px apart) then answer as fingers; knuckles of a fist dragged over the glass are about 20 mm apart and
+// answer as fingers too (in Zand a few lines, as a rake would).
 // Pure; tests/unit/logic.test.mjs.
 
 /** How close (CSS px) a touch must be to a resting palm to be part of it, for a screen of w x h. */
@@ -39,28 +45,33 @@ function nearest(list, x, y) {
 }
 
 /**
- * Where a new contact at (x, y) goes. `big`: the contact itself is palm-sized. Returns { join: id | null, absorb: [ids] }:
- * join an id to be part of that held hand (no new answer), null for a hand of its own; `absorb`: held hands that become
- * part of the joined one (a palm landing over fingers). `hands`: Map or array of { id, x, y, big, pts: Map(-> {x, y}) }.
+ * Where a new contact at (x, y) goes. `big`: the contact itself is palm-sized. Returns { join, absorb, silent }: join
+ * an id to be part of that held hand (no new answer), null for a hand of its own; `absorb`: held hands that become part
+ * of the new one (a palm landing over fingers: they end); `silent`: past the number of touches, nothing at all. `hands`: Map or array of { id, x, y, big, pts: Map(-> {x, y}) }.
  */
-export function placeTouch(hands, x, y, big, { radius, gap = FINGER_GAP, max = Infinity }) {
+export function placeTouch(hands, x, y, big, { radius, gap = FINGER_GAP, max = Infinity, oneHand = false }) {
   const list = each(hands);
   const { hand, d } = nearest(list, x, y);
-  if (!hand) return { join: null, absorb: [] };
-  // a palm or a fist rests: a touch within its reach is part of it
+  if (!hand) return { join: null, absorb: [], silent: false };
+  // a palm or a fist rests: a touch within its reach is part of it (a palm landing there also takes in the fingers)
   const palm = nearest(list.filter((h) => h.big), x, y);
-  if (palm.hand && palm.d <= radius) return { join: palm.hand.id, absorb: [] };
-  if (big) {
-    // a palm comes down: it takes in the fingers under and round it (they were the same hand arriving)
-    if (d > radius) return { join: null, absorb: [] };
-    const absorb = list.filter((h) => h !== hand && nearest([h], x, y).d <= radius).map((h) => h.id);
-    return { join: hand.id, absorb };
-  }
+  if (palm.hand && palm.d <= radius) return { join: palm.hand.id, absorb: big ? within(list, x, y, radius, palm.hand.id) : [], silent: false };
+  // one answer per hand (Zand's rake: a hand holds one rake, as in v1): every touch within reach is that hand
+  if (oneHand && d <= radius) return { join: hand.id, absorb: [], silent: false };
+  // a palm comes down: a hand of its own that takes in the fingers under and round it (the same hand arriving)
+  if (big) return { join: null, absorb: within(list, x, y, radius), silent: false };
   // closer than two fingertips can be: the same contact
-  if (d < gap) return { join: hand.id, absorb: [] };
-  // as many touches answer as Drukte allows; another one is part of the nearest
-  if (list.length >= max) return { join: hand.id, absorb: [] };
-  return { join: null, absorb: [] };
+  if (d < gap) return { join: hand.id, absorb: [], silent: false };
+  // as many touches answer as Drukte allows; another one is silent
+  if (list.length >= max) return { join: null, absorb: [], silent: true };
+  return { join: null, absorb: [], silent: false };
+}
+
+/** The held hands with a contact within `radius` of (x, y) (a palm takes them in), by id; `except` left out. */
+export function within(hands, x, y, radius, except = null) {
+  return each(hands)
+    .filter((h) => h.id !== except && nearest([h], x, y).d <= radius)
+    .map((h) => h.id);
 }
 
 /** The middle of a hand's touch points: [{x, y}] -> {x, y}. */

@@ -65,13 +65,30 @@ export function cleanProfile(p = {}) {
   for (const sc of SCENES) {
     const o = p.own?.[sc];
     if (!o || typeof o !== 'object') continue;
-    const keys = SCENE_KEYS.filter((k) => k in o && o[k] !== undefined);
+    const keys = SCENE_KEYS.filter((k) => k in o && VALID[k](o[k])); // a damaged value is dropped, never a default
     if (!keys.length) continue;
     const full = cleanFields({ ...base, ...pickKeys(o, keys) });
     own[sc] = pickKeys(full, keys);
   }
   return { ...base, own };
 }
+
+const isNum = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
+/** Whether a scene's own value is a real one (else the scene follows every scene for that setting). */
+const VALID = {
+  sound: (v) => typeof v === 'boolean',
+  volume: isNum,
+  brightness: isNum,
+  contrast: (v) => CONTRASTS.includes(v),
+  motion: (v) => MOTIONS.includes(v),
+  busy: (v) => BUSY.includes(v),
+  access: (v) => ACCESS.includes(v),
+  scanSeconds: isNum,
+  accept: (v) => isNum(v) && ACCEPTS.includes(Number(v)),
+  debounce: (v) => isNum(v) && DEBOUNCES.includes(Number(v)),
+  session: (v) => isNum(v) && LENGTHS.includes(Number(v)),
+  fade: (v) => isNum(v) && FADES.includes(Number(v)),
+};
 
 const pickKeys = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
@@ -119,7 +136,9 @@ const pinOk = (p) => (typeof p === 'string' && /^\d{4}$/.test(p) ? p : '');
 export function cleanState(s = {}) {
   const profiles = {};
   for (const id of PROFILES) profiles[id] = cleanProfile(s.profiles?.[id]);
-  return { device: { profile: pick(s.device?.profile, PROFILES, PROFILES[0]), pin: pinOk(s.device?.pin), started: s.device?.started === true }, profiles };
+  const d = s.device || {};
+  // hinted: the one line on how to come back (after the first scene on this device) has been shown
+  return { device: { profile: pick(d.profile, PROFILES, PROFILES[0]), pin: pinOk(d.pin), started: d.started === true, hinted: d.hinted === true }, profiles };
 }
 
 export function load(storage) {
@@ -175,10 +194,30 @@ export function update(state, patch, scope = 'all') {
     const mine = {};
     const rest = {};
     for (const [k, v] of Object.entries(patch)) (SCENE_KEYS.includes(k) ? mine : rest)[k] = v;
-    // the scene's own values start from what it shows now (a slider moved under "Alleen Zand" starts where it was)
-    next = { ...p, ...rest, own: { ...p.own, [scope]: { ...(p.own?.[scope] || {}), ...mine } } };
+    const o = { ...(p.own?.[scope] || {}), ...mine };
+    // set back to every scene's value: the scene follows every scene again for that setting (no stuck mark)
+    const b = cleanFields({ ...p, ...rest });
+    const c = cleanFields({ ...p, ...rest, ...o });
+    for (const k of Object.keys(mine)) if (JSON.stringify(c[k]) === JSON.stringify(b[k])) delete o[k];
+    next = { ...p, ...rest, own: { ...p.own, [scope]: o } };
   }
   return { ...state, profiles: { ...state.profiles, [id]: cleanProfile(next) } };
+}
+
+/** Alles stil: no sound and no motion, for every scene and in every scene's own values (what plays now is still). */
+export function allStill(state) {
+  const id = state.device.profile;
+  const p = state.profiles[id];
+  const own = {};
+  for (const [sc, o] of Object.entries(p.own || {})) own[sc] = { ...o, ...('sound' in o ? { sound: false } : {}), ...('motion' in o ? { motion: 'stil' } : {}) };
+  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...p, sound: false, motion: 'stil', own }) } };
+}
+
+/** Every scene's own sound and motion dropped (Alles stil undone without a snapshot). */
+export function clearStill(state) {
+  let st = state;
+  for (const sc of SCENES) st = clearOwn(st, sc, ['sound', 'motion']);
+  return st;
 }
 
 /** `scene` follows every scene's settings again (or only for `keys`). */
@@ -202,6 +241,11 @@ export function setPin(state, pin) {
 /** A scene was chosen on this device (the first-run chooser is done). */
 export function setStarted(state) {
   return { ...state, device: { ...state.device, started: true } };
+}
+
+/** The one line on how to come back has been shown on this device. */
+export function setHinted(state) {
+  return { ...state, device: { ...state.device, hinted: true } };
 }
 
 /** Whether the app opens on the picture chooser: on a new device, or when the profile asks for it. */

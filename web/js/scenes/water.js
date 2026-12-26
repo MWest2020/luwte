@@ -85,6 +85,7 @@ export function createWater() {
     crestFill = `rgb(${look.crest})`;
     shadeFill = `rgb(${look.shade})`;
     k = opts.fxScale;
+    busy = opts.busy === 'meer' ? 'meer' : 'weinig';
     pond = createPond(w, h, opts.busy, 7, lay, (x, y) => st.to(x, y), (r) => r * st.s);
     zones = lay.zones.map(([x, y, r]) => onScreen({ ...st.to(x, y), r: Math.max(64, r * st.s) }, w, h));
     lightAt = st.to(lay.light[0], lay.light[1]);
@@ -330,19 +331,35 @@ export function createWater() {
     return n;
   }
 
+  // Many fingers stay calm: fingers landing together (within CHORD ms) give one note; moving fingers together make at
+  // most MOVE_RINGS rings a second (Drukte Weinig, more with Meer) and one note per NOTE_GAP for the whole pond.
+  const CHORD = 120;
+  const MOVE_RINGS = { weinig: 4, meer: 6 };
+  let lastNote = -Infinity;
+  let lastMoveRing = -Infinity;
+  let busy = 'weinig';
+  function note(t, n, vol) {
+    if (t - lastNote < CHORD) return { vol };
+    lastNote = t;
+    return { note: n, vol };
+  }
+
   function down(hand) {
     hand.walked = 0;
     hand.lastRing = hand.t;
-    return { note: touchAt(hand.x, hand.y, hand.big), vol: hand.big ? 0.7 : 0.55 };
+    const n = touchAt(hand.x, hand.y, hand.big);
+    return note(hand.t, n, hand.big ? 0.7 : 0.55);
   }
 
-  /** A hand moved: another ring every so often (never more than 3 a second). */
+  /** A hand moved: another ring every so often (never more than 3 a second for a hand, MOVE_RINGS for the pond). */
   function move(hand, dx, dy) {
     hand.walked = (hand.walked || 0) + Math.hypot(dx, dy);
-    if (hand.walked > 140 && hand.t - hand.lastRing > NOTE_GAP * 1000) {
+    if (hand.walked > 140 && hand.t - hand.lastRing > NOTE_GAP * 1000 && hand.t - lastMoveRing > 1000 / (MOVE_RINGS[busy] || 4)) {
       hand.walked = 0;
       hand.lastRing = hand.t;
-      return { note: touchAt(hand.x, hand.y, hand.big), vol: 0.4 };
+      lastMoveRing = hand.t;
+      const n = touchAt(hand.x, hand.y, hand.big);
+      return hand.t - lastNote > NOTE_GAP * 1000 ? note(hand.t, n, 0.4) : null;
     }
     return null;
   }
@@ -422,7 +439,7 @@ export function createWater() {
       const t = r.age / life;
       const fade = (1 - t) * (1 - t);
       const appear = clamp(r.age / 0.25, 0, 1); // a soft start, never a flash
-      const a = look.crestA * fade * appear * (r.faint ? 0.35 : 1);
+      const a = look.crestA * fade * appear * (r.faint ? 0.35 : 1) * (r.out ?? 1);
       if (motion.reduced) {
         // nothing travels: three still crests that fade where they are
         for (const [rr, o] of [[24, 1], [44, 0.7], [66, 0.45]]) crest(ctx, r.x, r.y, rr * (r.big ? 1.3 : 1), a * o, wd * 0.9);
@@ -430,7 +447,7 @@ export function createWater() {
       }
       const front = r.age * RING_SPEED * (motion.speed || 1) + 10;
       // the shaded far side of the first crest: there while the ring is young, gone (smoothly) by 60 % of its life
-      if (t < 0.6) trough(ctx, r.x, r.y, front + 1, look.shadeA * appear * (1 - t / 0.6), wd * 1.5);
+      if (t < 0.6) trough(ctx, r.x, r.y, front + 1, look.shadeA * appear * (1 - t / 0.6) * (r.out ?? 1), wd * 1.5);
       for (let j = 0; j < (r.big ? 3 : 2); j++) {
         const rr = front - j * 30;
         if (rr < 8) continue;

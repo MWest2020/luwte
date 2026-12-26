@@ -143,3 +143,57 @@ test('switch control still works with fingers on the screen', async ({ page }) =
   expect(s.hands).toBe(2);
   await touch(page, 'touchEnd', []);
 });
+
+test('past Drukte\'s number a further finger is silent: it moves nothing, and the others draw where they are', async ({ page }) => {
+  await open(page, { scene: 'zand' });
+  const five = [...Array(5)].map((_, i) => [150 + i * 220, 200, 8]);
+  await touch(page, 'touchStart', five);
+  await touch(page, 'touchStart', [...five, [640, 650, 8]]);
+  await page.waitForTimeout(50);
+  const s0 = await state(page);
+  expect(s0.hands).toBe(5);
+  for (let i = 1; i <= 8; i++) {
+    await touch(page, 'touchMove', [...five, [640 + i * 30, 650, 8]]);
+    await page.waitForTimeout(16);
+  }
+  const s1 = await state(page);
+  expect(s1.scene_.lines).toBe(s0.scene_.lines);
+  await touch(page, 'touchEnd', []);
+});
+
+test('a contact that grows to palm size as it rests becomes a palm and takes in the fingers by it', async ({ page }) => {
+  await open(page, { scene: 'water' });
+  await touch(page, 'touchStart', [[500, 400, 8], [600, 420, 8]]);
+  await page.waitForTimeout(50);
+  expect((await state(page)).hands).toBe(2);
+  await touch(page, 'touchMove', [[502, 402, 40], [600, 420, 8]]);
+  await page.waitForTimeout(50);
+  expect((await state(page)).hands).toBe(1);
+  await touch(page, 'touchEnd', []);
+});
+
+test('a finger that bounces off the glass and back (a tremor) is the same touch: no second ring', async ({ page }) => {
+  await open(page, { scene: 'water' });
+  await touch(page, 'touchStart', [[500, 400, 8]]);
+  await page.waitForTimeout(80);
+  await touch(page, 'touchEnd', []);
+  await page.waitForTimeout(60);
+  await touch(page, 'touchStart', [[510, 405, 8]]);
+  await page.waitForTimeout(80);
+  expect((await state(page)).scene_.rings).toBe(1);
+  await touch(page, 'touchEnd', []);
+  // a new touch later, or elsewhere, answers again
+  await page.waitForTimeout(400);
+  await touch(page, 'touchStart', [[500, 400, 8]]);
+  await page.waitForTimeout(50);
+  expect((await state(page)).scene_.rings).toBe(2);
+  await touch(page, 'touchEnd', []);
+});
+
+test('zand with Hark: the fingers of one hand hold one rake, as in v1', async ({ page }) => {
+  await open(page, { scene: 'zand', zandTool: 'hark' });
+  await touch(page, 'touchStart', [[300, 400, 8], [380, 420, 8], [460, 410, 8]]);
+  await page.waitForTimeout(50);
+  expect((await state(page)).hands).toBe(1);
+  await touch(page, 'touchEnd', []);
+});

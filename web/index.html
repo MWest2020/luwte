@@ -45,9 +45,10 @@
       <path class="grow" d="M112,20V110" pathLength="1"/>
     </svg>
   </div>
-  <p id="back-hint" class="back-hint" role="status" hidden><span>Terug: houd de hoek rechtsboven 3 seconden vast</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18L18 6M9 6h9v9"/></svg></p>
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
+<!-- not part of the play area (which has no words): once, for the carer, over it -->
+<p id="back-hint" class="back-hint" role="status" hidden><span>Terug: houd de hoek rechtsboven 3 seconden vast</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18L18 6M9 6h9v9"/></svg></p>
 
 <section id="lock" class="sheet" hidden aria-labelledby="lock-title">
   <div class="lock-box">
@@ -96,7 +97,7 @@
       </div>
     </section>
     <section class="card" aria-labelledby="h-prikkels">
-      <h2 id="h-prikkels">Prikkels <span class="scope-tag" aria-hidden="true"></span></h2>
+      <h2 id="h-prikkels">Prikkels <span class="scope-tag"></span></h2>
       <p class="note">Begint aan de rustige kant. Meer kan, als u dat kiest.</p>
       <div class="row">
         <span class="rl" id="l-geluid">Geluid</span>
@@ -127,7 +128,7 @@
 
     <div class="col">
       <section class="card" aria-labelledby="h-bediening">
-        <h2 id="h-bediening">Bediening <span class="scope-tag" aria-hidden="true"></span></h2>
+        <h2 id="h-bediening">Bediening <span class="scope-tag"></span></h2>
         <p class="always"><b>Aanraken</b><span>altijd aan</span></p>
         <fieldset class="plain">
           <legend class="lab">Extra bediening, kies er één</legend>
@@ -195,7 +196,7 @@
         </fieldset>
       </section>
       <section class="card" aria-labelledby="h-sessie">
-        <h2 id="h-sessie">Sessie <span class="scope-tag" aria-hidden="true"></span></h2>
+        <h2 id="h-sessie">Sessie <span class="scope-tag"></span></h2>
         <fieldset class="plain">
           <legend class="lab">Duur, telt vanaf nu</legend>
           <div class="seg" data-key="session"><label><input type="radio" name="session" value="10"><span>10 min</span></label><label><input type="radio" name="session" value="20"><span>20 min</span></label><label><input type="radio" name="session" value="30"><span>30 min</span></label><label><input type="radio" name="session" value="0"><span>Open</span></label></div>

@@ -27,7 +27,8 @@ const SHH_GAP = 420; // ms
 // A finger's groove (in cells of the tray, about 4 CSS px on a tablet): about as wide as a fingertip's trace in fine
 // sand, shallow enough that its banks stay soft folds (design-v0: no hard stripes). A palm's is broader and shallower.
 export const FINGER = Object.freeze({ r: 2.8, depth: 0.028, rim: 1.9, step: 0.6 });
-export const PALM_GROOVE = Object.freeze({ r: 3.4, depth: 0.022, rim: 2.2, step: 0.8 });
+export const PALM_GROOVE = Object.freeze({ r: 6.5, depth: 0.014, rim: 2.8, step: 1.1 });
+const FAINT = 0.3; // after the session's end: the same groove, much lighter
 
 // Stones [x, y, rx, ry, turn, seed, zone radius] in design units.
 const L = {
@@ -208,7 +209,7 @@ export function createZand() {
   function move(hand, dx, dy) {
     const a = toCell(hand.x - dx, hand.y - dy);
     const b = toCell(hand.x, hand.y);
-    if (tool === 'hark' || faint) rakeLine(a, b);
+    if (tool === 'hark') rakeLine(a, b);
     else {
       if (!hand.drew) {
         hand.drew = true;
@@ -243,7 +244,8 @@ export function createZand() {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / g.step));
-    for (let i = 1; i <= n; i++) T.dig(tray, a.x + (dx * i) / n, a.y + (dy * i) / n, g.r, g.depth, g.rim, dx, dy);
+    const depth = g.depth * (faint ? FAINT : 1);
+    for (let i = 1; i <= n; i++) T.dig(tray, a.x + (dx * i) / n, a.y + (dy * i) / n, g.r, depth, g.rim, dx, dy);
   }
 
   /** A switch press: one slow half circle round the stone, each press the next one, further out. */
