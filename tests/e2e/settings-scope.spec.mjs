@@ -217,3 +217,18 @@ test('a corner hold let go after a long press says to hold three seconds (at mos
   await holdCorner(page, 300);
   await expect(page.locator('#back-hint')).toBeHidden();
 });
+
+test('under Alleen Zand, × beside one mark puts only that setting back to every scene\'s', async ({ page }) => {
+  await open(page, { scene: 'zand', brightness: 0.85, own: { zand: { brightness: 0.6, contrast: 'hoog' } } });
+  await carer(page);
+  await page.locator('#scope input[value="scene"]').check({ force: true });
+  const clr = page.locator('#brightness').locator('xpath=ancestor::div[contains(@class,"row")][1]').locator('.own-clear');
+  await expect(clr).toBeVisible();
+  await clr.click();
+  await expect(clr).toBeHidden();
+  const s = await state(page);
+  expect(s.settings.brightness).toBe(0.85);
+  expect(s.settings.contrast).toBe('hoog');
+  const axe = await new AxeBuilder({ page }).include('#carer').analyze();
+  expect(axe.violations).toEqual([]);
+});

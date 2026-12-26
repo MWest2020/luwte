@@ -189,16 +189,8 @@ export function update(state, patch, scope = 'all') {
   const id = state.device.profile;
   const p = state.profiles[id];
   let next;
-  if (scope === 'all' || !SCENES.includes(scope)) {
-    // a scene's own value that is now the same as every scene's: that scene follows every scene again for it
-    const b = cleanFields({ ...p, ...patch });
-    const own = {};
-    for (const [sc, o] of Object.entries(p.own || {})) {
-      own[sc] = { ...o };
-      for (const k of Object.keys(patch)) if (k in own[sc] && JSON.stringify(cleanFields({ ...b, [k]: own[sc][k] })[k]) === JSON.stringify(b[k])) delete own[sc][k];
-    }
-    next = { ...p, ...patch, own };
-  }
+  // a change for every scene never touches a scene's own values (a slider dragged past one must not end it)
+  if (scope === 'all' || !SCENES.includes(scope)) next = { ...p, ...patch, own: p.own };
   else {
     const mine = {};
     const rest = {};

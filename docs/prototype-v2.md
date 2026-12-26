@@ -50,7 +50,7 @@ kunnen instellen aub."
   - choosing another scene in the Scène card puts the bar back on *Alle scènes*;
   - **Alles stil** always silences and stills what plays now, whatever the bar says (every scene, and every scene's
     own sound and motion); a second press in the same visit puts back sound and motion as they were, and nothing else.
-  - A change for every scene that makes a scene's own value the same as every scene's ends that scene's own value.
+  - A change for every scene never ends a scene's own value (a slider dragged past it leaves it alone).
   - The switch keys, the scene, the start setting, the Zand tool and the pincode hold for every scene. The carer screen
     opens on *Alle scènes* every visit. Over the picture chooser the every-scene settings apply (the chooser's ring
     and brightness); a picked scene brings its own.
@@ -85,3 +85,32 @@ kunnen instellen aub."
 - Screenshots and GIFs: `tools/shoot-v2.mjs`, `tools/gif.py` (in `~/.local/state/experiments/luwte-v2/` on the agent
   host).
 - Frames per second at 4x CPU slowing: `tools/luwte-fps.py` now also measures five fingers moving in every scene.
+
+## Scores and numbers
+
+**Reviews** (calmness / accessibility / visual quality out of 10; the aim is at least 8 from both, a goal rather than a
+gate). agy is Gemini, read-only, from the diff and the screenshots; Opus is a Claude reviewer who also ran the pure
+modules in node to probe the rules (it gave one score per area). A separate Opus read-only code review of the whole
+diff found 0 HIGH, 4 MEDIUM and 5 LOW issues in round 1, 3 MEDIUM and 3 LOW in round 2, 2 LOW in round 3; all fixed.
+
+| Round | Zand agy | Zand Opus | Water, Licht, Wind agy | WLW Opus | Carer scope agy | Scope Opus | Way back agy | Way back Opus | Main changes after it |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7 / 6 / 8 | 7 | 8 / 6 / 8 | 6 | 8 / 5 / 7 | 7 | 8 / 6 / 7 | 8 | Alles stil on every layer; a finger past Drukte silent (it moved the nearest finger's line); Water's notes and rings calmed; palm grows on pointermove; broad palm groove; tremor bounce; scope back to every scene on a scene change; hint for pre-v2 devices |
+| 2 | 8 / 7 / 8 | 8 | 8 / 6 / 8 | 7 | 8 / 7 / 8 | 7 | 8 / 7 / 8 | 8 | The tremor rule silenced steady tapping and stopped Water rings after a bounce: a fixed 250 ms that keeps the touch's state; Alles stil's undo only sound and motion; palms move without a line; a silent finger wakes; hint until the carer screen is opened |
+| 3 | **8 / 8 / 8** | **8** | **8 / 8 / 8** | **8** | 8 / 7 / 8 | 7 | **8 / 8 / 8** | **8** | A change for every scene ended a scene's own value when a slider passed it: removed; no "Zand: uit" beside Geluid uit; × beside a mark puts one setting back; the hint's words go to the screen reader through the play screen's own line |
+
+**Frames per second** at 4x CPU slowing (`tools/luwte-fps.py`, headless Chromium on the shared agent host, measured at
+load 2.8–3.9, 26 Dec 01:51): the JavaScript per frame stays at 0.4–1.3 ms on average in every moment, also with five
+fingers.
+
+| Scene | Tablet 1180x820 (dpr 2): v1 moment / five fingers / scan | Phone 390x844 (dpr 3): v1 moment / five fingers / scan |
+|---|---|---|
+| Water | 49 / 48 / 50 | 60 / 60 / 60 |
+| Zand | 60 / 60 / 60 | 60 / 60 / 60 |
+| Licht | 58 / 59 / 60 | 60 / 60 / 60 |
+| Wind | 55 / 56 / 54 | 60 / 58 / 60 |
+
+Water and Wind on the tablet stay under 57 in the moments v1 measured too (Water's scan 50, with no finger at all):
+the host was busier than for v1 (two other long-running processes held about two of its four cores), and v1's own
+main branch, measured the same minute at load 4.4, gave the same (Water rings 55 / scan 49, v2 54 / 54). The five-finger
+moments cost no more than v1's. A measurement on a quiet host is still to do.

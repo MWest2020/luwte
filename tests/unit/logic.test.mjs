@@ -190,6 +190,11 @@ test('settings: every scene by default, a scene may have its own values', () => 
   assert.equal(S.current(b).zandTool, 'vingers');
   assert.equal(S.current(S.update(b, { zandTool: 'hark' })).zandTool, 'hark');
   assert.equal(S.current(S.update(b, { zandTool: 'schep' })).zandTool, 'vingers');
+  // dragging a slider for every scene past a scene's own value leaves that value alone
+  let v = S.update(S.update(S.load(mem()), { volume: 0.8 }), { volume: 0.3 }, 'zand');
+  for (const x of [0.6, 0.45, 0.3, 0.15, 0.1, 0.9]) v = S.update(v, { volume: x });
+  assert.equal(S.effective(v, 'zand').volume, 0.3);
+  assert.deepEqual(S.ownKeys(v, 'zand'), ['volume']);
   // Alles stil: silent and still in every scene, also where a scene has its own sound or motion
   let q = S.update(S.update(S.load(mem()), { sound: true, motion: 'normaal', scene: 'zand' }), { sound: true, motion: 'normaal', volume: 0.9 }, 'zand');
   q = S.update(q, { motion: 'langzaam' }, 'water');

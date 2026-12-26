@@ -48,7 +48,7 @@
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
 <!-- not part of the play area (which has no words): once, for the carer, over it -->
-<p id="back-hint" class="back-hint" role="status" hidden><span>Terug: houd de hoek rechtsboven 3 seconden vast</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18L18 6M9 6h9v9"/></svg></p>
+<p id="back-hint" class="back-hint" hidden><span>Terug: houd de hoek rechtsboven 3 seconden vast</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18L18 6M9 6h9v9"/></svg></p>
 
 <section id="lock" class="sheet" hidden aria-labelledby="lock-title">
   <div class="lock-box">
@@ -100,7 +100,7 @@
       <h2 id="h-prikkels">Prikkels <span class="scope-tag"></span></h2>
       <p class="note">Begint aan de rustige kant. Meer kan, als u dat kiest.</p>
       <div class="row">
-        <span class="rl" id="l-geluid">Geluid</span>
+        <span class="rl"><span id="l-geluid">Geluid</span></span>
         <div class="ctl">
           <button type="button" role="switch" class="sw" id="sound" aria-checked="true" aria-labelledby="l-geluid"><span>Aan</span><em aria-hidden="true"></em></button>
           <div class="sl"><span><span id="l-volume">Hoogste volume</span> <b id="volume-out" aria-hidden="true">zacht</b></span><input type="range" id="volume" min="0" max="1" step="0.05" aria-labelledby="l-volume"></div>
@@ -192,7 +192,7 @@
         </fieldset>
         <fieldset class="plain">
           <legend class="lab">In het zand tekent</legend>
-          <div class="seg" data-key="zandTool"><label><input type="radio" name="zandTool" value="vingers"><span>Elke vinger een lijn</span></label><label><input type="radio" name="zandTool" value="hark"><span>Een hark</span></label></div>
+          <div class="seg" data-key="zandTool"><label><input type="radio" name="zandTool" value="vingers"><span>Elke vinger</span></label><label><input type="radio" name="zandTool" value="hark"><span>Een hark</span></label></div>
         </fieldset>
       </section>
       <section class="card" aria-labelledby="h-sessie">

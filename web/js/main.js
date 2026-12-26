@@ -271,8 +271,13 @@ function handDown(e) {
   const back = lifted.find((u) => t - u.t < BOUNCE_MS && Math.hypot(u.x - p.x, u.y - p.y) < 40);
   if (back && !big && !at.absorb.length) {
     lifted.splice(lifted.indexOf(back), 1);
-    // it goes on with the lifted touch's own state (its last ring, its walk), so it answers again as it moves
+    // it goes on as the lifted touch, with its id and its state (its last ring, its walk), so it answers as it moves
+    hands.delete(h.id);
+    h.id = back.hand.id;
+    hands.set(h.id, h);
+    pointerHand.set(e.pointerId, h.id);
     for (const [k, v] of Object.entries(back.hand)) if (!(k in h)) h[k] = v;
+    scene.resume?.(h);
     h.bounced = true; // its own lift starts no new window: steady tapping always answers
     schedule();
     return;
@@ -319,6 +324,7 @@ window.addEventListener('pointermove', (e) => {
     const m = centre([...h.pts.values()]);
     h.x = m.x;
     h.y = m.y;
+    schedule();
     return;
   }
   const c = centre([...h.pts.values()]);
@@ -333,11 +339,24 @@ window.addEventListener('pointermove', (e) => {
   schedule();
 });
 
-/** A silent touch (past Drukte's number) answers once there is room again: the others have lifted. */
+/** A silent touch (past Drukte's number) answers once there is room again: placed as a new touch would be. */
 function wakeSilent(e) {
-  if (chooser.isOpen() || hands.size >= (MAX_TOUCHES[cur().busy] || MAX_TOUCHES.weinig)) return;
+  const c = cur();
+  const max = MAX_TOUCHES[c.busy] || MAX_TOUCHES.weinig;
+  if (chooser.isOpen() || hands.size >= max) return;
   const p = pointOf(e);
-  const h = { id: ++handSeq, x: p.x, y: p.y, big: e.width >= PALM || e.height >= PALM, t: now(), pts: new Map([[e.pointerId, p]]) };
+  const big = e.width >= PALM || e.height >= PALM;
+  const at = placeTouch(hands, p.x, p.y, big, { radius: handRadius(size.w, size.h), max, oneHand: scene.name === 'zand' && c.zandTool === 'hark' });
+  if (at.silent) return;
+  if (at.join !== null) {
+    const h = hands.get(at.join);
+    h.pts.set(e.pointerId, p);
+    pointerHand.set(e.pointerId, h.id);
+    absorb(h, at.absorb);
+    return;
+  }
+  const h = { id: ++handSeq, x: p.x, y: p.y, big, t: now(), pts: new Map([[e.pointerId, p]]) };
+  absorb(h, at.absorb);
   hands.set(h.id, h);
   pointerHand.set(e.pointerId, h.id);
   scene.quiet?.(ended());
@@ -928,6 +947,7 @@ function showBackHint(text = BACK_TEXT, ms = HINT_MS) {
   backHint.querySelector('span').textContent = text;
   backHint.classList.remove('going');
   backHint.hidden = false;
+  setTimeout(() => ($('#say').textContent = text), 400); // for a screen reader, after what a pick said
   hintTimer = setTimeout(hideBackHint, ms);
 }
 function hideBackHint(now_ = false) {
