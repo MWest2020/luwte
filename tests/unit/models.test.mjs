@@ -14,6 +14,10 @@ test('pond: a touch makes a ring and a note from 0 to 9; rings are capped', () =
     const n = pondTouch(p, (i * 61) % 1280, (i * 37) % 800);
     assert.ok(n >= 0 && n <= 9);
   }
+  // at most MAX_RINGS live rings; older ones fade out quickly (never cut off), and are gone within RING_OUT
+  assert.equal(p.rings.filter((r) => !r.going).length, MAX_RINGS);
+  assert.ok(p.rings.length <= MAX_RINGS * 2);
+  pondStep(p, 0.6, []);
   assert.equal(p.rings.length, MAX_RINGS);
 });
 
@@ -330,4 +334,13 @@ test('lights: a trembling hand on the border of two sets keeps its lights, and t
   }
   assert.ok(changes <= COME.weinig + 2, `owner changes: ${changes}`);
   for (const p of l.lights) if (p.owner === 1) assert.ok(Math.hypot(p.x - 450, p.y - 650) < 120);
+});
+
+test('lights: with many fingers down every finger gets at least one light, two when there are enough', async () => {
+  const { floorFor } = await import('../../web/js/core/lights.js');
+  assert.equal(floorFor(7, 1), 2);
+  assert.equal(floorFor(7, 3), 2);
+  assert.equal(floorFor(7, 5), 1);
+  assert.equal(floorFor(11, 10), 1);
+  assert.equal(floorFor(7, 0), 2);
 });

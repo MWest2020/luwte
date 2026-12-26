@@ -8,6 +8,7 @@
 // fish stay where they are.
 
 export const MAX_RINGS = 6;
+export const RING_OUT = 0.5; // s: a ring over the cap fades out in this time
 export const RING_LIFE = 3.2; // s at speed 1
 export const RING_SPEED = 70; // CSS px a second at speed 1
 export const NOTE_GAP = 0.34; // s between two notes of one hand: never more than 3 a second
@@ -53,8 +54,11 @@ export function createPond(w, h, busy = 'weinig', seed = 7, layout = LAYOUT, pla
 
 /** A touch on the pond: a ring at (x, y). Returns the note (0-9) its place gives, by height and side. */
 export function pondTouch(p, x, y, big = false) {
-  p.rings.push({ x, y, age: 0, big });
-  while (p.rings.length > MAX_RINGS) p.rings.shift();
+  p.rings.push({ x, y, age: 0, big, out: 1 });
+  // more than MAX_RINGS: the oldest fades out quickly (RING_OUT s), never vanishes at once
+  const live = p.rings.filter((r) => !r.going);
+  if (live.length > MAX_RINGS) live[0].going = true;
+  while (p.rings.length > MAX_RINGS * 2) p.rings.shift();
   return Math.round(clamp(1 - y / p.h, 0, 1) * 6 + clamp(x / p.w, 0, 1) * 3);
 }
 
@@ -69,8 +73,11 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
   const sp = reduced ? 1 : motion.speed;
   const life = ringLife(sp);
   p.t += dt;
-  for (const r of p.rings) r.age += dt;
-  p.rings = p.rings.filter((r) => r.age < life);
+  for (const r of p.rings) {
+    r.age += dt;
+    if (r.going) r.out = Math.max(0, (r.out ?? 1) - dt / RING_OUT);
+  }
+  p.rings = p.rings.filter((r) => r.age < life && (r.out ?? 1) > 0);
   // a lily pad rocks a little as a ring's front passes under it
   for (const pad of p.pads) {
     if (!reduced) {

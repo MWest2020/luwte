@@ -1,7 +1,9 @@
 // Zand: raked sand round stones, seen from above (docs/design/mockups-v0/02-zand-scan.html). It starts raked: long,
-// gently waving lines, and circles round each stone. A hand drawn over the sand rakes four parallel furrows; a touch
-// that stays presses a soft hollow. A switch press rakes one slow arc round the scanned stone, each press the next
-// arc. Every stone's raked circle is one scanning zone.
+// gently waving lines, and circles round each stone. Every finger drawn over the sand draws its own soft groove (one
+// finger, or several at once: each its own line); a palm draws one broad, shallow one. With "Hark" (the carer's
+// choice) every touch rakes four parallel furrows instead. A touch that stays presses a soft hollow. A switch press
+// draws one slow arc round the scanned stone (a groove, or the rake's furrows), each press the next arc. Every stone's
+// raked circle is one scanning zone.
 //
 // The sand is Bazibo's height field (core/tray.js: dig, rake, the slow sliding of steep sand), drawn by `drawSand`, an
 // adaptation of Bazibo's drawTray (web/games/rusttafel/sand-draw.js at commit d647dbeb, MIT; see NOTICE): lit from the
@@ -22,6 +24,11 @@ export const groove = (th) => {
   return 0.25 - u * u * u * u;
 };
 const SHH_GAP = 420; // ms
+// A finger's groove (in cells of the tray, about 4 CSS px on a tablet): about as wide as a fingertip's trace in fine
+// sand, shallow enough that its banks stay soft folds (design-v0: no hard stripes). A palm's is broader and shallower.
+export const FINGER = Object.freeze({ r: 2.8, depth: 0.028, rim: 1.9, step: 0.6 });
+export const PALM_GROOVE = Object.freeze({ r: 6.5, depth: 0.014, rim: 2.8, step: 1.1 });
+const FAINT = 0.3; // after the session's end: the same groove, much lighter
 
 // Stones [x, y, rx, ry, turn, seed, zone radius] in design units.
 const L = {
@@ -120,6 +127,8 @@ export function createZand() {
   const nextArc = new Map(); // stone -> presses so far
   let moved = false;
   let strokes = 0; // how many answers the sand gave (tests)
+  let tool = 'vingers'; // 'vingers': a groove per finger; 'hark': four furrows per touch (the carer's choice)
+  let lines = 0; // grooves drawn by fingers (tests)
 
   const toCell = (x, y) => ({ x: (x / st.w) * tray.cols, y: (y / st.h) * tray.rows });
 
@@ -200,7 +209,14 @@ export function createZand() {
   function move(hand, dx, dy) {
     const a = toCell(hand.x - dx, hand.y - dy);
     const b = toCell(hand.x, hand.y);
-    rakeLine(a, b);
+    if (tool === 'hark') rakeLine(a, b);
+    else {
+      if (!hand.drew) {
+        hand.drew = true;
+        lines++;
+      }
+      grooveLine(a, b, hand.big ? PALM_GROOVE : FINGER);
+    }
     moved = true;
     strokes++;
     if (hand.t - (hand.shh || 0) > SHH_GAP && Math.hypot(dx, dy) > 4) {
@@ -223,6 +239,15 @@ export function createZand() {
     }
   }
 
+  /** One finger's groove from cell a to cell b: a round brush every `g.step` cells, the sand pushed to its banks. */
+  function grooveLine(a, b, g) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / g.step));
+    const depth = g.depth * (faint ? FAINT : 1);
+    for (let i = 1; i <= n; i++) T.dig(tray, a.x + (dx * i) / n, a.y + (dy * i) / n, g.r, depth, g.rim, dx, dy);
+  }
+
   /** A switch press: one slow half circle round the stone, each press the next one, further out. */
   function act(i, motion) {
     const k = i % stones.length;
@@ -242,7 +267,7 @@ export function createZand() {
     const rings = Math.max(1, Math.floor((so.zone - inner) / RIDGE - 0.3));
     const r = inner + RIDGE * (0.5 + (Math.floor(j / 2) % rings));
     const a0 = -Math.PI / 2 + (j % 2) * Math.PI;
-    const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
+    const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, tool, dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
     arcs.push(arc);
     strokes++;
     if (motion.reduced) stepArc(arc, 1);
@@ -257,8 +282,9 @@ export function createZand() {
       const a = arc.a0 + ((arc.a1 - arc.a0) * arc.j) / ARC_STEPS;
       const p = st.to(so.x + Math.cos(a) * arc.r, so.y + Math.sin(a) * arc.r);
       const c = toCell(p.x, p.y);
-      // the tines across the arc: rake along the tangent
-      T.rake(tray, c.x, c.y, -Math.sin(a), Math.cos(a));
+      if (arc.tool === 'hark') T.rake(tray, c.x, c.y, -Math.sin(a), Math.cos(a)); // the tines across the arc
+      else if (arc.last) grooveLine(arc.last, c, FINGER); // one groove, as a finger draws it
+      arc.last = c;
       arc.j++;
     }
     arc.done = upto;
@@ -300,6 +326,8 @@ export function createZand() {
     draw,
     zones: () => zones,
     quiet: (v) => (faint = !!v),
-    state: () => ({ cols: tray.cols, rows: tray.rows, arcs: arcs.length, strokes, sum: T.totals(tray).sand }),
+    /** The carer's settings that change how the sand answers, not what it looks like (no new sand). */
+    configure: (c) => (tool = c.zandTool === 'hark' ? 'hark' : 'vingers'),
+    state: () => ({ cols: tray.cols, rows: tray.rows, arcs: arcs.length, strokes, lines, tool, sum: T.totals(tray).sand }),
   };
 }

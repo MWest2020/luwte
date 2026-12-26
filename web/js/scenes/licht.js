@@ -371,6 +371,11 @@ export function createLicht() {
     return null;
   }
 
+  /** A finger back on the glass after a tremor's bounce: the same touch goes on, its lights follow it again. */
+  function resume(hand) {
+    for (let i = pulls.length - 1; i >= 0; i--) if (pulls[i].id === hand.id) pulls.splice(i, 1);
+  }
+
   function act(i) {
     const z = zones[i % zones.length];
     pulls.length = 0; // the newest press answers at once
@@ -416,6 +421,7 @@ export function createLicht() {
     down,
     move: () => null,
     up,
+    resume,
     act,
     step,
     draw,
@@ -424,6 +430,7 @@ export function createLicht() {
     state: () => ({
       lights: lights.lights.length,
       gathered: gathered(lights),
+      owners: [...new Set(lights.lights.map((p) => p.owner).filter((o) => o !== null))].length, // how many hands lights follow
       glow: meanGlow(lights),
       touches,
       at: lights.lights.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })),

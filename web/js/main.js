@@ -4,7 +4,7 @@
 import * as S from './settings.js';
 import { createSession, sessionLevel } from './session.js';
 import { createScan, scanTick, scanMove, scanActed } from './scan.js';
-import { handFor, handRadius, centre, PALM } from './touch.js';
+import { placeTouch, within, handRadius, centre, PALM, MAX_TOUCHES } from './touch.js';
 import * as audio from './audio.js';
 import { createWater } from './scenes/water.js';
 import { createZand } from './scenes/zand.js';
@@ -27,7 +27,8 @@ const store = (() => {
   }
 })();
 let state = S.load(store);
-const cur = () => S.current(state);
+// the settings in use: the scene's (every scene's, with its own values); over the picture chooser every scene's
+const cur = () => (chooser?.isOpen() ? S.base(state) : S.current(state));
 const prefersReduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const play = $('#play');
@@ -50,7 +51,9 @@ const LABELS = {
   wind: 'Wind: lang gras in de avond. Veeg over het scherm.',
 };
 let scene = null;
-const chooser = createChooser({
+// eslint-disable-next-line prefer-const
+let chooser = null;
+chooser = createChooser({
   pick,
   say: (t) => ($('#say').textContent = t),
   paused: () => !carerShut() || document.visibilityState === 'hidden',
@@ -72,8 +75,11 @@ let audioLevel = -1;
 let cornerLift = 1;
 const CARER_IDLE = 5 * 60000; // ms: a carer screen left open goes back to play (its buttons are within a player's reach)
 let carerIdle = 0;
-const hands = new Map(); // hand id -> { id, x, y, big, t, pts: Map(pointerId -> {x, y}) }
-const pointerHand = new Map(); // pointerId -> hand id
+const hands = new Map(); // hand id -> { id, x, y, big, t, pts: Map(pointerId -> {x, y}) }: a finger, or a palm or fist
+const pointerHand = new Map(); // pointerId -> hand id (null: a silent touch past Drukte's number)
+let handSeq = 0; // hand ids: a browser may give a released pointer's id to a new one
+const lifted = []; // fingers just lifted that answered: { x, y, t, hand } (a tremor's bounce comes back to the same place)
+const BOUNCE_MS = 250; // a finger back on the glass within this time, within 40 px, is the same touch (a tremor)
 let raf = 0;
 let lastT = 0;
 const frames = [];
@@ -99,6 +105,7 @@ function applyLook() {
   corner.style.opacity = String(Math.round((0.45 + 0.55 * shown) * cornerLift * 100) / 100);
   scanEl.style.setProperty('--lift', String(Math.round((0.55 + 0.45 * ((c.brightness - S.BRIGHT_MIN) / (1 - S.BRIGHT_MIN))) * 100) / 100));
   play.dataset.scene = c.scene;
+  scene?.configure?.(c);
   // the chooser dims with the carer's brightness too (its ring stays light)
   $('#kiezen').style.setProperty('--dim', String(Math.round((1 - c.brightness) * 100) / 100));
   stage.setAttribute('aria-label', LABELS[c.scene] || LABELS.water);
@@ -129,6 +136,7 @@ function useScene(name, fresh = true) {
   }
   sceneSig = sig;
   scene = scenes[name] || scenes.water;
+  scene.configure?.(c);
   layout(true);
 }
 
@@ -233,18 +241,47 @@ function handDown(e) {
   guardBack();
   const p = pointOf(e);
   const big = e.width >= PALM || e.height >= PALM;
-  const id = handFor(hands, p.x, p.y, handRadius(size.w, size.h));
-  if (id !== null) {
-    // another finger of a hand already down (a palm, a fist): part of that hand, no new answer
-    const h = hands.get(id);
-    h.pts.set(e.pointerId, p);
-    pointerHand.set(e.pointerId, id);
-    h.big = true;
+  // every finger answers on its own; a palm or a fist is one hand (touch.js)
+  const c = cur();
+  const at = placeTouch(hands, p.x, p.y, big, { radius: handRadius(size.w, size.h), max: MAX_TOUCHES[c.busy] || MAX_TOUCHES.weinig, oneHand: scene.name === 'zand' && c.zandTool === 'hark' });
+  if (at.silent) {
+    pointerHand.set(e.pointerId, null); // past Drukte's number of touches: this one moves nothing
     return;
   }
-  const h = { id: e.pointerId, x: p.x, y: p.y, big, t: now(), pts: new Map([[e.pointerId, p]]) };
+  if (at.join !== null) {
+    // part of a hand already down: no new answer
+    const h = hands.get(at.join);
+    h.pts.set(e.pointerId, p);
+    pointerHand.set(e.pointerId, h.id);
+    absorb(h, at.absorb);
+    if (big || h.pts.size >= 3) h.big = true; // a palm, or three contacts closer than fingertips: a fist
+    // the hand's middle moves to its new contacts without drawing a line there
+    const m = centre([...h.pts.values()]);
+    h.x = m.x;
+    h.y = m.y;
+    schedule();
+    return;
+  }
+  const h = { id: ++handSeq, x: p.x, y: p.y, big, t: now(), pts: new Map([[e.pointerId, p]]) };
+  absorb(h, at.absorb);
   hands.set(h.id, h);
   pointerHand.set(e.pointerId, h.id);
+  // a finger that bounced off the glass and came back (a tremor) goes on as the same touch: no new answer
+  const t = now();
+  const back = lifted.find((u) => t - u.t < BOUNCE_MS && Math.hypot(u.x - p.x, u.y - p.y) < 40);
+  if (back && !big && !at.absorb.length) {
+    lifted.splice(lifted.indexOf(back), 1);
+    // it goes on as the lifted touch, with its id and its state (its last ring, its walk), so it answers as it moves
+    hands.delete(h.id);
+    h.id = back.hand.id;
+    hands.set(h.id, h);
+    pointerHand.set(e.pointerId, h.id);
+    for (const [k, v] of Object.entries(back.hand)) if (!(k in h)) h[k] = v;
+    scene.resume?.(h);
+    h.bounced = true; // its own lift starts no new window: steady tapping always answers
+    schedule();
+    return;
+  }
   // after the end the scene still answers, very faintly and without a sound: nothing is ever dead to the touch
   scene.quiet?.(ended());
   const ev = scene.down(h);
@@ -252,12 +289,44 @@ function handDown(e) {
   schedule();
 }
 
+/** Hands `ids` become part of hand h (a palm over fingers): they end (scene.up) and their contacts move to h. */
+function absorb(h, ids) {
+  for (const id of ids) {
+    const o = hands.get(id);
+    if (!o || o === h) continue;
+    for (const [pid, q] of o.pts) {
+      h.pts.set(pid, q);
+      pointerHand.set(pid, h.id);
+    }
+    hands.delete(id);
+    scene.up(o);
+    h.big = true;
+  }
+  // the hand's middle moves to all its contacts without drawing a line there
+  const m = centre([...h.pts.values()]);
+  h.x = m.x;
+  h.y = m.y;
+}
+
 window.addEventListener('pointermove', (e) => {
   const id = pointerHand.get(e.pointerId);
   if (id === undefined) return;
+  if (id === null) return wakeSilent(e);
   const h = hands.get(id);
   if (!h) return;
-  h.pts.set(e.pointerId, pointOf(e));
+  const p = pointOf(e);
+  h.pts.set(e.pointerId, p);
+  if (!h.big && (e.width >= PALM || e.height >= PALM)) {
+    // a contact grows as it rests: a palm now, which takes in the fingers round it; its middle moves there without
+    // drawing a line
+    h.big = true;
+    absorb(h, within(hands, p.x, p.y, handRadius(size.w, size.h), h.id));
+    const m = centre([...h.pts.values()]);
+    h.x = m.x;
+    h.y = m.y;
+    schedule();
+    return;
+  }
   const c = centre([...h.pts.values()]);
   const dx = c.x - h.x;
   const dy = c.y - h.y;
@@ -270,6 +339,32 @@ window.addEventListener('pointermove', (e) => {
   schedule();
 });
 
+/** A silent touch (past Drukte's number) answers once there is room again: placed as a new touch would be. */
+function wakeSilent(e) {
+  const c = cur();
+  const max = MAX_TOUCHES[c.busy] || MAX_TOUCHES.weinig;
+  if (chooser.isOpen() || hands.size >= max) return;
+  const p = pointOf(e);
+  const big = e.width >= PALM || e.height >= PALM;
+  const at = placeTouch(hands, p.x, p.y, big, { radius: handRadius(size.w, size.h), max, oneHand: scene.name === 'zand' && c.zandTool === 'hark' });
+  if (at.silent) return;
+  if (at.join !== null) {
+    const h = hands.get(at.join);
+    h.pts.set(e.pointerId, p);
+    pointerHand.set(e.pointerId, h.id);
+    absorb(h, at.absorb);
+    return;
+  }
+  const h = { id: ++handSeq, x: p.x, y: p.y, big, t: now(), pts: new Map([[e.pointerId, p]]) };
+  absorb(h, at.absorb);
+  hands.set(h.id, h);
+  pointerHand.set(e.pointerId, h.id);
+  scene.quiet?.(ended());
+  const ev = scene.down(h);
+  if (!ended()) sound(ev);
+  schedule();
+}
+
 function pointerGone(e) {
   const id = pointerHand.get(e.pointerId);
   if (id === undefined) return;
@@ -280,6 +375,10 @@ function pointerGone(e) {
   if (!h.pts.size) {
     hands.delete(id);
     scene.up(h);
+    if (!h.big && !h.bounced) {
+      lifted.push({ x: h.x, y: h.y, t: now(), hand: h });
+      while (lifted.length > 10) lifted.shift();
+    }
   } else {
     const c = centre([...h.pts.values()]);
     h.x = c.x;
@@ -419,7 +518,11 @@ function say() {
 
 const CORNER_NEAR = 250; // px: a hand this close to the corner (a palm across it) stops a hold; one further away does not
 let holdFrom = { x: 0, y: 0 };
-function handNearCorner(except) {
+function handNearCorner(pointerId) {
+  // the corner touch's own hand is left out only when it is that touch alone (hand ids are not pointer ids); a touch
+  // that joined a palm or a hand near the corner is a player's hand
+  const own = hands.get(pointerHand.get(pointerId));
+  const except = own && own.pts.size === 1 ? own.id : null;
   const cx = size.w - 56;
   for (const h of hands.values()) if (h.id !== except && Math.hypot(h.x - cx, h.y - 56) < CORNER_NEAR) return true;
   return false;
@@ -429,6 +532,8 @@ window.addEventListener('pointermove', (e) => {
   if (holding !== null && e.pointerId === holding && Math.hypot(e.clientX - holdFrom.x, e.clientY - holdFrom.y) > 40) holdReset();
 });
 let holdTimers = [];
+const HOLD_HINT_GAP = 10 * 60000; // "Houd 3 seconden vast" at most once in ten minutes (the play screen has no words)
+let holdHintAt = -Infinity;
 let holding = null;
 let holdAt = 0;
 function holdStart(e) {
@@ -495,7 +600,14 @@ function holdEnd(e) {
     guardAt.x = e ? e.clientX : guardAt.x;
     guardAt.y = e ? e.clientY : guardAt.y;
     guardUntil = performance.now() + 400;
-  } else holdReset();
+  } else {
+    // let go after a long press (0.7 s or more): someone is looking for the way in
+    if (performance.now() - holdAt >= 700 && performance.now() - holdHintAt > HOLD_HINT_GAP) {
+      holdHintAt = performance.now();
+      showBackHint(HOLD_TEXT, 4000);
+    }
+    holdReset();
+  }
 }
 corner.addEventListener('pointerdown', holdStart);
 // a hand coming down on the scene while the corner is held: it was not a carer, stop
@@ -517,6 +629,7 @@ let waitUntil = 0; // after three wrong codes, a short wait (no lockout)
 
 function openLock() {
   if (!carerShut()) return;
+  hideBackHint(true);
   dropPresses(); // a switch held at that moment does not act behind the sheet
   letGo();
   setAudio();
@@ -616,6 +729,11 @@ function armCarerIdle() {
 let sessionSet = false; // the carer changed the session on this visit (Nu afronden, Nog 10 minuten, the fade)
 function openCarer(from = 'play') {
   sessionSet = false;
+  if (!state.device.hinted) {
+    // the way in is found: the line on how to come back is not shown again on this device
+    state = S.setHinted(state);
+    S.save(store, state);
+  }
   guardBack();
   armCarerIdle();
   carerEl.dataset.from = from;
@@ -632,7 +750,9 @@ function openCarer(from = 'play') {
 function applied(what) {
   applyLook();
   if (what === 'profile' || what === 'session') {
-    session = createSession(cur().session, cur().fade, now());
+    // the scene's length (also when the carer screen lies over the chooser: the scene picked there comes with it)
+    const c = S.current(state);
+    session = createSession(c.session, c.fade, now());
     sessionSet = true;
   }
 }
@@ -660,6 +780,7 @@ function backToPlay() {
   useScene(cur().scene, false);
   setAudio();
   if (chooser.isOpen()) chooser.focus(); // back on the chooser (the pincode's Terug): focus where it belongs
+  else maybeHint();
   schedule();
 }
 
@@ -783,8 +904,9 @@ if ('serviceWorker' in navigator && !TEST && location.protocol !== 'file:') {
 function showChooser(mode) {
   letGo();
   stopLoop();
-  const c = cur();
+  const c = S.base(state);
   chooser.open(mode, c.scene, c.access, c.scanSeconds);
+  applyLook(); // the chooser shows every scene's look, not the last scene's own
 }
 
 /** A tile picked (a touch, a click, a switch): that scene fills the screen and a session starts. */
@@ -803,7 +925,43 @@ function pick(name) {
   setAudio();
   if (cur().access !== 'geen') wakeLock();
   $('#say').textContent = LABELS[cur().scene].split(':')[0]; // a screen reader hears which scene came
+  maybeHint();
   schedule();
+}
+
+/** A scene starts on a device whose carer screen was never opened: the one line on how to come back. */
+function maybeHint() {
+  if (state.device.hinted || chooser.isOpen() || !carerShut()) return;
+  showBackHint();
+}
+
+// Once, after the first scene is chosen on a new device: one line for the carer on how to come back (the corner). It
+// never takes a touch (the scene answers under it) and fades after a while; the play screen has no words otherwise.
+const backHint = $('#back-hint');
+const HINT_MS = 9000;
+const BACK_TEXT = 'Terug: houd de hoek rechtsboven 3 seconden vast';
+const HOLD_TEXT = 'Houd 3 seconden vast';
+let hintTimer = 0;
+function showBackHint(text = BACK_TEXT, ms = HINT_MS) {
+  clearTimeout(hintTimer);
+  backHint.querySelector('span').textContent = text;
+  backHint.classList.remove('going');
+  backHint.hidden = false;
+  setTimeout(() => ($('#say').textContent = text), 400); // for a screen reader, after what a pick said
+  hintTimer = setTimeout(hideBackHint, ms);
+}
+function hideBackHint(now_ = false) {
+  clearTimeout(hintTimer);
+  if (backHint.hidden) return;
+  if (now_ || S.motionOf(cur().motion, prefersReduced()).reduced) {
+    backHint.hidden = true;
+    return;
+  }
+  backHint.classList.add('going');
+  hintTimer = setTimeout(() => {
+    backHint.hidden = true;
+    backHint.classList.remove('going');
+  }, 1300);
 }
 
 // Start. Nothing here waits for a gesture, for sound or for storage; if a scene fails to draw, the still dusk picture
@@ -812,6 +970,7 @@ try {
   applyLook();
   useScene(cur().scene);
   if (S.opensChooser(state)) showChooser(state.device.started ? 'speler' : 'eerst');
+  else maybeHint(); // a device set up before v2 sees the line once too
   document.documentElement.dataset.ready = '1';
 } catch (err) {
   document.documentElement.dataset.boot = 'failed';
@@ -834,6 +993,7 @@ if (TEST) {
       carer: !carerEl.hidden,
       lock: !lock.hidden,
       chooser: chooser.isOpen(),
+      hint: !backHint.hidden,
       scene_: scene.state(),
       settings: cur(),
       device: state.device,

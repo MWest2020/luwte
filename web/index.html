@@ -47,6 +47,8 @@
   </div>
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
+<!-- not part of the play area (which has no words): once, for the carer, over it -->
+<p id="back-hint" class="back-hint" hidden><span>Terug: houd de hoek rechtsboven 3 seconden vast</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18L18 6M9 6h9v9"/></svg></p>
 
 <section id="lock" class="sheet" hidden aria-labelledby="lock-title">
   <div class="lock-box">
@@ -78,16 +80,27 @@
       <button type="button" role="radio" class="chip p-steen" data-profile="steen" aria-label="Profiel steen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.6 14.8c0-4 3.3-7.2 7.4-7.2 3.4 0 5.8 2.4 5.8 5.6 0 2.7-1.9 4.6-5.1 4.6H6.7c-1.9 0-3.1-1.1-3.1-3z"/><path d="M16.2 17.6c0-1.6 1.2-2.7 2.7-2.7 1.3 0 2.1.9 2.1 2 0 1.1-.8 1.8-2 1.8h-1.4c-.9 0-1.4-.4-1.4-1.1z"/></svg></button>
     </div>
     <span class="gap"></span>
+    <button type="button" id="choose-now" class="big kies"><svg class="tiles4" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>Andere scène kiezen<small>met de plaatjes</small></span></button>
     <button type="button" id="all-still" class="big stil" aria-pressed="false"><span class="bars" aria-hidden="true"></span><span>Alles stil<small>zet geluid en beweging uit</small></span></button>
     <button type="button" id="resume" class="big verder"><span>Verder spelen</span><svg class="chev" viewBox="0 0 12 20" aria-hidden="true" focusable="false"><path d="M2 2l8 8-8 8"/></svg></button>
   </header>
 
   <div class="grid">
+    <section class="scope" aria-labelledby="scope-label">
+      <fieldset class="plain">
+        <legend class="lab" id="scope-label">Prikkels, bediening en sessie gelden voor</legend>
+        <div class="seg" id="scope"><label><input type="radio" name="scope" value="all" checked><span>Alle scènes</span></label><label><input type="radio" name="scope" value="scene"><span id="scope-scene">Alleen Zand</span></label></div>
+      </fieldset>
+      <div class="scope-state">
+        <p class="note" id="scope-note" aria-live="polite"></p>
+        <button type="button" class="pill" id="scope-clear" hidden>Zand weer als alle scènes</button>
+      </div>
+    </section>
     <section class="card" aria-labelledby="h-prikkels">
-      <h2 id="h-prikkels">Prikkels</h2>
+      <h2 id="h-prikkels">Prikkels <span class="scope-tag"></span></h2>
       <p class="note">Begint aan de rustige kant. Meer kan, als u dat kiest.</p>
       <div class="row">
-        <span class="rl" id="l-geluid">Geluid</span>
+        <span class="rl"><span id="l-geluid">Geluid</span></span>
         <div class="ctl">
           <button type="button" role="switch" class="sw" id="sound" aria-checked="true" aria-labelledby="l-geluid"><span>Aan</span><em aria-hidden="true"></em></button>
           <div class="sl"><span><span id="l-volume">Hoogste volume</span> <b id="volume-out" aria-hidden="true">zacht</b></span><input type="range" id="volume" min="0" max="1" step="0.05" aria-labelledby="l-volume"></div>
@@ -115,7 +128,7 @@
 
     <div class="col">
       <section class="card" aria-labelledby="h-bediening">
-        <h2 id="h-bediening">Bediening</h2>
+        <h2 id="h-bediening">Bediening <span class="scope-tag"></span></h2>
         <p class="always"><b>Aanraken</b><span>altijd aan</span></p>
         <fieldset class="plain">
           <legend class="lab">Extra bediening, kies er één</legend>
@@ -138,6 +151,7 @@
           <div class="key"><span><span id="key1-name">Schakelaar</span>: <b id="key1-out">Spatie</b></span><button type="button" class="pill" id="key1-learn" aria-label="Andere toets voor schakelaar 1">Andere toets</button></div>
           <div class="key" id="key2-box"><span>Schakelaar 2 (doet): <b id="key2-out">Enter</b></span><button type="button" class="pill" id="key2-learn" aria-label="Andere toets voor schakelaar 2">Andere toets</button></div>
           <p class="note" id="learn-note" aria-live="assertive"></p>
+          <p class="note" id="keys-all" hidden>De toetsen gelden voor alle scènes.</p>
           <fieldset class="plain">
             <legend class="lab">Een druk telt na</legend>
             <div class="seg" data-key="accept"><label><input type="radio" name="accept" value="0"><span>Direct</span></label><label><input type="radio" name="accept" value="0.3"><span>0,3 s</span></label><label><input type="radio" name="accept" value="0.6"><span>0,6 s</span></label></div>
@@ -176,10 +190,13 @@
           <legend class="lab">Bij het openen van Luwte</legend>
           <div class="seg" data-key="start"><label><input type="radio" name="start" value="scene"><span>Meteen spelen</span></label><label><input type="radio" name="start" value="kiezen"><span>Eerst kiezen</span></label></div>
         </fieldset>
-        <button type="button" class="out wide" id="choose-now">Nu laten kiezen<small>de speler kiest met een plaatje</small></button>
+        <fieldset class="plain">
+          <legend class="lab">In het zand tekent</legend>
+          <div class="seg" data-key="zandTool"><label><input type="radio" name="zandTool" value="vingers"><span>Elke vinger</span></label><label><input type="radio" name="zandTool" value="hark"><span>Een hark</span></label></div>
+        </fieldset>
       </section>
       <section class="card" aria-labelledby="h-sessie">
-        <h2 id="h-sessie">Sessie</h2>
+        <h2 id="h-sessie">Sessie <span class="scope-tag"></span></h2>
         <fieldset class="plain">
           <legend class="lab">Duur, telt vanaf nu</legend>
           <div class="seg" data-key="session"><label><input type="radio" name="session" value="10"><span>10 min</span></label><label><input type="radio" name="session" value="20"><span>20 min</span></label><label><input type="radio" name="session" value="30"><span>30 min</span></label><label><input type="radio" name="session" value="0"><span>Open</span></label></div>

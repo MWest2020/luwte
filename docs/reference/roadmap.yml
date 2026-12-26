@@ -27,6 +27,10 @@ items:
     title: Scenes Licht and Wind and the picture chooser (every scene findable on a new device, Eerst kiezen per profile; the carer lock unchanged)
     status: done
     evidence: "docs/prototype-v1.md (PR #4): 96 Playwright e2e + 46 unit tests green on the agent host; two independent reviews (agy, Opus) at 8 or more on calm, accessibility and look; Licht 60 and Wind 58-60 fps at 4x CPU slowing; scan ring contrast >= 4.48:1 on both new scenes"
+  - id: fingers-v2
+    title: "v2 on Mark's feedback (25 Dec): every finger answers on its own in every scene (a palm stays one touch, Zand's rake an option), settings for every scene with a scene's own values, Andere scène kiezen in the carer bar and a one-time hint on the way back"
+    status: done
+    evidence: "docs/prototype-v2.md (PR #6): 125 Playwright e2e (several touch points at once through CDP) + 48 unit tests green on the agent host; agy and Opus at 8 or more on calm, accessibility and look for Zand, Water/Licht/Wind and the way back (round 3) and the carer screen (round 4); Zand and Licht 58-60, phone 58-60 fps at 4x slowing; preview luwte-dwc.pages.dev"
   - id: switch-user
     title: A real switch user tries the scanning (scenes and chooser)
     status: todo

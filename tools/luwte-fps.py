@@ -9,6 +9,7 @@ and the script's time in each frame), always with hands moving:
   zand   rake (two hands raking), scan (switch presses raking arcs round the stones)
   licht  hold (two hands held and moving, the lights following), scan (switch presses drawing the lights)
   wind   sweep (two hands sweeping through the grass), scan (switch presses sending gusts)
+  every scene: fingers (v2: five fingers drawn together, each answering on its own: five grooves, rings, clusters, gusts)
 
     uv run --with playwright python tools/luwte-fps.py [--rate 4] [--seconds 3] [--calibrate]
 
@@ -112,6 +113,9 @@ def run(rate, seconds):
                     continue
                 start(page, url, scene)
                 out.append((scene, moment, run_it()))
+                start(page, url, scene)
+                five = [(0.2 + 0.09 * i, 0.55 + 0.04 * (i % 2)) for i in range(5)]
+                out.append((scene, "fingers", moving(page, cdp, w, h, five, seconds, lambda k, i: (min(w, h) * 0.25 * math.sin(k / 10), min(w, h) * 0.08 * math.sin(k / 7)))))
                 out.append((scene, "scan", switching(page, seconds)))
             for scene, moment, s in out:
                 print(f"{name:16} {scene:6} {moment:6} {s['fps']:5.1f} fps  frame gap p95 {s['gapP95']:5.1f} max {s['gapMax']:5.1f} ms  work {s['costAvg']:4.1f} ms (p95 {s['costP95']:4.1f}, max {s['costMax']:4.1f})  frames {s['frames']}")

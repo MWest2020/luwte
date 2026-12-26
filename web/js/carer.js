@@ -1,5 +1,7 @@
 // The carer screen: every control is a native control (radio groups, range inputs, switches as buttons with
 // role="switch"), labelled in Dutch, at least 44 px high. Changes are saved on this device at once.
+// Prikkels, Bediening and Sessie hold for every scene ("Alle scènes", the default), or, under "Alleen <scène>", for the
+// scene that plays now only (its own values, marked "eigen voor <scène>" on every setting it has one for).
 import * as S from './settings.js';
 import { extend, finishNow, minutesLeft, sessionLevel } from './session.js';
 import { clampScan, SCAN_STEP, SCAN_MIN, SCAN_MAX } from './scan.js';
@@ -10,14 +12,66 @@ export const keyLabel = (e) => KEY_NAMES[e.code] || (e.key && e.key.length === 1
 
 const volumeWord = (v) => (v <= 0.001 ? 'uit' : v < 0.3 ? 'heel zacht' : v < 0.55 ? 'zacht' : v < 0.8 ? 'middel' : 'luid');
 const brightWord = (v) => (v < 0.65 ? 'donker' : v < 0.9 ? 'gedempt' : 'helder');
+export const SCENE_NAMES = { water: 'Water', zand: 'Zand', licht: 'Licht', wind: 'Wind' };
+const KEY_WORDS = { sound: 'geluid', volume: 'volume', brightness: 'helderheid', contrast: 'contrast', motion: 'beweging', busy: 'drukte', access: 'bediening', scanSeconds: 'scantempo', accept: 'een druk telt na', debounce: 'tweede druk', session: 'duur', fade: 'uitdoven' };
+/** Where each scene setting sits on the screen (its own-value mark goes into that row's label). */
+const ROWS = {
+  sound: () => $('#l-geluid').parentElement,
+  volume: () => $('#l-geluid').parentElement,
+  brightness: () => $('#brightness').closest('.row').querySelector('.rl'),
+  scanSeconds: () => $('#l-scan'),
+};
+const rowLabel = (k) => (ROWS[k] ? ROWS[k]() : document.querySelector(`[data-key="${k}"]`)?.closest('fieldset')?.querySelector('legend'));
+/** A setting's value in the carer screen's own words (the option's label). */
+function valueWord(k, c) {
+  if (k === 'sound' || k === 'volume') return c.sound ? volumeWord(c.volume) : 'uit';
+  if (k === 'brightness') return brightWord(c.brightness);
+  if (k === 'scanSeconds') return `${String(c.scanSeconds).replace('.', ',')} s`;
+  const r = document.querySelector(`[data-key="${k}"] input[value="${c[k]}"]`);
+  return (r?.nextElementSibling?.firstChild?.textContent || String(c[k])).trim().toLowerCase();
+}
+const list = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} en ${words[words.length - 1]}`);
 
 export function createCarer({ get, set, session, setSession, now, resume, choose }) {
   const el = $('#carer');
   let beforeStill = null; // what "Alles stil" changed, to undo it
   let learning = null; // 'key1' | 'key2' while waiting for a switch press
+  let scope = 'all'; // 'all': the settings for every scene; 'scene': the playing scene's own
 
-  const cur = () => S.current(get());
-  const patch = (p, what = 'setting') => set(S.update(get(), p), what);
+  const sceneNow = () => S.base(get()).scene;
+  /** The values the controls show: every scene's, or the playing scene's (its own where it has them). */
+  const cur = () => (scope === 'all' ? S.base(get()) : S.current(get()));
+  const patch = (p, what = 'setting') => set(S.update(get(), p, scope === 'all' ? 'all' : sceneNow()), what);
+  // the fade in use may have changed (a change for every scene, or the scene's own): the running session follows it
+  const syncFade = () => setSession({ ...session(), fade: S.current(get()).fade * 1000 });
+
+  el.querySelector('#scope').addEventListener('change', (e) => {
+    scope = e.target.value === 'scene' ? 'scene' : 'all';
+    render();
+  });
+  // × beside a setting's mark: that setting follows every scene again (a slider's exact value is hard to hit back)
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('.own-clear');
+    if (!b) return;
+    e.preventDefault();
+    const was = S.current(get()).session;
+    const row = b.closest('fieldset, .row, .step');
+    set(S.clearOwn(get(), sceneNow(), b.dataset.keys.split(' ')), 'setting');
+    if (S.current(get()).session !== was) set(get(), 'session');
+    syncFade();
+    render();
+    // focus stays at the row (its control), not back at the top of the screen
+    (row?.querySelector('input:checked, input:not([type=radio]), button:not(.own-clear)') || el.querySelector('#scope input:checked'))?.focus();
+  });
+  $('#scope-clear').addEventListener('click', () => {
+    const was = S.current(get()).session;
+    set(S.clearOwn(get(), sceneNow()), 'setting');
+    if (S.current(get()).session !== was) set(get(), 'session'); // a new length counts from now
+    syncFade();
+    beforeStill = null;
+    render();
+    el.querySelector('#scope input:checked')?.focus();
+  });
 
   // radio groups (segmented and option lists)
   el.addEventListener('change', (e) => {
@@ -25,10 +79,23 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     if (t.type === 'radio' && t.closest('[data-key]')) {
       const key = t.closest('[data-key]').dataset.key;
       const v = ['session', 'fade', 'accept', 'debounce'].includes(key) ? Number(t.value) : t.value;
+      const before = S.current(get());
       if (key === 'fade') {
         patch({ fade: v });
-        setSession({ ...session(), fade: v * 1000 });
-      } else patch({ [key]: v }, key === 'session' ? 'session' : 'setting');
+        syncFade();
+      } else if (key === 'session') {
+        // a new length counts from now, if it is the length that plays (not when the scene has its own)
+        const was = before.session;
+        patch({ session: v }, 'setting');
+        if (S.current(get()).session !== was) set(get(), 'session');
+      } else patch({ [key]: v });
+      if (key === 'scene') {
+        // another scene: the scope goes back to every scene (never "Alleen Water" without the carer choosing it), and
+        // its own fade and length apply (a new length counts from now)
+        scope = 'all';
+        syncFade();
+        if (S.current(get()).session !== before.session) set(get(), 'session');
+      }
       if (key === 'motion' || key === 'session') beforeStill = null;
       render();
     }
@@ -54,14 +121,22 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     beforeStill = null;
     render();
   });
+  // Alles stil is the carer's quick calm: it silences and stills what plays now, whatever the scope (every scene and
+  // every scene's own sound and motion), and a second press puts back exactly what was there
+  const isStill = () => {
+    const c = S.current(get());
+    return c.sound === false && c.motion === 'stil';
+  };
   $('#all-still').addEventListener('click', () => {
-    const c = cur();
-    if (c.sound === false && c.motion === 'stil') {
-      patch(beforeStill || { sound: true, motion: S.DEFAULTS.motion });
+    const st = get();
+    if (isStill()) {
+      // back: only sound and motion, as they were (every scene's and each scene's own); nothing else is touched
+      if (beforeStill) set(S.restoreStill(st, beforeStill), 'setting');
+      else set(S.update(S.clearOwn(st, sceneNow(), ['sound', 'motion']), { sound: true, motion: S.DEFAULTS.motion }), 'setting');
       beforeStill = null;
     } else {
-      beforeStill = { sound: c.sound, motion: c.motion };
-      patch({ sound: false, motion: 'stil' });
+      beforeStill = S.stillOf(st);
+      set(S.allStill(st), 'setting');
     }
     render();
   });
@@ -207,7 +282,76 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
 
   function render() {
     const st = get();
-    const c = S.current(st);
+    const c = cur();
+    // which scenes the settings hold for, and which ones the playing scene has its own value for
+    const sc = sceneNow();
+    const name = SCENE_NAMES[sc];
+    const own = S.ownKeys(st, sc);
+    for (const r of el.querySelectorAll('#scope input')) r.checked = r.value === scope;
+    $('#scope-scene').textContent = `Alleen ${name}`;
+    el.querySelector('.scope').classList.toggle('mine', scope === 'scene');
+    const words = [...new Set(own.map((k) => KEY_WORDS[k]))];
+    $('#scope-note').textContent =
+      scope === 'all'
+        ? own.length
+          ? `${name} heeft een eigen ${list(words)}: daar geldt die van ${name}.`
+          : `Elke scène, ook ${name}, gebruikt deze instellingen.`
+        : own.length
+          ? `Wat u nu kiest, geldt alleen in ${name}. Eigen voor ${name}: ${list(words)}.`
+          : `Wat u nu kiest, geldt alleen in ${name}. Nu volgt ${name} nog alle scènes.`;
+    $('#scope-clear').hidden = !own.length;
+    $('#scope-clear').textContent = `${name} weer als alle scènes`;
+    for (const t of el.querySelectorAll('.scope-tag')) {
+      t.textContent = scope === 'all' ? 'alle scènes' : `alleen ${name}`;
+      t.classList.toggle('mine', scope === 'scene');
+    }
+    const labs = new Map(); // a row's label -> the scene settings in that row
+    for (const k of S.SCENE_KEYS) {
+      const lab = rowLabel(k);
+      if (lab) labs.set(lab, [...(labs.get(lab) || []), k]);
+    }
+    for (const [lab, keys] of labs) {
+      // the mark and its × on a line of their own under the setting's name
+      let box = lab.querySelector('.own-box');
+      if (!box) {
+        box = document.createElement('span');
+        box.className = 'own-box';
+        lab.append(' ', box); // with a space: a screen reader reads the label and the mark as two words
+      }
+      let tag = box.querySelector('.own-tag');
+      if (!tag) {
+        tag = document.createElement('span');
+        tag.className = 'own-tag';
+        box.append(tag);
+      }
+      const mine = keys.filter((k) => own.includes(k));
+      // under every scene, say what the scene uses instead (the control shows every scene's value), only when it
+      // differs from what the control shows (Geluid uit everywhere: no "Zand: uit" beside it)
+      const cs = S.current(st);
+      const bs = S.base(st);
+      const word = mine.length ? valueWord(mine[0], cs) : '';
+      // the values differ (else it would not be the scene's own), the words may not: then "Zand: eigen"; with sound
+      // off everywhere the volume does not matter (no "Zand: uit" beside Geluid uit)
+      const muted = keys.includes('sound') && !cs.sound && !bs.sound;
+      const differs = mine.some((k) => JSON.stringify(cs[k]) !== JSON.stringify(bs[k]));
+      tag.hidden = !mine.length || (scope === 'all' && (muted || !differs));
+      tag.textContent = scope === 'scene' ? 'eigen' : `${name}: ${mine.length && word === valueWord(mine[0], bs) ? 'eigen' : word}`;
+      // under Alleen <scène>: one setting back to every scene's value
+      let clr = lab.querySelector('.own-clear');
+      if (!clr) {
+        clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'own-clear';
+        clr.textContent = '×';
+        box.append(' ', clr);
+      }
+      clr.hidden = scope !== 'scene' || !mine.length;
+      box.hidden = tag.hidden;
+      clr.dataset.keys = keys.join(' ');
+      const rowName = (lab.querySelector('#l-geluid')?.textContent || lab.childNodes[0]?.textContent || '').trim();
+      clr.setAttribute('aria-label', `${rowName} weer als alle scènes`);
+    }
+    $('#keys-all').hidden = scope === 'all';
     for (const b of el.querySelectorAll('[data-profile]')) {
       const on = b.dataset.profile === st.device.profile;
       b.setAttribute('aria-checked', String(on));
@@ -228,7 +372,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     $('#brightness').style.setProperty('--fill', `${Math.round(((c.brightness - S.BRIGHT_MIN) / (1 - S.BRIGHT_MIN)) * 100)}%`);
     $('#bright-out').textContent = brightWord(c.brightness);
     $('#brightness').setAttribute('aria-valuetext', `${brightWord(c.brightness)}, ${Math.round(c.brightness * 100)} procent`);
-    $('#all-still').setAttribute('aria-pressed', String(!c.sound && c.motion === 'stil'));
+    $('#all-still').setAttribute('aria-pressed', String(isStill()));
     const scanning = c.access === 'schakelaar';
     $('#scan-hint').textContent = scanning ? 'tijd per plek' : 'alleen bij één schakelaar';
     $('#scan-less').disabled = !scanning || c.scanSeconds <= SCAN_MIN;
@@ -254,6 +398,8 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
   /** On opening: nothing half done from an earlier visit. */
   function open() {
     pinOpen = false;
+    beforeStill = null; // Alles stil's undo belongs to one visit
+    scope = 'all'; // every visit starts on the settings for every scene
     stopLearning();
     $('#pin-note').textContent = get().device.pin ? 'Er is een pincode. Een nieuwe vervangt hem.' : '';
     $('#learn-note').textContent = '';

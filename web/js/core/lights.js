@@ -11,7 +11,9 @@
 
 export const LIGHTS = Object.freeze({ weinig: 7, meer: 11 });
 export const COME = Object.freeze({ weinig: 4, meer: 5 }); // how many lights come to one hand
-export const FLOOR = 2; // every hand gets at least this many
+export const FLOOR = 2; // every hand gets at least this many (with many fingers down: as many as there are, at least one each)
+/** How many lights every hand gets at least, with `hands` hands down and `n` lights: FLOOR, fewer when fingers crowd. */
+export const floorFor = (n, hands) => Math.max(1, Math.min(FLOOR, Math.floor(n / Math.max(1, hands))));
 export const MAX_SPEED = 200; // CSS px a second at speed 1: no light ever rushes
 export const STAY = 50; // CSS px a hand may tremble or drift and keep its lights
 export const GATHER = 0.55; // per second at speed 1: how fast a light closes on its place by a hand (a few seconds)
@@ -62,18 +64,19 @@ export function assign(l, hands) {
     if (cur && Math.hypot(cur.x - p.at.x, cur.y - p.at.y) < STAY) best = cur;
     if (best) owner.set(p, best);
   }
+  const floor = floorFor(l.lights.length, hands.length);
   for (const h of hands) {
     const mine = () => l.lights.filter((p) => owner.get(p) === h).length;
     const byNear = [...l.lights].filter((p) => dist(p, h) < l.reach).sort((a, b) => dist(a, h) - dist(b, h));
     for (const p of byNear) {
-      if (mine() >= FLOOR) break;
+      if (mine() >= floor) break;
       if (!owner.has(p)) owner.set(p, h);
     }
     for (const p of byNear) {
-      if (mine() >= FLOOR) break;
+      if (mine() >= floor) break;
       const other = owner.get(p);
       if (other === h) continue;
-      if (l.lights.filter((q) => owner.get(q) === other).length > FLOOR) owner.set(p, h);
+      if (l.lights.filter((q) => owner.get(q) === other).length > floor) owner.set(p, h);
     }
   }
   return owner;
