@@ -55,11 +55,13 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     if (!b) return;
     e.preventDefault();
     const was = S.current(get()).session;
+    const row = b.closest('fieldset, .row, .step');
     set(S.clearOwn(get(), sceneNow(), b.dataset.keys.split(' ')), 'setting');
     if (S.current(get()).session !== was) set(get(), 'session');
     syncFade();
     render();
-    el.querySelector('#scope input:checked')?.focus();
+    // focus stays at the row (its control), not back at the top of the screen
+    (row?.querySelector('input:checked, input:not([type=radio]), button:not(.own-clear)') || el.querySelector('#scope input:checked'))?.focus();
   });
   $('#scope-clear').addEventListener('click', () => {
     const was = S.current(get()).session;
@@ -325,10 +327,15 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
       const mine = keys.filter((k) => own.includes(k));
       // under every scene, say what the scene uses instead (the control shows every scene's value), only when it
       // differs from what the control shows (Geluid uit everywhere: no "Zand: uit" beside it)
-      const word = mine.length ? valueWord(mine[0], S.current(st)) : '';
-      const same = scope === 'all' && mine.length && word === valueWord(mine[0], S.base(st));
-      tag.hidden = !mine.length || same;
-      tag.textContent = scope === 'all' ? `${name}: ${word}` : 'eigen'; // under Alleen <scène> the bar names the scene
+      const cs = S.current(st);
+      const bs = S.base(st);
+      const word = mine.length ? valueWord(mine[0], cs) : '';
+      // the values differ (else it would not be the scene's own), the words may not: then "Zand: eigen"; with sound
+      // off everywhere the volume does not matter (no "Zand: uit" beside Geluid uit)
+      const muted = keys.includes('sound') && !cs.sound && !bs.sound;
+      const differs = mine.some((k) => JSON.stringify(cs[k]) !== JSON.stringify(bs[k]));
+      tag.hidden = !mine.length || (scope === 'all' && (muted || !differs));
+      tag.textContent = scope === 'scene' ? 'eigen' : `${name}: ${mine.length && word === valueWord(mine[0], bs) ? 'eigen' : word}`;
       // under Alleen <scène>: one setting back to every scene's value
       let clr = lab.querySelector('.own-clear');
       if (!clr) {
@@ -341,7 +348,8 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
       clr.hidden = scope !== 'scene' || !mine.length;
       box.hidden = tag.hidden;
       clr.dataset.keys = keys.join(' ');
-      clr.setAttribute('aria-label', 'weer als alle scènes');
+      const rowName = (lab.querySelector('#l-geluid')?.textContent || lab.childNodes[0]?.textContent || '').trim();
+      clr.setAttribute('aria-label', `${rowName} weer als alle scènes`);
     }
     $('#keys-all').hidden = scope === 'all';
     for (const b of el.querySelectorAll('[data-profile]')) {

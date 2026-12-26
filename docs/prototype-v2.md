@@ -92,13 +92,14 @@ kunnen instellen aub."
 **Reviews** (calmness / accessibility / visual quality out of 10; the aim is at least 8 from both, a goal rather than a
 gate). agy is Gemini, read-only, from the diff and the screenshots; Opus is a Claude reviewer who also ran the pure
 modules in node to probe the rules (it gave one score per area). A separate Opus read-only code review of the whole
-diff found 0 HIGH, 4 MEDIUM and 5 LOW issues in round 1, 3 MEDIUM and 3 LOW in round 2, 2 LOW in round 3; all fixed.
+diff found 0 HIGH, 4 MEDIUM and 5 LOW issues in round 1, 3 MEDIUM and 3 LOW in round 2, 2 LOW in round 3; all fixed. Unit 48, Playwright e2e 125 (all green on the agent host).
 
 | Round | Zand agy | Zand Opus | Water, Licht, Wind agy | WLW Opus | Carer scope agy | Scope Opus | Way back agy | Way back Opus | Main changes after it |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | 7 / 6 / 8 | 7 | 8 / 6 / 8 | 6 | 8 / 5 / 7 | 7 | 8 / 6 / 7 | 8 | Alles stil on every layer; a finger past Drukte silent (it moved the nearest finger's line); Water's notes and rings calmed; palm grows on pointermove; broad palm groove; tremor bounce; scope back to every scene on a scene change; hint for pre-v2 devices |
 | 2 | 8 / 7 / 8 | 8 | 8 / 6 / 8 | 7 | 8 / 7 / 8 | 7 | 8 / 7 / 8 | 8 | The tremor rule silenced steady tapping and stopped Water rings after a bounce: a fixed 250 ms that keeps the touch's state; Alles stil's undo only sound and motion; palms move without a line; a silent finger wakes; hint until the carer screen is opened |
 | 3 | **8 / 8 / 8** | **8** | **8 / 8 / 8** | **8** | 8 / 7 / 8 | 7 | **8 / 8 / 8** | **8** | A change for every scene ended a scene's own value when a slider passed it: removed; no "Zand: uit" beside Geluid uit; × beside a mark puts one setting back; the hint's words go to the screen reader through the play screen's own line |
+| 4 (carer screen only) | | | | | **8 / 8 / 8** | **8** | | | Every score at 8 or more from both. Polish after it: a mark shows "Zand: eigen" when the values differ but read the same; each × is named for its row; focus stays at the row after a × |
 
 **Frames per second** at 4x CPU slowing (`tools/luwte-fps.py`, headless Chromium on the shared agent host, measured at
 load 2.8–3.9, 26 Dec 01:51): the JavaScript per frame stays at 0.4–1.3 ms on average in every moment, also with five

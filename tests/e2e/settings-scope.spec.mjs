@@ -232,3 +232,13 @@ test('under Alleen Zand, × beside one mark puts only that setting back to every
   const axe = await new AxeBuilder({ page }).include('#carer').analyze();
   expect(axe.violations).toEqual([]);
 });
+
+test('under every scene, a scene\'s own volume that reads the same in words is still marked; the × is named for its row', async ({ page }) => {
+  await open(page, { scene: 'zand', volume: 0.5, own: { zand: { volume: 0.35, contrast: 'hoog' } } });
+  await carer(page);
+  const mark = page.locator('#l-geluid').locator('xpath=..').locator('.own-tag');
+  await expect(mark).toHaveText('Zand: eigen');
+  await page.locator('#scope input[value="scene"]').check({ force: true });
+  await expect(page.locator('#l-geluid').locator('xpath=..').locator('.own-clear')).toHaveAttribute('aria-label', 'Geluid weer als alle scènes');
+  await expect(page.locator('[data-key="contrast"]').locator('xpath=ancestor::fieldset[1]').locator('.own-clear')).toHaveAttribute('aria-label', 'Contrast weer als alle scènes');
+});
