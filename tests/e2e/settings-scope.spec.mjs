@@ -35,7 +35,7 @@ test('Alleen Zand: the playing scene gets its own value, marked; the other scene
   await page.locator('[data-key="motion"] input[value="stil"]').check({ force: true });
   const mark = page.locator('[data-key="motion"]').locator('xpath=ancestor::fieldset[1]').locator('.own-tag');
   await expect(mark).toBeVisible();
-  await expect(mark).toHaveText('eigen voor Zand');
+  await expect(mark).toHaveText('eigen');
   await expect(page.locator('#scope-note')).toContainText('Eigen voor Zand: beweging');
   // back to every scene: the controls show every scene's value, the note says Zand has its own
   await page.locator('#scope input[value="all"]').check({ force: true });
@@ -178,7 +178,7 @@ test("under every scene, a scene's own value is named on its row; another scene 
   const mark = page.locator('[data-key="contrast"]').locator('xpath=ancestor::fieldset[1]').locator('.own-tag');
   await expect(mark).toHaveText('Zand: hoog');
   await page.locator('#scope input[value="scene"]').check({ force: true });
-  await expect(mark).toHaveText('eigen voor Zand');
+  await expect(mark).toHaveText('eigen');
   await page.locator('[data-key="scene"] input[value="licht"]').check({ force: true });
   await expect(page.locator('#scope input[value="all"]')).toBeChecked();
 });

@@ -309,11 +309,18 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
       if (lab) labs.set(lab, [...(labs.get(lab) || []), k]);
     }
     for (const [lab, keys] of labs) {
-      let tag = lab.querySelector('.own-tag');
+      // the mark and its × on a line of their own under the setting's name
+      let box = lab.querySelector('.own-box');
+      if (!box) {
+        box = document.createElement('span');
+        box.className = 'own-box';
+        lab.append(' ', box); // with a space: a screen reader reads the label and the mark as two words
+      }
+      let tag = box.querySelector('.own-tag');
       if (!tag) {
         tag = document.createElement('span');
         tag.className = 'own-tag';
-        lab.append(' ', tag); // with a space: a screen reader reads the label and the mark as two words
+        box.append(tag);
       }
       const mine = keys.filter((k) => own.includes(k));
       // under every scene, say what the scene uses instead (the control shows every scene's value), only when it
@@ -321,7 +328,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
       const word = mine.length ? valueWord(mine[0], S.current(st)) : '';
       const same = scope === 'all' && mine.length && word === valueWord(mine[0], S.base(st));
       tag.hidden = !mine.length || same;
-      tag.textContent = scope === 'all' ? `${name}: ${word}` : `eigen voor ${name}`;
+      tag.textContent = scope === 'all' ? `${name}: ${word}` : 'eigen'; // under Alleen <scène> the bar names the scene
       // under Alleen <scène>: one setting back to every scene's value
       let clr = lab.querySelector('.own-clear');
       if (!clr) {
@@ -329,9 +336,10 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
         clr.type = 'button';
         clr.className = 'own-clear';
         clr.textContent = '×';
-        lab.append(clr);
+        box.append(' ', clr);
       }
       clr.hidden = scope !== 'scene' || !mine.length;
+      box.hidden = tag.hidden;
       clr.dataset.keys = keys.join(' ');
       clr.setAttribute('aria-label', 'weer als alle scènes');
     }

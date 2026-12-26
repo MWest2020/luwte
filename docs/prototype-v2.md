@@ -44,8 +44,9 @@ kunnen instellen aub."
   - under *Alle scènes* a change holds everywhere, except where a scene has its own value; the bar then says so
     ("Zand heeft een eigen contrast: daar geldt die van Zand");
   - under *Alleen Zand* a change becomes Zand's own value; each card's heading carries "alleen Zand" in the clay colour,
-    and every setting Zand has its own value for is marked "eigen voor Zand"; under *Alle scènes* the same mark names
-    what Zand uses instead ("Zand: hoog"). A value set back to every scene's value is no longer Zand's own;
+    and every setting Zand has its own value for is marked "eigen", with a × that puts that one setting back to every
+    scene's; under *Alle scènes* the same mark names what Zand uses instead ("Zand: hoog"), when it differs from what
+    the control shows. A value set back to every scene's value is no longer Zand's own;
   - "Zand weer als alle scènes" drops Zand's own values (the session keeps running unless its length changes);
   - choosing another scene in the Scène card puts the bar back on *Alle scènes*;
   - **Alles stil** always silences and stills what plays now, whatever the bar says (every scene, and every scene's
