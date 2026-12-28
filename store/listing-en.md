@@ -35,7 +35,7 @@ WITHOUT TOUCHING, TOO
 • The scanning speed, the keys and how long a press must last can be set.
 
 THE CARER SETS IT UP
-Hold the top right corner for three seconds to open the carer screen. A four-digit pincode is possible, not required.
+Hold the top right corner for one second to open the carer screen (three seconds if you set it so). A four-digit pincode is possible, not required.
 • Sensory levels: sound and highest volume, brightness, contrast, motion and how busy the scene is. Luwte starts on the calm side.
 • All quiet: sound and motion off in one step.
 • For every scene, or for one scene on its own.

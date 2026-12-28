@@ -163,7 +163,8 @@ Nothing in this list has been seen on Android yet.
 2. Each scene answers a touch, with sound when the carer screen has sound on.
 3. No status bar or navigation bar over the scene; after a swipe from the edge they go away again.
 4. Back (button or edge swipe) on the play screen does nothing; on the carer screen it closes it.
-5. The corner hold (top right, 3 seconds) opens the carer screen; the settings are still there after closing and
+5. The corner hold (top right, 1 second; and what a palm, a flat thumb and a resting finger do there:
+   docs/prototype-v3.md, "The corner hold") opens the carer screen; the settings are still there after closing and
    reopening the app.
 6. The screen stays on for a whole session without a touch, and goes dark by the tablet's own timer after the end.
 7. Turning the tablet does not restart the scene.

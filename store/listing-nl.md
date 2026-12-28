@@ -35,7 +35,7 @@ OOK ZONDER AANRAKEN
 • Het scantempo, de toetsen en de tijd die een druk moet duren, zijn in te stellen.
 
 DE BEGELEIDER STELT IN
-Houd de hoek rechtsboven drie seconden vast voor het scherm van de begeleider. Een pincode van vier cijfers kan, en hoeft niet.
+Houd de hoek rechtsboven één seconde vast voor het scherm van de begeleider (drie seconden als u dat instelt). Een pincode van vier cijfers kan, en hoeft niet.
 • Prikkels: geluid en hoogste volume, helderheid, contrast, beweging en drukte. Luwte begint aan de rustige kant.
 • Alles stil: geluid en beweging in één keer uit.
 • Voor alle scènes, of voor één scène apart.

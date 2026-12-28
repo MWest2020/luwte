@@ -114,7 +114,8 @@ check_release() {
   badging=$("$BT/aapt" dump badging "$file")
   grep -q "^package: name='$PACKAGE' versionCode='$CODE' versionName='$NAME' " <<< "$badging" || fail "$what: package or version is not $PACKAGE $NAME ($CODE)"
   ! grep -q "^application-debuggable" <<< "$badging" || fail "$what is debuggable"
-  perms=$(grep "^uses-permission" <<< "$badging" | grep -v "name='$PACKAGE.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'" | sed "s/^uses-permission: name='\([^']*\)'.*/\1/" | sort | tr '\n' ' ' | sed 's/ $//')
+  # (an app without any permission gives no line at all: grep then says 1, which must not stop the script)
+  perms=$({ grep "^uses-permission" <<< "$badging" || true; } | { grep -v "name='$PACKAGE.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'" || true; } | sed "s/^uses-permission: name='\([^']*\)'.*/\1/" | sort | tr '\n' ' ' | sed 's/ $//')
   [ "$perms" = "$allowed" ] || fail "$what asks for the permissions [$perms], expected [$allowed]"
   python3 -I - "$file" "$ROOT/web" <<'PY' || fail "$what: the web files in the APK are not web/'s"
 import hashlib, pathlib, sys, zipfile
