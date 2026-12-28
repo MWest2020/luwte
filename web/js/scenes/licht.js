@@ -114,6 +114,7 @@ export function createLicht() {
     zones = lay.zones.map(([x, y, r]) => onScreen({ ...st.to(x, y), r: Math.max(64, r * st.s) }, w, h));
     pulls.length = 0;
     moteAt = -Infinity;
+    landAt = -Infinity;
     for (const layer of [opts.under, opts.over]) layer.replaceChildren();
     const dpr = opts.spriteScale;
     const unit = clamp(st.s, 0.75, 1.5) * (st.portrait ? 1 : 1.3);
@@ -398,9 +399,12 @@ export function createLicht() {
   }
 
   /** A mote of light at (x, y); on the water also a slow ring. Never more than one in MOTE_GAP s. */
-  function spark(x, y) {
-    if (clock - moteAt < MOTE_GAP) return; // fingers landing together: one mote (each has its own light under it)
+  function spark(x, y, landed = false) {
+    // a touch that lands always gets its mote, unless another landed in the same moment (fingers landing together:
+    // one mote; each has its own light under it); along a moving hand never more than one in MOTE_GAP s
+    if (clock - (landed ? landAt : moteAt) < (landed ? CHORD : MOTE_GAP)) return;
     moteAt = clock;
+    if (landed) landAt = clock;
     motes.push({ x, y, age: 0, s: faint ? 0.5 : 1, ph: (motes.length * 2.4 + x) % 6.28, out: 1 });
     // more than there is room for: the oldest fades out quickly (never vanishes at once)
     const live = motes.filter((m) => !m.going);
@@ -411,6 +415,8 @@ export function createLicht() {
       for (let i = 0; i < rl.length - MAX_RIPPLES; i++) rl[i].going = true;
     }
   }
+  const CHORD = 0.12; // s
+  let landAt = -Infinity;
   let clock = 0; // the scene's own real time (s)
   let breath = 0; // 0..1: how much the lights breathe now (it eases in and out, never stops at a step)
   let breathT = 0; // the breathing's clock (it slows with Beweging and with the session's end)
@@ -419,7 +425,7 @@ export function createLicht() {
     // the newest input answers at once: lights still lingering where a hand lifted (or at a switch press) let go
     pulls.length = 0;
     hand.walked = 0;
-    spark(hand.x, hand.y);
+    spark(hand.x, hand.y, true);
     touches++;
     return { note: noteAt(hand.x), vol: 0.4, dur: 3 };
   }
@@ -449,7 +455,7 @@ export function createLicht() {
     const z = zones[i % zones.length];
     pulls.length = 0; // the newest press answers at once
     hold(`pull${pullN++}`, z.x, z.y, faint ? 1.5 : PULL);
-    spark(z.x, z.y);
+    spark(z.x, z.y, true);
     touches++;
     return { note: noteAt(z.x), vol: 0.45, dur: 3 };
   }

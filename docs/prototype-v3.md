@@ -55,7 +55,7 @@ APK."
     150 px a second. In flight its wings are one soft pale blur: nothing flickers. A switch press calls it to the
     ringed place (a press too soon after a visit is kept: it comes as soon as it may).
 - **Licht** (`web/js/scenes/licht.js`): where a hand comes down a small mote of light rises slowly and fades (3.4 s);
-  a hand that moves leaves one every 150 px along its way (never more than one in 0.3 s for the whole scene; past ten
+  a hand that moves leaves one every 150 px along its way (never more than one in 0.3 s along moving hands, and fingers landing together share one; past ten
   the oldest fades out in half a second); a touch on the water sends one slow flat ring over it; and the lights breathe
   a little all the time, each in its own rhythm of six to nine seconds (the breathing eases in and out, and slows with
   Beweging *Langzaam* and with the session's end).
