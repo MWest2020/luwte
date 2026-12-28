@@ -11,6 +11,7 @@
 // (the stones and a still layer of fine grain, drawn once).
 import * as T from '../core/tray.js';
 import { stageFor, onScreen, stone } from './stage.js';
+import { handPace } from '../touch.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -292,7 +293,34 @@ export function createZand() {
 
   // ---------- the loop ----------
 
-  function step(dt) {
+  // A finger that stays: its hollow slowly grows deeper and wider, for a few seconds (v3: a hand that cannot draw
+  // still shapes the sand; the first press is `down`). The sand it presses away rises round it, as everywhere.
+  const PRESS_EVERY = 0.35; // s
+  const PRESS_TIMES = 10;
+  function press(dt, hands) {
+    for (const h of hands) {
+      handPace(h, dt);
+      if (h.rest < 0.5 || h.rest < (h.pressRest || 0)) {
+        // it moved on (or came to rest again somewhere else): a new hollow may grow there
+        h.pressed = 0;
+        h.pressAt = 0;
+        h.pressRest = h.rest;
+        continue;
+      }
+      h.pressRest = h.rest;
+      if ((h.pressed || 0) >= PRESS_TIMES || h.rest - (h.pressAt || 0) < PRESS_EVERY) continue;
+      h.pressAt = h.rest;
+      h.pressed = (h.pressed || 0) + 1;
+      const c = toCell(h.x, h.y);
+      T.dig(tray, c.x, c.y, (h.big ? 3 : 2.1) + h.pressed * 0.32, faint ? 0.004 : 0.013, 1.7);
+      moved = true;
+      presses++;
+    }
+  }
+  let presses = 0; // (tests)
+
+  function step(dt, hands = []) {
+    press(dt, hands);
     for (const arc of arcs) {
       if (arc.done >= 1) continue;
       arc.t += dt;
@@ -328,6 +356,6 @@ export function createZand() {
     quiet: (v) => (faint = !!v),
     /** The carer's settings that change how the sand answers, not what it looks like (no new sand). */
     configure: (c) => (tool = c.zandTool === 'hark' ? 'hark' : 'vingers'),
-    state: () => ({ cols: tray.cols, rows: tray.rows, arcs: arcs.length, strokes, lines, tool, sum: T.totals(tray).sand }),
+    state: () => ({ presses, cols: tray.cols, rows: tray.rows, arcs: arcs.length, strokes, lines, tool, sum: T.totals(tray).sand }),
   };
 }

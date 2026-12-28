@@ -89,3 +89,28 @@ export function centre(points) {
   const n = Math.max(1, points.length);
   return { x: x / n, y: y / n };
 }
+
+/** CSS px a hand may tremble or drift and still be resting (the same room the carer corner gives a held finger). */
+export const REST_RADIUS = 40;
+const PACE_SPAN = 0.25; // s: a hand's pace is how far it got in this time, not how far it travelled
+
+/**
+ * A hand's rest and pace, once a frame (dt s): `hand.rest` is how long (s) it has stayed within REST_RADIUS of where it
+ * settled, `hand.pace` how fast (CSS px a second) it really goes: the straight distance it covered over the last quarter
+ * second. A tremor goes back and forth and gets nowhere: it is a resting hand with no pace, so what waits for a still
+ * hand (fish coming up, the dragonfly) comes to a trembling one too, and what flees a fast hand does not flee it.
+ */
+export function handPace(hand, dt) {
+  hand.clock = (hand.clock || 0) + dt;
+  if (!hand.anchor || Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) > REST_RADIUS) {
+    hand.anchor = { x: hand.x, y: hand.y };
+    hand.rest = 0;
+  } else hand.rest = (hand.rest || 0) + dt;
+  const trail = hand.trail || (hand.trail = []);
+  trail.push({ t: hand.clock, x: hand.x, y: hand.y });
+  while (trail.length > 2 && hand.clock - trail[1].t >= PACE_SPAN) trail.shift();
+  const from = trail[0];
+  const span = hand.clock - from.t;
+  hand.pace = span > 0.05 ? Math.hypot(hand.x - from.x, hand.y - from.y) / Math.max(span, PACE_SPAN) : 0;
+  return hand;
+}

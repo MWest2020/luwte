@@ -138,7 +138,8 @@ export function cleanState(s = {}) {
   for (const id of PROFILES) profiles[id] = cleanProfile(s.profiles?.[id]);
   const d = s.device || {};
   // hinted: the one line on how to come back (after the first scene on this device) has been shown
-  return { device: { profile: pick(d.profile, PROFILES, PROFILES[0]), pin: pinOk(d.pin), started: d.started === true, hinted: d.hinted === true }, profiles };
+  // hold: how many seconds the carer corner is held (1, or 3 where a player's hand often rests in that corner)
+  return { device: { profile: pick(d.profile, PROFILES, PROFILES[0]), pin: pinOk(d.pin), started: d.started === true, hinted: d.hinted === true, hold: d.hold === 3 ? 3 : 1 }, profiles };
 }
 
 export function load(storage) {
@@ -256,6 +257,11 @@ export function useProfile(state, id) {
 /** The device's pincode: four digits, or '' for none. */
 export function setPin(state, pin) {
   return { ...state, device: { ...state.device, pin: pinOk(pin) } };
+}
+
+/** How long the carer corner is held on this device: 1 s, or 3 s. */
+export function setHold(state, seconds) {
+  return { ...state, device: { ...state.device, hold: seconds === 3 ? 3 : 1 } };
 }
 
 /** A scene was chosen on this device (the first-run chooser is done). */

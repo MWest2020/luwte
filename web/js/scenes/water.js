@@ -11,6 +11,7 @@
 // that starts on the bank comes out from under it) and `above` (the reeds: a small sprite a stem, only turned).
 import { createPond, pondTouch, pondStep, pondMoving, padTouch, createReeds, reedPush, reedsStep, ringLife, RING_SPEED, NOTE_GAP, BLIP_LIFE } from '../core/pond.js';
 import { stageFor, onScreen, stone, unitPx } from './stage.js';
+import { handPace } from '../touch.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -456,10 +457,7 @@ export function createWater() {
   function down(hand) {
     hand.walked = 0;
     hand.lastRing = hand.t;
-    hand.rest = 0;
-    hand.pace = 0;
-    hand.went = 0;
-    hand.anchor = { x: hand.x, y: hand.y };
+    hand.onPad = padAt(hand.x, hand.y);
     const n = touchAt(hand.x, hand.y, hand.big);
     return note(hand.t, n, hand.big ? 0.7 : 0.55);
   }
@@ -467,12 +465,11 @@ export function createWater() {
   /** A hand moved: another ring every so often (never more than 3 a second for a hand, MOVE_RINGS for the pond). */
   function move(hand, dx, dy) {
     const far = Math.hypot(dx, dy);
-    // how fast the hand goes (the fish slip away from a fast one), and whether it still rests: a tremor of a few
-    // millimetres is still a resting hand
-    hand.went = (hand.went || 0) + far; // this frame (step turns it into a pace)
-    if (!hand.anchor || Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) > 16) {
-      hand.anchor = { x: hand.x, y: hand.y };
-      hand.rest = 0;
+    // a finger drawn onto a lily pad: the pad answers as it arrives (not again while it stays on it)
+    const on = padAt(hand.x, hand.y);
+    if (on !== hand.onPad) {
+      hand.onPad = on;
+      if (on && padTouch(pond, hand.x, hand.y, faint ? 0.3 : 0.7)) padTouches++;
     }
     if (!motionNow.reduced) reedPush(reeds, hand.x, hand.y, 110 * st.s, clamp(far / 40, 0, 1) * (faint ? 0.1 : 0.35));
     hand.walked = (hand.walked || 0) + far;
@@ -486,10 +483,26 @@ export function createWater() {
     return null;
   }
 
+  /** The pad under (x, y), or null. */
+  const padAt = (x, y) => pond.pads.find((q) => Math.hypot(x - q.x, y - q.y) <= q.r * 1.08) || null;
+
+  // A switch press: a ring from the zone, the fish drawn to it long enough to arrive and come up (PULL s), and what
+  // lies near answers as to a hand: the nearest lily pad dips and turns, the reeds near it lean.
+  const PULL = 9;
   function act(i) {
     const z = zones[i % zones.length];
-    pulls.push({ x: z.x, y: z.y, left: 3 });
-    return { note: touchAt(z.x, z.y, true), vol: 0.6 };
+    pulls.length = 0; // the newest press answers: the fish turn to it
+    pulls.push({ x: z.x, y: z.y, left: faint ? 0 : PULL });
+    const n = touchAt(z.x, z.y, true);
+    let near = null;
+    for (const q of pond.pads) if (!near || Math.hypot(q.x - z.x, q.y - z.y) < Math.hypot(near.x - z.x, near.y - z.y)) near = q;
+    if (near && Math.hypot(near.x - z.x, near.y - z.y) < 330 * st.s && !padAt(z.x, z.y)) {
+      // touched on the side towards the zone
+      const d = Math.hypot(z.x - near.x, z.y - near.y) || 1;
+      if (padTouch(pond, near.x + ((z.x - near.x) / d) * near.r * 0.5, near.y + ((z.y - near.y) / d) * near.r * 0.5, faint ? 0.3 : 0.8)) padTouches++;
+    }
+    reedPush(reeds, z.x, z.y, 330 * st.s, faint ? 0.2 : 0.8);
+    return { note: n, vol: 0.6 };
   }
 
   // ---------- the loop ----------
@@ -501,13 +514,11 @@ export function createWater() {
     for (let i = pulls.length - 1; i >= 0; i--) if (pulls[i].left <= 0) pulls.splice(i, 1);
     const at = [];
     for (const h of hands) {
-      h.rest = (h.rest || 0) + dt;
-      h.pace = (h.pace || 0) + (Math.min(1500, (h.went || 0) / Math.max(dt, 0.008)) - (h.pace || 0)) * Math.min(1, dt * 7);
-      h.went = 0;
+      handPace(h, dt); // rest and pace, tremor-tolerant (touch.js)
       // after the end the fish no longer come to a hand (the picture is still); they never flee then either
       at.push({ x: h.x, y: h.y, still: h.rest, speed: faint ? 0 : h.pace });
     }
-    for (const p of pulls) at.push({ x: p.x, y: p.y, still: Infinity, speed: 0 });
+    for (const p of pulls) at.push({ x: p.x, y: p.y, still: Infinity, speed: 0, press: false });
     pondStep(pond, dt, at, motion);
     reedsStep(reeds, pond.t, dt, motion, pond.rings);
     return !motion.reduced || pondMoving(pond, motion) || reeds.some((q) => q.a || q.air);
@@ -569,8 +580,8 @@ export function createWater() {
     pond.pads.forEach((pad, i) => {
       // every pad turns a trace all the time (a pond is never quite still); a touched one dips, turns and drifts
       const idle = motion.reduced ? 0 : 0.02 * Math.sin(pond.t * 0.23 + i * 1.9);
-      const sc = 1 - 0.09 * pad.dip;
-      place(shadeEls[i], pad.x, pad.y, 0, 1 - 0.14 * pad.dip, 1 - 0.3 * pad.dip);
+      const sc = 1 - 0.16 * pad.dip;
+      place(shadeEls[i], pad.x, pad.y, 0, 1 - 0.22 * pad.dip, 1 - 0.45 * pad.dip);
       place(padEls[i], pad.x, pad.y, pad.rock + pad.spin + idle, sc);
       place(sheenEls[i], pad.x, pad.y, 0, sc, pad.lit * 0.5);
     });

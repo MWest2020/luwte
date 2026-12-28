@@ -1,7 +1,7 @@
 // v3 (Mark, 28 Dec 2026): more to see for every touch, in every scene, and scenes that change slowly by themselves.
 // The models' own rules are in tests/unit/air.test.mjs; here: that the app shows them.
 import { test, expect } from '@playwright/test';
-import { open, state, touch, drag } from './helpers.mjs';
+import { open, state, touch, drag, holdCorner } from './helpers.mjs';
 
 const scene = async (page) => (await state(page)).scene_;
 
@@ -237,4 +237,145 @@ test('zand: the groove and the light go together; a drag keeps one light, not a 
   await page.waitForTimeout(100);
   expect(await page.locator('#glow .halo').count()).toBe(1);
   expect((await scene(page)).lines).toBe(1);
+});
+
+// ---------- round 2: the corner's holes, the shortest tap, a hand that stays ----------
+
+test('the corner refuses a contact that grows to a palm, a second finger in it, and a hand that slides beside it', async ({ page }) => {
+  await open(page);
+  // it lands small (contacts do) and flattens to a palm
+  await touch(page, 'touchStart', [[1240, 40, 8]]);
+  await page.waitForTimeout(300);
+  await touch(page, 'touchMove', [[1241, 41, 45]]);
+  await page.waitForTimeout(1100);
+  await touch(page, 'touchEnd', []);
+  expect((await state(page)).carer).toBe(false);
+  await expect(page.locator('#corner')).toHaveAttribute('data-step', '0');
+  // two fingers, both in the corner: not a carer's one finger; the second one still answers the scene
+  await page.waitForTimeout(400);
+  const rings = (await state(page)).scene_.rings;
+  await touch(page, 'touchStart', [[1240, 40]]);
+  await page.waitForTimeout(250);
+  await touch(page, 'touchStart', [[1240, 40], [1190, 90]]);
+  await page.waitForTimeout(1200);
+  expect((await state(page)).carer).toBe(false);
+  expect((await state(page)).scene_.rings).toBeGreaterThanOrEqual(rings + 1);
+  await touch(page, 'touchEnd', []);
+  // a hand already on the screen far away slides up beside the corner during the hold
+  await page.waitForTimeout(400);
+  await touch(page, 'touchStart', [[300, 600], [1240, 40]]);
+  await page.waitForTimeout(150);
+  for (let i = 1; i <= 3; i++) await touch(page, 'touchMove', [[300 + i * 280, 600 - i * 146], [1240, 40]]);
+  await expect(page.locator('#corner')).toHaveAttribute('data-step', '0');
+  await page.waitForTimeout(1100);
+  await touch(page, 'touchEnd', []);
+  expect((await state(page)).carer).toBe(false);
+});
+
+test('over the chooser too: a hand on a picture near the corner stops a hold, and the pictures stay clear of the corner', async ({ page }) => {
+  for (const [w, h] of [[1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await open(page, { start: 'kiezen' });
+    expect((await state(page)).chooser).toBe(true);
+    const c = await page.locator('#corner').boundingBox();
+    for (const t of await page.locator('.k-tile').all()) {
+      const b = await t.boundingBox();
+      const apart = b.x >= c.x + c.width || b.x + b.width <= c.x || b.y >= c.y + c.height || b.y + b.height <= c.y;
+      expect(apart).toBe(true);
+    }
+    await page.evaluate(() => sessionStorage.removeItem('seeded'));
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, { start: 'kiezen' });
+  await touch(page, 'touchStart', [[1110, 150], [1240, 40]]);
+  await page.waitForTimeout(1400);
+  expect((await state(page)).carer).toBe(false);
+  await touch(page, 'touchEnd', []);
+});
+
+test('Dit apparaat: the corner held for three seconds instead of one, with its words', async ({ page }) => {
+  await open(page);
+  expect(await page.locator('.k-hint').textContent()).toContain('1 seconde');
+  await holdCorner(page, 1300);
+  await expect(page.locator('#carer')).toBeVisible();
+  const sw = page.locator('#hold-long');
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  expect((await state(page)).device.hold).toBe(3);
+  await page.locator('#resume').click();
+  // one second is not enough now
+  await holdCorner(page, 1500);
+  expect((await state(page)).carer).toBe(false);
+  await expect(page.locator('#back-hint')).toHaveText('Houd 3 seconden vast');
+  await holdCorner(page, 3300);
+  await expect(page.locator('#carer')).toBeVisible();
+  // it is kept on the device
+  await page.reload();
+  await page.waitForSelector('html[data-ready="1"]');
+  expect((await state(page)).device.hold).toBe(3);
+  expect(await page.locator('.k-hint').textContent()).toContain('3 seconden');
+});
+
+test('another scene takes nothing of the last one along: no reeds over the sand, no dragonfly over the lights', async ({ page }) => {
+  await open(page, { scene: 'water' });
+  expect(await page.locator('#above > *').count()).toBe(10);
+  for (const [name, n] of [['zand', 0], ['wind', 3], ['licht', 0], ['water', 10]]) {
+    await page.keyboard.down('Escape');
+    await page.waitForTimeout(1300);
+    await page.keyboard.up('Escape');
+    await page.locator(`label:has(input[name=scene][value=${name}])`).click();
+    await page.locator('#resume').click();
+    await page.waitForTimeout(200);
+    expect((await state(page)).scene).toBe(name);
+    expect(await page.locator('#above > *').count()).toBe(n);
+    expect(await page.locator('#glow > *').count()).toBe(0);
+  }
+});
+
+test('the shortest tap still shows its light, and steady tapping keeps one light, not a row of them', async ({ page }) => {
+  await open(page, { scene: 'wind' });
+  await touch(page, 'touchStart', [[500, 500]]);
+  await page.waitForTimeout(40);
+  await touch(page, 'touchEnd', []);
+  await page.waitForTimeout(330);
+  const halo = page.locator('#glow .halo').first();
+  expect(Number(await halo.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.7);
+  await page.waitForTimeout(600);
+  const o = Number(await halo.evaluate((e) => getComputedStyle(e).opacity));
+  expect(o).toBeGreaterThan(0.25); // a slow fade from its full strength
+  expect(o).toBeLessThan(0.95);
+  for (let i = 0; i < 6; i++) {
+    await touch(page, 'touchStart', [[500 + (i % 2) * 8, 500]]);
+    await page.waitForTimeout(120);
+    await touch(page, 'touchEnd', []);
+    await page.waitForTimeout(330);
+    // it never goes dark between two taps
+    expect(Number(await halo.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.45);
+  }
+  expect(await page.locator('#glow .halo').count()).toBe(1);
+});
+
+test('zand: a finger that stays presses its hollow slowly deeper, for a few seconds, then it is done', async ({ page }) => {
+  await open(page, { scene: 'zand' });
+  await touch(page, 'touchStart', [[640, 420]]);
+  await page.waitForTimeout(1500);
+  const a = (await scene(page)).presses;
+  expect(a).toBeGreaterThanOrEqual(1);
+  expect(a).toBeLessThanOrEqual(4);
+  await page.waitForTimeout(5000);
+  const b = (await scene(page)).presses;
+  expect(b).toBeGreaterThan(a);
+  expect(b).toBeLessThanOrEqual(10);
+  await touch(page, 'touchEnd', []);
+});
+
+test('water: a switch press makes the lily pad nearest its place answer, and the fish come up there', async ({ page }) => {
+  await open(page, { scene: 'water', motion: 'normaal', access: 'toetsenbord' });
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(600);
+  let s = await scene(page);
+  expect(s.padTouches).toBe(1);
+  expect(Math.max(...s.padsAt.map((q) => q.dip))).toBeGreaterThan(0.05);
+  await page.waitForFunction(() => Math.max(...window.__luwte.state().scene_.rise) > 0.9, null, { timeout: 30000 });
 });

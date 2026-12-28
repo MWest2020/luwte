@@ -26,13 +26,15 @@ export const NEAR = 105; // CSS px: this close to a hand a fish circles it inste
 export const ORBIT = 95; // CSS px: the circle a fish swims round a resting hand
 export const RISE_UP = 0.32; // per second: a fish comes up in about three seconds
 export const RISE_DOWN = 0.9; // and sinks faster
-export const DART_SPEED = 420; // CSS px a second: a hand faster than this, close by, makes the fish slip away
+export const DART_SPEED = 520; // CSS px a second (real travel, touch.js handPace): a hand faster than this, close by, makes the fish slip away
 export const DART_REACH = 230; // CSS px
 export const DART_TIME = 1.6; // s a fish swims away
 export const FISH_MAX = 104; // CSS px a second at speed 1: a fish slipping away never shoots off
 export const BLIP_LIFE = 2.4; // s: the small ring a fish leaves when it touches the surface
 export const MAX_BLIPS = 4;
-export const REED_MAX = 0.16; // rad: a reed never bends further
+export const REED_MAX = 0.24; // rad: a reed never bends further
+export const PAD_HELD = 0.34; // how deep a pad lies while a finger stays on it
+export const FISH_APART = 72; // CSS px: fish keep about this far from each other
 export const REED_SWING = 0.8; // rad a second at most
 
 const TAU = Math.PI * 2;
@@ -74,7 +76,8 @@ export function createPond(w, h, busy = 'weinig', seed = 7, layout = LAYOUT, pla
     const { x, y } = place(fx, fy);
     const f = { x, y, home: { x, y }, a: rand() * TAU, v: 0, s: (0.9 + rand() * 0.25) * clamp(Math.min(w, h) / 700, 0.6, 1.4), wob: rand() * TAU };
     // rise 0..1: how near the surface it is; dart: s it still swims away; next: s until it comes up by itself
-    return { ...f, rise: 0, dart: 0, from: { x, y }, side: k % 2 ? -1 : 1, next: 7 + k * 5 + rand() * 6, up: 0, kissed: false };
+    // each swims its own circle round a resting hand (one further out than the next, alternately each way round)
+    return { ...f, rise: 0, dart: 0, from: { x, y }, side: k % 2 ? -1 : 1, orbit: ORBIT + k * 30, next: 7 + k * 5 + rand() * 6, up: 0, kissed: false };
   });
   return { w, h, rings: [], blips: [], pads, fish, t: 0, rand };
 }
@@ -156,10 +159,14 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
       pad.rock += pad.rv * dt * 5 * sp;
       pad.rock = clamp(pad.rock, -0.14, 0.14);
       // in small steps (springs): the dip under a finger, the slow turn, the drift away and back
+      // a finger that stays on the pad keeps it down a little and softly lit, for as long as it stays
+      const held = hands.some((q) => q.press !== false && Math.hypot(q.x - pad.x, q.y - pad.y) < pad.r * 1.08);
+      if (held) pad.want = Math.max(pad.want, 0.7);
+      const level = held ? PAD_HELD : 0;
       const n = Math.max(1, Math.ceil(dt / (1 / 30)));
       const h = dt / n;
       for (let k = 0; k < n; k++) {
-        pad.dv += (-6 * pad.dip - 3 * pad.dv) * h;
+        pad.dv += (-6 * (pad.dip - level) - 3 * pad.dv) * h;
         pad.dip = clamp(pad.dip + pad.dv * h * sp, 0, 1);
         if (pad.dip === 0 && pad.dv < 0) pad.dv = 0;
         pad.sv *= Math.exp(-0.5 * h);
@@ -179,6 +186,7 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
         pad.vy *= 0.5;
       }
     } else {
+      if (hands.some((q) => q.press !== false && Math.hypot(q.x - pad.x, q.y - pad.y) < pad.r * 1.08)) pad.want = Math.max(pad.want, 0.7);
       pad.rock = 0;
       pad.rv = 0;
       pad.dv = 0;
@@ -226,7 +234,7 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
       turn = 2.6;
       quick = 3;
       f.up = 0;
-    } else if (target && best > NEAR) {
+    } else if (target && best > NEAR + (f.orbit - ORBIT)) {
       // drift to the hand slowly
       want = Math.atan2(target.y - f.y, target.x - f.x);
       speed = 34;
@@ -234,7 +242,7 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
     } else if (target) {
       // beside the hand: swim a slow circle round it, and come up to the surface while it rests
       const a = Math.atan2(f.y - target.y, f.x - target.x) + f.side * 0.9;
-      want = Math.atan2(target.y + Math.sin(a) * ORBIT - f.y, target.x + Math.cos(a) * ORBIT - f.x);
+      want = Math.atan2(target.y + Math.sin(a) * f.orbit - f.y, target.x + Math.cos(a) * f.orbit - f.x);
       speed = 15;
       rise = still > REST ? 1 : 0.3;
     } else {
@@ -253,6 +261,21 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
       }
     }
     if (target) f.up = 0;
+    // fish keep apart: one that is close is steered away from (they never lie over each other in a clump)
+    let ax = 0;
+    let ay = 0;
+    for (const o of p.fish) {
+      if (o === f) continue;
+      const d = Math.hypot(f.x - o.x, f.y - o.y);
+      if (d >= FISH_APART) continue;
+      const k = (1 - d / FISH_APART) * 2.2;
+      ax += d > 0.5 ? ((f.x - o.x) / d) * k : Math.cos(f.wob) * k;
+      ay += d > 0.5 ? ((f.y - o.y) / d) * k : Math.sin(f.wob) * k;
+    }
+    if (ax || ay) {
+      want = Math.atan2(Math.sin(want) + ay, Math.cos(want) + ax);
+      speed = Math.max(speed, 20);
+    }
     speed *= sp;
     const da = ((((want - f.a + Math.PI) % TAU) + TAU) % TAU) - Math.PI; // the turn the short way round
     f.a += clamp(da, -turn * dt * sp, turn * dt * sp);
@@ -283,7 +306,7 @@ export function pondMoving(p, motion) {
  * ring (a soft spring), `air` the slow sway; the scene turns it by a + air.
  */
 export function createReeds(stems) {
-  return stems.map((q, k) => ({ ...q, a: 0, v: 0, air: 0, ph: (k * 2.39996) % TAU }));
+  return stems.map((q, k) => ({ ...q, a: 0, v: 0, air: 0, clock: 0, ph: (k * 2.39996) % TAU }));
 }
 
 /** Which side of a stem the point (x, y) is on (1 or -1), seen along the stem, and how near its middle it is (0..1). */
@@ -300,7 +323,7 @@ export function reedPush(reeds, x, y, reach, amount = 1) {
   for (const q of reeds) {
     const { side, f } = beside(q, x, y, reach);
     if (f < 0.02) continue;
-    q.v = clamp(q.v - side * amount * f * 0.5, -REED_SWING, REED_SWING);
+    q.v = clamp(q.v - side * amount * f * 0.75, -REED_SWING, REED_SWING);
   }
 }
 
@@ -333,8 +356,10 @@ export function reedsStep(reeds, t, dt, motion = { reduced: false, speed: 1 }, r
       q.v = clamp(q.v + (-5 * q.a - 2.4 * q.v + f) * h, -REED_SWING, REED_SWING);
       q.a = clamp(q.a + q.v * h, -REED_MAX, REED_MAX);
     }
-    // the slow sway (eases in, so a scene that starts or wakes never jumps)
-    const air = 0.026 * Math.sin(t * 0.5 * sp + q.ph) + 0.014 * Math.sin(t * 0.29 * sp + q.ph * 1.7);
+    // the slow sway, on the reed's own clock (it slows with Beweging and with the session's end, and never runs
+    // back or ahead when the pace changes); it eases in, so a scene that starts or wakes never jumps
+    q.clock += dt * sp;
+    const air = 0.034 * Math.sin(q.clock * 0.5 + q.ph) + 0.018 * Math.sin(q.clock * 0.29 + q.ph * 1.7);
     q.air += (air - q.air) * Math.min(1, dt * 1.5);
   }
 }

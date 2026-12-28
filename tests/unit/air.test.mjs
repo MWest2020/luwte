@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAir, airStep, airGust, airBrush, leafFrom, callFly, LEAVES, LEAF_MAX, FLY_MAX, CALL, VISIT_GAP } from '../../web/js/core/air.js';
 import { createGrass, grassStep, gust, swell, tipOf, maxBend, AIR_MAX } from '../../web/js/core/grass.js';
+import { handPace, REST_RADIUS } from '../../web/js/touch.js';
 import { createPond, pondStep, pondTouch, padTouch, createReeds, reedPush, reedsStep, PAD_SPIN, PAD_DRIFT, LIT_UP, FISH_MAX, REED_MAX, MAX_BLIPS } from '../../web/js/core/pond.js';
 
 const normal = { reduced: false, speed: 1 };
@@ -375,4 +376,138 @@ test('reeds: they sway a little all the time, lean away from a touch near them, 
   reedPush(r, mx, my + 30, 150, 1);
   run((dt, t) => reedsStep(r, 60 + t, dt, still, []), 5);
   assert.ok(r.every((s) => s.a === 0 && s.air === 0 && s.v === 0));
+});
+
+// ---------- round 2 ----------
+
+test('a hand\'s rest and pace: a tremor is a resting hand with no pace; a swipe is fast; a slow drift is neither', () => {
+  // a tremor: 20 px to and fro at 5 Hz, for four seconds
+  const h = { x: 500, y: 400 };
+  let fastest = 0;
+  run((dt, t) => {
+    h.x = 500 + 20 * Math.sin(t * 2 * Math.PI * 5);
+    handPace(h, dt);
+    if (t > 0.5) fastest = Math.max(fastest, h.pace);
+  }, 4, 1 / 60);
+  assert.ok(h.rest > 3.5, `it rests: ${h.rest.toFixed(1)} s`);
+  assert.ok(fastest < 200, `no pace to speak of: ${fastest.toFixed(0)} px a second`);
+  // a swipe: 400 px in 0.3 s
+  const s = { x: 100, y: 400 };
+  let top = 0;
+  run((dt, t) => {
+    s.x = 100 + Math.min(1, t / 0.3) * 400;
+    handPace(s, dt);
+    top = Math.max(top, s.pace);
+  }, 0.6, 1 / 60);
+  assert.ok(top > 900, `fast: ${top.toFixed(0)}`);
+  assert.ok(s.rest < 0.4);
+  // lying still again, the pace is gone within a moment
+  run((dt) => handPace(s, dt), 0.5, 1 / 60);
+  assert.equal(s.pace, 0);
+  // a slow drift across the screen never rests
+  const d = { x: 100, y: 400 };
+  run((dt, t) => {
+    d.x = 100 + t * 60;
+    handPace(d, dt);
+    assert.ok(d.rest <= REST_RADIUS / 60 + 0.1);
+  }, 5, 1 / 60);
+});
+
+test('a trembling hand still brings the fish up and the dragonfly down (and does not chase them off)', () => {
+  const p = createPond(1280, 800);
+  const f = p.fish[0];
+  const h = { x: f.x + 120, y: f.y + 20 };
+  const x0 = h.x;
+  const air = createAir(1280, 800, 'weinig', 520);
+  const g = { x: 600, y: 500 };
+  run((dt, t) => {
+    h.x = x0 + 20 * Math.sin(t * 2 * Math.PI * 5);
+    g.x = 600 + 20 * Math.sin(t * 2 * Math.PI * 5);
+    handPace(h, dt);
+    handPace(g, dt);
+    pondStep(p, dt, [{ x: h.x, y: h.y, still: h.rest, speed: h.pace }], normal);
+    airStep(air, dt, normal, 0.3, [{ x: g.x, y: g.y, still: g.rest, speed: g.pace }], env());
+    assert.equal(f.dart, 0, 'no fish slips away from a tremor');
+  }, 20, 1 / 60);
+  assert.ok(f.rise > 0.9, `the fish is up: ${f.rise.toFixed(2)}`);
+  assert.equal(air.fly.state, 'perched');
+});
+
+test('a held pad stays down a little and softly lit while the finger stays, and comes up when it lifts', () => {
+  const p = createPond(1280, 800);
+  const pad = p.pads[0];
+  const hand = { x: pad.x + 10, y: pad.y, still: 0, speed: 0 };
+  padTouch(p, hand.x, hand.y);
+  run((dt) => pondStep(p, dt, [hand], normal), 8);
+  assert.ok(pad.dip > 0.25 && pad.dip < 0.45, `still down: ${pad.dip.toFixed(2)}`);
+  assert.ok(pad.lit > 0.6, `still lit: ${pad.lit.toFixed(2)}`);
+  run((dt) => pondStep(p, dt, [], normal), 6);
+  assert.ok(pad.dip < 0.02 && pad.lit === 0);
+  // a switch's pull at a pad's place is not a finger on it
+  run((dt) => pondStep(p, dt, [{ x: pad.x, y: pad.y, still: Infinity, speed: 0, press: false }], normal), 3);
+  assert.ok(pad.dip < 0.02);
+});
+
+test('fish keep apart, also all four beside one resting hand', () => {
+  const p = createPond(1280, 800, 'meer');
+  const hand = { x: 640, y: 420, still: Infinity, speed: 0 };
+  let close = 0;
+  let n = 0;
+  run((dt, t) => {
+    pondStep(p, dt, [hand], normal);
+    if (t < 25) return;
+    n++;
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if (Math.hypot(p.fish[i].x - p.fish[j].x, p.fish[i].y - p.fish[j].y) < 40) close++;
+  }, 60);
+  assert.ok(close / n < 0.05, `two fish within 40 px in ${((100 * close) / n).toFixed(1)} % of the frames`);
+  assert.ok(p.fish.every((f) => Math.hypot(f.x - hand.x, f.y - hand.y) < 320), 'and they are all still with the hand');
+});
+
+test('a leaf keeps its slot (its picture and tone) all its life, whatever leaves come and go', () => {
+  const air = createAir(1280, 800, 'meer', 520);
+  const slots = new Map();
+  run((dt, t) => {
+    airStep(air, dt, normal, swell(t), [], {});
+    const seen = new Set();
+    for (const q of air.leaves) {
+      if (!slots.has(q.id)) slots.set(q.id, q.slot);
+      assert.equal(q.slot, slots.get(q.id));
+      assert.equal(q.tone, q.slot % 3);
+      assert.ok(!seen.has(q.slot), 'no two leaves in one slot');
+      seen.add(q.slot);
+      assert.ok(q.slot < LEAVES.meer + 3);
+    }
+  }, 200);
+  assert.ok(slots.size > 8);
+});
+
+test('dragonfly: a switch press too soon after a visit is kept, and it comes as soon as it may; with reduced motion it never comes by itself', () => {
+  const air = createAir(1280, 800, 'weinig', 520);
+  callFly(air, 600, 600);
+  run(() => air.fly.state !== 'perched' && airStep(air, 1 / 30, normal, 0.3, [], env()), 30);
+  airGust(air, air.fly.x + 30, air.fly.y, 1, 1);
+  run(() => air.fly.state !== 'away' && airStep(air, 1 / 30, normal, 0.3, [], env()), 15);
+  assert.equal(air.fly.state, 'away');
+  callFly(air, 300, 600); // right after it left
+  run((dt) => airStep(air, dt, normal, 0.3, [], env()), 3);
+  assert.equal(air.fly.state, 'away', 'not yet');
+  run((dt) => airStep(air, dt, normal, 0.3, [], env()), VISIT_GAP);
+  assert.notEqual(air.fly.state, 'away', 'the press was not lost');
+  const b = createAir(1280, 800, 'weinig', 520);
+  run((dt) => airStep(b, dt, still, 0, [], env()), 120);
+  assert.equal(b.fly.visits, 0);
+});
+
+test('reeds: when the pace changes (the session fades) the sway slows, it never races', () => {
+  const r = createReeds([{ x: 300, y: 60, dir: 0.6, len: 180 }]);
+  let t = 0;
+  for (; t < 1800; t += 1 / 30) reedsStep(r, t, 1 / 30, normal, []); // half an hour of play
+  let fastest = 0;
+  for (let k = 0; k < 30 * 30; k++) {
+    const a0 = r[0].air;
+    t += 1 / 30;
+    reedsStep(r, t, 1 / 30, { reduced: false, speed: 1 - (k / 900) * 0.9 }, []);
+    fastest = Math.max(fastest, Math.abs(r[0].air - a0) * 30);
+  }
+  assert.ok(fastest < 0.03, `at most ${fastest.toFixed(4)} rad a second`);
 });

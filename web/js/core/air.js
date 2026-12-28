@@ -11,13 +11,13 @@
 // slowly fades again.
 
 export const LEAVES = Object.freeze({ weinig: 3, meer: 6 }); // drifting by themselves at most
-export const LEAF_MAX = 170; // CSS px a second
+export const LEAF_MAX = 130; // CSS px a second
 export const LEAF_IN = 1.2; // s a leaf takes to fade in, and out
 export const FLY_MAX = 150; // CSS px a second: slower than a real one, on purpose
 export const FLY_IN = 0.7; // opacity per second
 export const VISIT_GAP = 14; // s at least between two visits
-export const CALL = 2.2; // s a hand rests before the dragonfly comes to it
-export const FLUSH_SPEED = 380; // CSS px a second: a hand this fast, close by, sends it off
+export const CALL = 1.6; // s a hand rests before the dragonfly comes to it
+export const FLUSH_SPEED = 480; // CSS px a second (real travel, touch.js handPace): a hand this fast, close by, sends it off
 export const FLUSH_REACH = 170; // CSS px
 
 const TAU = Math.PI * 2;
@@ -60,7 +60,11 @@ export function createAir(w, h, busy = 'weinig', top = h * 0.6, seed = 11) {
 
 function leaf(air, x, y, vx, vy) {
   const r = air.rand;
-  const q = { id: air.seq++, x, y, vx, vy, rot: r() * TAU, vr: (r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.6), s: 0.8 + r() * 0.5, tone: Math.floor(r() * 3), ph: r() * TAU, age: 0, op: 0, going: false };
+  // its slot: the lowest one free, kept for as long as the leaf lives (the scene draws slot k with one sprite, so a
+  // leaf keeps its own picture and tone when another one leaves)
+  let slot = 0;
+  while (air.leaves.some((o) => o.slot === slot)) slot++;
+  const q = { id: air.seq++, slot, x, y, vx, vy, rot: r() * TAU, vr: (r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.6), s: 0.8 + r() * 0.5, tone: slot % 3, ph: r() * TAU, age: 0, op: 0, going: false };
   air.leaves.push(q);
   return q;
 }
@@ -151,8 +155,8 @@ function come(air, x, y) {
   f.t = 0;
   f.visits++;
   f.target = { x, y };
-  // from the side further away, a little above where it is going
-  const left = x > air.w / 2;
+  // from the nearer side (it is there soon), a little above where it is going
+  const left = x < air.w / 2;
   f.x = left ? -60 : air.w + 60;
   f.y = clamp(y - 120 - air.rand() * 100, 30, air.h - 60);
   f.vx = (left ? 1 : -1) * 40;
@@ -160,7 +164,7 @@ function come(air, x, y) {
   f.a = left ? 0 : Math.PI;
   f.op = 0;
   f.side = air.rand() < 0.5 ? -1 : 1;
-  f.hover = 1.4 + air.rand() * 1.4;
+  f.hover = 0.9 + air.rand() * 0.8;
 }
 
 /** Ask the dragonfly to a place (a switch press at its zone): it comes if it is away and its last visit is a while ago. */
@@ -224,9 +228,11 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
 
   if (f.state === 'away') {
     f.op = 0;
-    f.next -= step;
+    if (!reduced) f.next -= step; // with reduced motion it only comes to a hand that rests (or a switch press)
+    if (env.quiet) air.called = false;
     const due = f.since > VISIT_GAP && !env.quiet;
-    if (due && (resting || air.called || f.next <= 0)) {
+    // a switch press that comes too soon after a visit is kept: it comes as soon as it may
+    if (due && (resting || air.called || (!reduced && f.next <= 0))) {
       const at = resting || air.last || { x: air.w * (0.3 + 0.4 * air.rand()), y: air.top + 40 };
       air.called = false;
       if (reduced) {
@@ -234,11 +240,11 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
         const id = env.perch ? env.perch(at.x, at.y) : null;
         const p = tipOf(id);
         if (p) {
-          Object.assign(f, { state: 'perched', t: 0, perch: id, x: p.x, y: p.y, a: -Math.PI / 2 + (p.a || 0), vx: 0, vy: 0, wing: 0, op: 0, stay: 7, visits: f.visits + 1 });
+          Object.assign(f, { state: 'perched', t: 0, perch: id, x: p.x, y: p.y, a: p.dir ?? -Math.PI / 2 + (p.a || 0), vx: 0, vy: 0, wing: 0, op: 0, stay: 7, visits: f.visits + 1 });
           f.since = 0;
         }
       } else come(air, at.x, at.y);
-    } else if (!due) air.called = false;
+    }
   } else if (f.state === 'coming') {
     f.op = Math.min(1, f.op + FLY_IN * dt);
     f.wing = 1;
@@ -291,7 +297,7 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
       f.vx = 0;
       f.vy = 0;
       f.wing = Math.max(0, f.wing - dt * 1.5);
-      const want = -Math.PI / 2 + (p.a || 0);
+      const want = p.dir ?? -Math.PI / 2 + (p.a || 0); // along the blade, head up
       const da = ((((want - f.a + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
       f.a += clamp(da, -1.5 * dt, 1.5 * dt);
       if (reduced) {

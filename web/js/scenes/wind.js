@@ -19,6 +19,7 @@ import { createGrass, gust, brush, grassStep, maxBend, swell, tipOf } from '../c
 import { createAir, airStep, airGust, airBrush, leafFrom, callFly } from '../core/air.js';
 import { rng } from '../core/pond.js';
 import { stageFor, onScreen } from './stage.js';
+import { handPace } from '../touch.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const GUST_GAP = 350; // ms: a hand moving on sends at most about three gusts a second
@@ -62,7 +63,7 @@ const LOOK = {
   normaal: {
     sky: ['#1A2431', '#2C3546', '#5B5460', '#93775F'],
     sun: 'rgba(226,182,128,0.34)',
-    cloud: 'rgba(170,140,124,0.12)',
+    cloud: 'rgba(176,146,128,0.2)',
     trees: '#3E3C45',
     haze: 'rgba(150,132,120,0.22)',
     seam: 'rgba(120,118,108,0.6)',
@@ -72,14 +73,14 @@ const LOOK = {
     rows: ['#1D241C', '#121712'],
     lit: '214,192,146',
     leaves: ['#B49A62', '#9C8A5C', '#A9784F'],
-    shadow: 'rgba(14,20,16,0.2)',
-    fly: { body: '#6C9AA0', edge: 'rgba(14,20,22,0.75)', wing: 'rgba(236,230,210,0.5)', vein: 'rgba(236,230,210,0.75)', blur: 'rgba(236,230,210,0.26)' },
+    shadow: 'rgba(14,20,16,0.3)',
+    fly: { body: '#6F9197', edge: 'rgba(14,20,22,0.5)', wing: 'rgba(236,230,210,0.5)', vein: 'rgba(236,230,210,0.75)', blur: 'rgba(236,230,210,0.26)' },
   },
   // High contrast: a lighter evening sky and meadow behind near-black grass.
   hoog: {
     sky: ['#162030', '#2E3848', '#77707A', '#C6A682'],
     sun: 'rgba(236,196,140,0.36)',
-    cloud: 'rgba(170,140,124,0.08)',
+    cloud: 'rgba(176,146,128,0.16)',
     trees: '#47444D',
     haze: 'rgba(190,168,140,0.24)',
     seam: 'rgba(130,126,112,0.55)',
@@ -89,7 +90,7 @@ const LOOK = {
     rows: ['#121610', '#070907'],
     lit: '226,204,156',
     leaves: ['#DCC68C', '#C9B57E', '#D2A070'],
-    shadow: 'rgba(10,14,10,0.18)',
+    shadow: 'rgba(10,14,10,0.26)',
     fly: { body: '#9FCDD2', edge: 'rgba(6,10,12,0.9)', wing: 'rgba(246,242,226,0.72)', vein: 'rgba(250,246,232,0.95)', blur: 'rgba(246,242,226,0.4)' },
   },
 };
@@ -175,8 +176,9 @@ export function createWind() {
     for (const layer of [opts.under, opts.over, opts.above]) layer.replaceChildren();
     unit = clamp(st.s, 0.8, 1.4);
     air = createAir(w, h, opts.busy, st.to(0, lay.horizon).y);
+    leafAt = -Infinity; // the grass's clock starts again too
     buildSky(opts.under);
-    leafEls = Array.from({ length: air.max + 2 }, (_, i) => leafSprite(opts.over, i % 3, opts.spriteScale));
+    leafEls = Array.from({ length: air.max + 3 }, (_, i) => leafSprite(opts.over, i % 3, opts.spriteScale)); // one a slot (air.js)
     fly = flySprite(opts.above, opts.spriteScale);
     drawBase(opts.base.getContext('2d'), opts.baseScale);
     drawTop(opts.top.getContext('2d'), opts.baseScale);
@@ -373,7 +375,10 @@ export function createWind() {
       }
       if (q.kind !== 'light') continue;
       // the last light swells and dims a little, very slowly (about forty seconds there and back)
-      const o = (reduced ? 0.5 : 0.5 + 0.5 * Math.sin(grass.wind * 0.16 + 1)).toFixed(2);
+      // (it eases there: when motion stops, at the end or with Stil, it settles, it does not jump)
+      const want = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(grass.wind * 0.16 + 1);
+      q.level = q.level === undefined ? want : q.level + (want - q.level) * Math.min(1, Math.max(dt, 0.016) * 0.6);
+      const o = q.level.toFixed(2);
       if (o !== q.op) {
         q.el.style.opacity = o;
         q.op = o;
@@ -466,7 +471,7 @@ export function createWind() {
     x.moveTo(18.4 * u, 0);
     x.arc(15 * u, 0, 3.4 * u, 0, Math.PI * 2);
     x.strokeStyle = c.edge;
-    x.lineWidth = 2 * u;
+    x.lineWidth = 1.4 * u;
     x.stroke();
     x.fillStyle = c.body;
     x.fill();
@@ -489,7 +494,7 @@ export function createWind() {
 
   function placeAir() {
     leafEls.forEach((sp, i) => {
-      const q = air.leaves[i];
+      const q = air.leaves.find((o) => o.slot === i); // a leaf keeps its sprite (and so its tone) all its life
       if (!q) return placeAt(sp, 0, 0, 0, 1, 1, 0);
       // it turns over slowly as it goes: its breadth swells and thins
       placeAt(sp, q.x, q.y, q.rot, q.s, q.s * (0.5 + 0.5 * Math.abs(Math.sin(q.age * 0.8 + q.ph))), q.op * 0.92);
@@ -518,11 +523,21 @@ export function createWind() {
       });
       return best;
     },
+    // where it sits: not on the hairline tip but a little way down, where the blade has some breadth, and along the
+    // blade there (the same curve bladePath draws)
     tip(i) {
       const b = grass.blades[i];
       if (!b) return null;
+      const bow = b.bend + b.air;
       const t = tipOf(b);
-      return { x: t.x, y: t.y, a: t.a, bend: b.bend };
+      const am = b.lean + b.arch * 0.13 + bow * 0.35;
+      const cx = b.x + Math.sin(am) * b.len * 0.55;
+      const cy = b.y - Math.cos(am) * b.len * 0.55;
+      const u = 0.86;
+      const x = (1 - u) * (1 - u) * b.x + 2 * (1 - u) * u * cx + u * u * t.x;
+      const y = (1 - u) * (1 - u) * b.y + 2 * (1 - u) * u * cy + u * u * t.y;
+      const dir = Math.atan2((1 - u) * (cy - b.y) + u * (t.y - cy), (1 - u) * (cx - b.x) + u * (t.x - cx));
+      return { x, y, a: t.a, dir, bend: b.bend };
     },
     quiet: false,
   };
@@ -535,10 +550,6 @@ export function createWind() {
   function down(hand) {
     hand.walk = 0;
     hand.gustAt = hand.t;
-    hand.rest = 0;
-    hand.pace = 0;
-    hand.went = 0;
-    hand.anchor = { x: hand.x, y: hand.y };
     gust(grass, hand.x, into(hand.y), 0, faint ? 0.25 : hand.big ? 0.9 : 0.6);
     airGust(air, hand.x, into(hand.y), 0, faint ? 0.2 : 0.5);
     // a touch stirs a leaf up out of the grass (not every touch: at most one in two seconds)
@@ -554,11 +565,6 @@ export function createWind() {
   function move(hand, dx, dy) {
     brush(grass, hand.x, into(hand.y), dx, reduced, faint ? 0.3 : 1, dy);
     if (!faint) airBrush(air, hand.x, hand.y, dx, dy);
-    hand.went = (hand.went || 0) + Math.hypot(dx, dy);
-    if (!hand.anchor || Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) > 16) {
-      hand.anchor = { x: hand.x, y: hand.y }; // a tremor of a few millimetres is still a resting hand
-      hand.rest = 0;
-    }
     hand.walk = (hand.walk || 0) + dx;
     hand.climb = (hand.climb || 0) + Math.abs(dy);
     dirty = true;
@@ -603,9 +609,7 @@ export function createWind() {
     const wind = reduced || faint ? 0 : swell(grass.wind);
     const at = [];
     for (const h of hands) {
-      h.rest = (h.rest || 0) + dt;
-      h.pace = (h.pace || 0) + (Math.min(1500, (h.went || 0) / Math.max(dt, 0.008)) - (h.pace || 0)) * Math.min(1, dt * 7);
-      h.went = 0;
+      handPace(h, dt); // rest and pace, tremor-tolerant (touch.js)
       at.push({ x: h.x, y: h.y, still: h.rest, speed: h.pace });
     }
     env.quiet = faint;
