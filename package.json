@@ -9,10 +9,15 @@
     "serve": "node tools/serve.mjs 8090",
     "test": "node --test tests/unit/",
     "e2e": "playwright test",
-    "check": "node --check web/js/main.js && node --test tests/unit/"
+    "check": "node --check web/js/main.js && node --test tests/unit/",
+    "apk": "tools/build-apk.sh",
+    "capacitor:copy:after": "node tools/cap-strip.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@capacitor/android": "8.6.0",
+    "@capacitor/cli": "8.6.0",
+    "@capacitor/core": "8.6.0",
     "@playwright/test": "1.65.2",
     "pngjs": "7.0.0"
   }

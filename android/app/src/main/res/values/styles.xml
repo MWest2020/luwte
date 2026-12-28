@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Luwte is dusk-coloured by itself (web/app.css), whatever the tablet's light or dark setting. -->
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/dusk</item>
+        <item name="colorPrimaryDark">@color/dusk</item>
+        <item name="colorAccent">@color/cream</item>
+        <item name="android:windowBackground">@color/dusk</item>
+    </style>
+
+    <!-- The theme Capacitor's BridgeActivity sets when it starts: dusk behind the WebView, so there is no white
+         flash between the splash and the first frame. -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/dusk</item>
+    </style>
+
+    <!-- The splash: the icon's two arcs on dusk (Android 12+: the system's splash; older: the same as a window background). -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/dusk</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>

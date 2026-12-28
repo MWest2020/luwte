@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Luwte</string>
+    <string name="title_activity_main">Luwte</string>
+    <string name="package_name">work.westerweel.luwte</string>
+    <string name="custom_url_scheme">work.westerweel.luwte</string>
+</resources>

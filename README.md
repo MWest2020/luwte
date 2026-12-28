@@ -34,6 +34,10 @@ The private preview (behind Cloudflare Access, Mark only): [docs/how-to/preview.
 - `web/js/chooser.js` the picture chooser (a new device opens on it; "Eerst kiezen" per profile).
 - `web/js/settings.js`, `session.js`, `scan.js`, `touch.js`, `contrast.js`: pure logic, unit-tested.
 - `web/js/main.js` the play screen, `web/js/carer.js` the carer screen.
+- `android/` the Android app: `web/` in a Capacitor WebView (`capacitor.config.json`), no permissions, never in a store
+  so far. `tools/build-apk.sh` builds, signs, checks and copies the APK and AAB to `~/luwte-builds/`; how, the key,
+  installing on a tablet and the Play plan: [docs/how-to/android.md](docs/how-to/android.md). `store/` holds the listing
+  texts and the privacy draft (nothing published).
 
 ## Licence
 

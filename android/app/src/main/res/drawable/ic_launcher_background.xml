@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon, background layer: web/icon.svg's field and its low sun. The icon's 512 units are drawn on the
+     72 of 108 units a launcher shows at most (scale 72/512, offset 18); the field itself fills all 108. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#2C4754" android:pathData="M0,0h108v108h-108z" />
+    <group android:scaleX="0.140625" android:scaleY="0.140625" android:translateX="18" android:translateY="18">
+        <path android:fillColor="#D6AC82" android:fillAlpha="0.22"
+            android:pathData="M170,150a190,190 0 1,0 380,0a190,190 0 1,0 -380,0z" />
+    </group>
+</vector>
