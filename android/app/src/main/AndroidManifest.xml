@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- No permissions at all, not even INTERNET (docs/how-to/android.md): the app's pages come out of the APK
+         (Capacitor answers https://localhost inside the WebView, without a socket), and a WebView in an app
+         without INTERNET cannot reach the network. tools/build-apk.sh fails a build that asks for any permission. -->
+
+    <!-- allowBackup false: the settings (sensory levels, session length, the carer's pincode) stay on this tablet.
+         Nothing goes to a Google account's backup or to another device; the price is that a new tablet or a
+         reinstall starts with the calm defaults. -->
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        tools:targetApi="31"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <!-- The WebView only shows the app's own pages, so it sends no usage statistics of its own to Google and
+             asks no Safe Browsing check of them (as Bazibo). -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+
+        <!-- Both orientations (no screenOrientation: the tablet's own rotation setting decides); a turn or a
+             keyboard or switch being plugged in never restarts the activity (configChanges), so a session goes on. -->
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+    </application>
+</manifest>

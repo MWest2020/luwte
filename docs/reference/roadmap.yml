@@ -41,5 +41,5 @@ items:
     blocked_by: carer-playtest
   - id: android
     title: Android tablet build (Capacitor), private test track or direct APK
-    status: todo
-    blocked_by: carer-playtest
+    status: in-progress
+    evidence: "docs/how-to/android.md (branch android-apk, 28 Dec 2026): a Capacitor 8.6.0 wrapper (work.westerweel.luwte, no permissions) and tools/build-apk.sh; a debug APK, a release APK and an AAB signed with the upload key, built on the agent host and checked as files (apksigner: the upload certificate; aapt: package, version, minSdk 24, targetSdk 36, no permission; the web bundle byte for byte) in ~/luwte-builds/; the Play plan and listing texts written, nothing sent to Google. NOT run on Android yet (no emulator or tablet on the host). Done: the nine points of 'What the first tablet test must show' seen on a tablet; a Play internal track only with Mark's OK"

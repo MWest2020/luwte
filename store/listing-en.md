@@ -1,0 +1,52 @@
+# Store listing (English)
+
+For Play Console (store listing, English translation). The store's limit is in brackets;
+`tests/unit/android.test.mjs` counts along. None of this is in a store: see
+[docs/how-to/android.md](../docs/how-to/android.md). Luwte is a working name; if the name changes, change this text too.
+
+Everything here must be true of the app as it is now. No medical or therapeutic claims.
+
+## Name (30)
+
+Luwte: calm touch play
+
+## Short description (80)
+
+Calm play with water, sand, light and wind. Every touch gets a soft answer.
+
+## Description (4000)
+
+Luwte is calm play without words, for adults and teens with an acquired brain injury or an intellectual, physical or multiple disability, and for the people who care for them.
+
+Every touch gets a soft answer. There is nothing to win and nothing to get wrong. No time pressure, no points, no tasks.
+
+FOUR SCENES
+• Water: a pond in the evening. A touch makes rings in the water.
+• Zand (sand): draw lines in the sand, with every finger or with a rake.
+• Licht (light): soft lights over the water come to the hand.
+• Wind: long grass at dusk bends with the hand.
+
+Every finger gets its own answer. A whole hand counts as one touch.
+
+WITHOUT TOUCHING, TOO
+• One switch: a ring moves from spot to spot by itself; a press chooses.
+• Two switches: one moves, the other acts.
+• Keyboard: arrow keys and space.
+• The scanning speed, the keys and how long a press must last can be set.
+
+THE CARER SETS IT UP
+Hold the top right corner for one second to open the carer screen (three seconds if you set it so). A four-digit pincode is possible, not required.
+• Sensory levels: sound and highest volume, brightness, contrast, motion and how busy the scene is. Luwte starts on the calm side.
+• All quiet: sound and motion off in one step.
+• For every scene, or for one scene on its own.
+• Session: 10, 20 or 30 minutes, or open. The end fades out gently; the scene never stops abruptly.
+• Four profiles on one tablet, each with its own settings.
+
+PRIVACY
+• Works without internet. The app asks for no permission at all.
+• No account, no ads, no purchases.
+• No tracking and no statistics. No data is collected or shared.
+• The settings stay on the tablet.
+
+GOOD TO KNOW
+Luwte is an early version with four scenes. Luwte is play: not a treatment and not a medical device. The carer screen is in Dutch; the play itself has no words.

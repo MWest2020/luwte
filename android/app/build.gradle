@@ -1,0 +1,99 @@
+apply plugin: 'com.android.application'
+
+// The version. Name: "version" in package.json (the one place for the web app and the Android app).
+// Code: android/version.properties. Both can be given for one build: -PluwteVersionName=… -PluwteVersionCode=…
+// (tools/build-apk.sh --version-name … --version-code …).
+def pkg = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json'))
+def ver = new Properties()
+rootProject.file('version.properties').withInputStream { ver.load(it) }
+
+android {
+    namespace = "work.westerweel.luwte"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "work.westerweel.luwte"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode((project.findProperty("luwteVersionCode") ?: ver['versionCode']) as Integer)
+        versionName((project.findProperty("luwteVersionName") ?: pkg.version) as String)
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // The upload key (never in the repo; docs/how-to/android.md). A properties file names storeFile,
+    // storePassword, keyAlias and keyPassword; a relative storeFile is taken relative to that file. It is
+    // $LUWTE_KEYSTORE_PROPERTIES, else ~/.config/luwte/keystore.properties. With no file the release build is
+    // unsigned (tools/build-apk.sh refuses an unsigned APK).
+    def loadKey = {
+        def env = System.getenv('LUWTE_KEYSTORE_PROPERTIES')
+        def file = new File(env ?: "${System.getProperty('user.home')}/.config/luwte/keystore.properties")
+        if (env && !file.exists()) {
+            // a misspelled path must not quietly give an unsigned release
+            throw new GradleException("LUWTE_KEYSTORE_PROPERTIES points to a file that does not exist: ${env}")
+        }
+        if (!file.exists()) return null
+        def ks = new Properties()
+        file.withInputStream { ks.load(it) }
+        def missing = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].findAll { !ks[it] }
+        if (missing) throw new GradleException("${file} lacks: ${missing.join(', ')} (docs/how-to/android.md)")
+        def store = new File(ks['storeFile'])
+        if (!store.isAbsolute()) store = new File(file.parentFile, ks['storeFile'])
+        if (!store.exists()) throw new GradleException("the keystore named in ${file} does not exist: ${store}")
+        return [store: store, storePassword: ks['storePassword'], keyAlias: ks['keyAlias'], keyPassword: ks['keyPassword']]
+    }
+    if (rootProject.file('keystore.properties').exists()) {
+        logger.warn("android/keystore.properties is not read; keep it in ~/.config/luwte/ or set LUWTE_KEYSTORE_PROPERTIES (docs/how-to/android.md)")
+    }
+    def uploadKey = loadKey()
+    signingConfigs {
+        if (uploadKey) {
+            upload {
+                storeFile uploadKey.store
+                storePassword uploadKey.storePassword
+                keyAlias uploadKey.keyAlias
+                keyPassword uploadKey.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (uploadKey) signingConfig signingConfigs.upload
+        }
+        // The fallback: the release build, same package, same key, plus android.permission.INTERNET
+        // (src/releaseInternet/AndroidManifest.xml). Built only by tools/build-apk.sh --with-internet-fallback, for a
+        // tablet on which the build without the permission shows an empty screen (docs/how-to/android.md).
+        releaseInternet {
+            initWith release
+            matchingFallbacks = ['release']
+        }
+        debug {
+            // its own package, so a debug build (the debug key, its WebView open to chrome://inspect) can sit
+            // beside the signed app on one tablet and never replaces it
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // WebViewCompat in KeepAwakePlugin: already in the app through Capacitor, named here because the app's own code uses it
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'

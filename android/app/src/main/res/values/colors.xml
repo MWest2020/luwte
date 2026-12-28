@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- web/app.css and web/icon.svg -->
+    <color name="dusk">#1B262C</color>
+    <color name="cream">#F6EEDC</color>
+</resources>

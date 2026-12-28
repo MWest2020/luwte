@@ -3,3 +3,12 @@ test-results/
 playwright-report/
 .shots/
 node_modules
+
+# Android (docs/how-to/android.md): the signing key and its passwords never go into git, nor does anything built
+*.jks
+*.keystore
+*.p12
+keystore.properties
+*.apk
+*.aab
+*.idsig

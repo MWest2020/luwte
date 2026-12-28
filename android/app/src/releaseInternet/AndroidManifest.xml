@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The fallback build only (build type releaseInternet, the option with-internet-fallback of tools/build-apk.sh;
+     docs/how-to/android.md): the release build with this one permission added, for a tablet whose WebView shows
+     nothing without it. The app still makes no request: the page's CSP allows only its own origin. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>
