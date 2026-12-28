@@ -256,7 +256,8 @@ export function createWater() {
   function placeReeds() {
     reeds.forEach((q, i) => {
       const e = reedEls[i];
-      const v = `translate3d(${e.x.toFixed(1)}px,${e.y.toFixed(1)}px,0) rotate(${(q.a + q.air).toFixed(4)}rad)`;
+      // (to a thousandth of a radian, a fifth of a pixel at the tip: a slow sway is not a style change every frame)
+      const v = `translate3d(${e.x.toFixed(1)}px,${e.y.toFixed(1)}px,0) rotate(${(q.a + q.air).toFixed(3)}rad)`;
       if (v !== e.last) {
         e.el.style.transform = v;
         e.last = v;
@@ -455,7 +456,7 @@ export function createWater() {
   }
 
   function down(hand) {
-    hand.walked = 0;
+    hand.ringAt = { x: hand.x, y: hand.y };
     hand.lastRing = hand.t;
     hand.onPad = padAt(hand.x, hand.y);
     const n = touchAt(hand.x, hand.y, hand.big);
@@ -472,9 +473,11 @@ export function createWater() {
       if (on && padTouch(pond, hand.x, hand.y, faint ? 0.3 : 0.7)) padTouches++;
     }
     if (!motionNow.reduced) reedPush(reeds, hand.x, hand.y, 110 * st.s, clamp(far / 40, 0, 1) * (faint ? 0.1 : 0.35));
-    hand.walked = (hand.walked || 0) + far;
-    if (hand.walked > 140 && hand.t - hand.lastRing > NOTE_GAP * 1000 && hand.t - lastMoveRing > 1000 / (MOVE_RINGS[busy] || 4)) {
-      hand.walked = 0;
+    // the next ring when the hand has got 140 px away from its last one (not after 140 px of path: a tremor goes
+    // to and fro and gets nowhere, it makes no shower of rings)
+    const got = hand.ringAt ? Math.hypot(hand.x - hand.ringAt.x, hand.y - hand.ringAt.y) : 0;
+    if (got > 140 && hand.t - hand.lastRing > NOTE_GAP * 1000 && hand.t - lastMoveRing > 1000 / (MOVE_RINGS[busy] || 4)) {
+      hand.ringAt = { x: hand.x, y: hand.y };
       hand.lastRing = hand.t;
       lastMoveRing = hand.t;
       const n = touchAt(hand.x, hand.y, hand.big);
@@ -496,7 +499,7 @@ export function createWater() {
     const n = touchAt(z.x, z.y, true);
     let near = null;
     for (const q of pond.pads) if (!near || Math.hypot(q.x - z.x, q.y - z.y) < Math.hypot(near.x - z.x, near.y - z.y)) near = q;
-    if (near && Math.hypot(near.x - z.x, near.y - z.y) < 330 * st.s && !padAt(z.x, z.y)) {
+    if (near && Math.hypot(near.x - z.x, near.y - z.y) < 420 * st.s && !padAt(z.x, z.y)) {
       // touched on the side towards the zone
       const d = Math.hypot(z.x - near.x, z.y - near.y) || 1;
       if (padTouch(pond, near.x + ((z.x - near.x) / d) * near.r * 0.5, near.y + ((z.y - near.y) / d) * near.r * 0.5, faint ? 0.3 : 0.8)) padTouches++;
@@ -510,13 +513,14 @@ export function createWater() {
   let motionNow = { reduced: false, speed: 1 };
   function step(dt, hands, motion) {
     motionNow = motion;
-    for (const p of pulls) p.left -= dt;
+    // (a pull lasts as long as the fish need: longer when everything goes slower)
+    for (const p of pulls) p.left -= dt * (motion.reduced ? 1 : Math.max(0.4, motion.speed));
     for (let i = pulls.length - 1; i >= 0; i--) if (pulls[i].left <= 0) pulls.splice(i, 1);
     const at = [];
     for (const h of hands) {
       handPace(h, dt); // rest and pace, tremor-tolerant (touch.js)
       // after the end the fish no longer come to a hand (the picture is still); they never flee then either
-      at.push({ x: h.x, y: h.y, still: h.rest, speed: faint ? 0 : h.pace });
+      at.push({ x: h.x, y: h.y, was: h.was, still: h.rest, speed: faint ? 0 : h.pace, press: faint ? 0.4 : 1 });
     }
     for (const p of pulls) at.push({ x: p.x, y: p.y, still: Infinity, speed: 0, press: false });
     pondStep(pond, dt, at, motion);

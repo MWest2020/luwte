@@ -96,7 +96,7 @@ const PACE_SPAN = 0.25; // s: a hand's pace is how far it got in this time, not 
 
 /**
  * A hand's rest and pace, once a frame (dt s): `hand.rest` is how long (s) it has stayed within REST_RADIUS of where it
- * settled, `hand.pace` how fast (CSS px a second) it really goes: the straight distance it covered over the last quarter
+ * settled (`hand.anchor`, the slowly moving middle of where it has been), `hand.pace` how fast (CSS px a second) it really goes: the straight distance it covered over the last quarter
  * second. A tremor goes back and forth and gets nowhere: it is a resting hand with no pace, so what waits for a still
  * hand (fish coming up, the dragonfly) comes to a trembling one too, and what flees a fast hand does not flee it.
  */
@@ -105,11 +105,19 @@ export function handPace(hand, dt) {
   if (!hand.anchor || Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) > REST_RADIUS) {
     hand.anchor = { x: hand.x, y: hand.y };
     hand.rest = 0;
-  } else hand.rest = (hand.rest || 0) + dt;
+  } else {
+    hand.rest = (hand.rest || 0) + dt;
+    // the place it rests at is the middle of where it has been (a finger that lands at the far end of a tremor's
+    // swing is resting all the same)
+    const k = Math.min(1, dt * 1.2); // slowly: a hand that draws, however slowly, leaves it behind
+    hand.anchor.x += (hand.x - hand.anchor.x) * k;
+    hand.anchor.y += (hand.y - hand.anchor.y) * k;
+  }
   const trail = hand.trail || (hand.trail = []);
   trail.push({ t: hand.clock, x: hand.x, y: hand.y });
   while (trail.length > 2 && hand.clock - trail[1].t >= PACE_SPAN) trail.shift();
   const from = trail[0];
+  hand.was = { x: from.x, y: from.y }; // where it was a quarter of a second ago (a fast hand has passed all between)
   const span = hand.clock - from.t;
   hand.pace = span > 0.05 ? Math.hypot(hand.x - from.x, hand.y - from.y) / Math.max(span, PACE_SPAN) : 0;
   return hand;

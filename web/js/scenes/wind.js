@@ -548,7 +548,7 @@ export function createWind() {
   // ---------- input ----------
 
   function down(hand) {
-    hand.walk = 0;
+    hand.from = { x: hand.x, y: hand.y };
     hand.gustAt = hand.t;
     gust(grass, hand.x, into(hand.y), 0, faint ? 0.25 : hand.big ? 0.9 : 0.6);
     airGust(air, hand.x, into(hand.y), 0, faint ? 0.2 : 0.5);
@@ -563,10 +563,14 @@ export function createWind() {
   }
 
   function move(hand, dx, dy) {
-    brush(grass, hand.x, into(hand.y), dx, reduced, faint ? 0.3 : 1, dy);
+    // a hand that rests and trembles strokes the grass only lightly (it does not beat it flat)
+    const resting = (hand.rest || 0) > 0.4;
+    brush(grass, hand.x, into(hand.y), dx, reduced, (faint ? 0.3 : 1) * (resting ? 0.2 : 1), resting ? 0 : dy);
     if (!faint) airBrush(air, hand.x, hand.y, dx, dy);
-    hand.walk = (hand.walk || 0) + dx;
-    hand.climb = (hand.climb || 0) + Math.abs(dy);
+    // how far the hand got since its last gust (not its path: a tremor gets nowhere and sends no gusts)
+    if (!hand.from) hand.from = { x: hand.x - dx, y: hand.y - dy };
+    hand.walk = hand.x - hand.from.x;
+    hand.climb = Math.abs(hand.y - hand.from.y);
     dirty = true;
     const way = Math.abs(hand.walk) >= hand.climb * 0.5 ? Math.sign(hand.walk) : 0; // up and down: a gust both ways
     const moved = Math.abs(hand.walk) + hand.climb;
@@ -574,6 +578,7 @@ export function createWind() {
       const s = clamp(moved / 240, 0.35, 1) * (faint ? 0.3 : 1);
       gust(grass, hand.x, into(hand.y), way, s);
       airGust(air, hand.x, into(hand.y), way, s);
+      hand.from = { x: hand.x, y: hand.y };
       hand.walk = 0;
       hand.climb = 0;
       hand.gustAt = hand.t;
@@ -610,7 +615,7 @@ export function createWind() {
     const at = [];
     for (const h of hands) {
       handPace(h, dt); // rest and pace, tremor-tolerant (touch.js)
-      at.push({ x: h.x, y: h.y, still: h.rest, speed: h.pace });
+      at.push({ x: h.x, y: h.y, was: h.was, still: h.rest, speed: h.pace });
     }
     env.quiet = faint;
     const visits = air.fly.visits;

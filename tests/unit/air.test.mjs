@@ -295,7 +295,7 @@ test('fish: beside a hand that rests they circle it and come up slowly, leaving 
     if (t > 12) nearest = Math.min(nearest, Math.hypot(f.x - hand.x, f.y - hand.y));
   }, 22);
   assert.ok(f.rise > 0.97, `it is up: ${f.rise.toFixed(2)}`);
-  assert.ok(rate < 0.4, 'slowly: about three seconds');
+  assert.ok(rate < 0.5, 'slowly: two to three seconds');
   assert.ok(nearest > 25 && nearest < 160, `it stays beside the hand, not under it: ${nearest.toFixed(0)} px`);
   assert.ok(blips >= 1 && blips <= MAX_BLIPS, 'a small ring where it touched the surface');
   run((dt) => pondStep(p, dt, [], normal), 3);
@@ -345,7 +345,7 @@ test('reeds: they sway a little all the time, lean away from a touch near them, 
     reedsStep(r, t, dt, normal, []);
     most = Math.max(most, ...r.map((q) => Math.abs(q.air)));
   }, 40);
-  assert.ok(most > 0.015 && most < 0.05, `a slow small sway: ${most.toFixed(3)} rad`);
+  assert.ok(most > 0.03 && most < 0.09, `a slow small sway: ${most.toFixed(3)} rad`);
   assert.ok(r.every((q) => q.a === 0), 'nothing touched them');
   assert.notEqual(r[0].air, r[1].air, 'each in its own rhythm');
   // a touch just beside the first clump: those stems lean away from it, the far clump does not
@@ -404,13 +404,23 @@ test('a hand\'s rest and pace: a tremor is a resting hand with no pace; a swipe 
   // lying still again, the pace is gone within a moment
   run((dt) => handPace(s, dt), 0.5, 1 / 60);
   assert.equal(s.pace, 0);
-  // a slow drift across the screen never rests
+  // a hand that draws slowly across the screen does not rest
   const d = { x: 100, y: 400 };
   run((dt, t) => {
     d.x = 100 + t * 60;
     handPace(d, dt);
-    assert.ok(d.rest <= REST_RADIUS / 60 + 0.1);
-  }, 5, 1 / 60);
+    assert.ok(d.rest < 1.6, `${d.rest}`);
+  }, 8, 1 / 60);
+  // a tremor of 20 px at 5 Hz rests wherever in its swing the finger landed
+  for (const phase of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
+    const q = { x: 500 + 20 * Math.sin(phase), y: 400 };
+    run((dt, t) => {
+      q.x = 500 + 20 * Math.sin(phase + t * 2 * Math.PI * 5);
+      handPace(q, dt);
+    }, 3, 1 / 60);
+    assert.ok(q.rest > 2.8, `landed at phase ${phase.toFixed(2)}: rest ${q.rest.toFixed(2)}`);
+    assert.ok(REST_RADIUS >= 40);
+  }
 });
 
 test('a trembling hand still brings the fish up and the dragonfly down (and does not chase them off)', () => {
@@ -510,4 +520,63 @@ test('reeds: when the pace changes (the session fades) the sway slows, it never 
     fastest = Math.max(fastest, Math.abs(r[0].air - a0) * 30);
   }
   assert.ok(fastest < 0.03, `at most ${fastest.toFixed(4)} rad a second`);
+});
+
+test('a fast hand that passes close by counts, also when it began and ended far away', () => {
+  const p = createPond(1280, 800);
+  const f = p.fish[0];
+  // from 300 px on one side to 300 px on the other, straight past the fish, in a quarter of a second
+  pondStep(p, 1 / 60, [{ x: f.x + 300, y: f.y + 20, was: { x: f.x - 300, y: f.y + 20 }, still: 0, speed: 2400 }], normal);
+  assert.ok(f.dart > 0, 'the fish slips away');
+  const q = createPond(1280, 800);
+  pondStep(q, 1 / 60, [{ x: q.fish[0].x + 300, y: q.fish[0].y + 400, was: { x: q.fish[0].x - 300, y: q.fish[0].y + 400 }, still: 0, speed: 2400 }], normal);
+  assert.equal(q.fish[0].dart, 0, 'a fast hand far away is nothing to it');
+  const air = createAir(1280, 800, 'weinig', 520);
+  const hand = { x: 600, y: 500, still: 10, speed: 0 };
+  run(() => air.fly.state !== 'perched' && airStep(air, 1 / 30, normal, 0.3, [hand], env()), 30);
+  const fly = air.fly;
+  airStep(air, 1 / 30, normal, 0.3, [{ x: fly.x + 320, y: fly.y + 30, was: { x: fly.x - 320, y: fly.y + 30 }, still: 0, speed: 2400 }], env());
+  assert.equal(fly.state, 'leaving');
+});
+
+test('at the default pace (Langzaam) a resting hand is not kept waiting: a fish up within about 8 s, the dragonfly seated within about 10 s', () => {
+  const slow = { reduced: false, speed: 0.6 };
+  const times = [];
+  for (const [dx, dy] of [[150, 40], [-200, 100], [260, -120], [0, 220]]) {
+    const p = createPond(1280, 800);
+    const hand = { x: Math.max(100, Math.min(1180, p.fish[0].x + dx)), y: Math.max(100, Math.min(700, p.fish[0].y + dy)), still: 0, speed: 0 };
+    let t = 0;
+    for (; t < 40 && !p.fish.some((f) => f.rise > 0.9); t += 1 / 30) {
+      hand.still = t;
+      pondStep(p, 1 / 30, [hand], slow);
+    }
+    times.push(t);
+  }
+  times.sort((a, b) => a - b);
+  assert.ok(times[1] < 8.5 && times[3] < 14, `fish: ${times.map((t) => t.toFixed(1)).join(', ')} s`);
+  const fly = [];
+  for (const x of [200, 640, 1000]) {
+    const air = createAir(1280, 800, 'weinig', 520);
+    const hand = { x, y: 560, still: 0, speed: 0 };
+    let t = 0;
+    for (; t < 40 && air.fly.state !== 'perched'; t += 1 / 30) {
+      hand.still = t;
+      airStep(air, 1 / 30, slow, 0.3, [hand], env());
+    }
+    fly.push(t);
+  }
+  assert.ok(Math.max(...fly) < 10.5, `dragonfly: ${fly.map((t) => t.toFixed(1)).join(', ')} s`);
+});
+
+test('dragonfly: a switch press while it sits elsewhere sends it over; one where it sits keeps it there', () => {
+  const air = createAir(1280, 800, 'weinig', 520);
+  callFly(air, 240, 600);
+  run(() => air.fly.state !== 'perched' && airStep(air, 1 / 30, normal, 0.3, [], env()), 30);
+  callFly(air, 260, 600); // here already
+  assert.equal(air.fly.state, 'perched');
+  callFly(air, 1000, 600); // over there
+  assert.equal(air.fly.state, 'leaving');
+  let t = 0;
+  for (; t < 40 && !(air.fly.state === 'perched' && Math.abs(air.fly.x - 1000) < 220); t += 1 / 30) airStep(air, 1 / 30, normal, 0.3, [], env());
+  assert.ok(t < 25, `it sits at the new place after ${t.toFixed(1)} s`);
 });

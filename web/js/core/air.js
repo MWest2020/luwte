@@ -16,6 +16,7 @@ export const LEAF_IN = 1.2; // s a leaf takes to fade in, and out
 export const FLY_MAX = 150; // CSS px a second: slower than a real one, on purpose
 export const FLY_IN = 0.7; // opacity per second
 export const VISIT_GAP = 14; // s at least between two visits
+export const CALL_GAP = 4; // s, when a switch asked for it (a press is a switch user's only way to ask)
 export const CALL = 1.6; // s a hand rests before the dragonfly comes to it
 export const FLUSH_SPEED = 480; // CSS px a second (real travel, touch.js handPace): a hand this fast, close by, sends it off
 export const FLUSH_REACH = 170; // CSS px
@@ -139,6 +140,16 @@ function leavesStep(air, dt, reduced, sp, wind) {
 
 // ---------- the dragonfly ----------
 
+/** How near a hand came to (f.x, f.y) on its way from where it was a moment ago (`was`) to where it is. */
+function passed(q, f) {
+  const a = q.was || q;
+  const dx = q.x - a.x;
+  const dy = q.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const u = l2 ? Math.max(0, Math.min(1, ((f.x - a.x) * dx + (f.y - a.y) * dy) / l2)) : 0;
+  return Math.hypot(a.x + dx * u - f.x, a.y + dy * u - f.y);
+}
+
 function leave(air) {
   const f = air.fly;
   if (f.state === 'away' || f.state === 'leaving') return;
@@ -155,22 +166,30 @@ function come(air, x, y) {
   f.t = 0;
   f.visits++;
   f.target = { x, y };
-  // from the nearer side (it is there soon), a little above where it is going
+  // from the nearer side (it is there soon), a little above where it is going; over a wide field from above
   const left = x < air.w / 2;
-  f.x = left ? -60 : air.w + 60;
-  f.y = clamp(y - 120 - air.rand() * 100, 30, air.h - 60);
+  const side = Math.min(x, air.w - x);
+  f.x = side > 420 ? x + (left ? -1 : 1) * (200 + air.rand() * 80) : left ? -60 : air.w + 60;
+  f.y = side > 420 ? -50 : clamp(y - 120 - air.rand() * 100, 30, air.h - 60);
   f.vx = (left ? 1 : -1) * 40;
   f.vy = 0;
   f.a = left ? 0 : Math.PI;
   f.op = 0;
   f.side = air.rand() < 0.5 ? -1 : 1;
-  f.hover = 0.9 + air.rand() * 0.8;
+  f.hover = 0.6 + air.rand() * 0.6;
 }
 
 /** Ask the dragonfly to a place (a switch press at its zone): it comes if it is away and its last visit is a while ago. */
 export function callFly(air, x, y) {
   air.last = { x, y };
-  air.called = true;
+  const f = air.fly;
+  if (f.state === 'coming' || f.state === 'hover') f.target = { x, y }; // on its way: it goes to the new place
+  else if (f.state === 'away' || f.state === 'leaving') air.called = true; // kept until it may come
+  else if (Math.hypot(f.x - x, f.y - y) > 330) {
+    // it sits somewhere else: it goes, and comes to the new place a few seconds later
+    air.called = true;
+    leave(air);
+  } else f.t = 0; // it sits here already: it stays its time again
 }
 
 /** Steer: ease the speed towards `want` px a second in the direction of (tx, ty), with a slow weave across the way. */
@@ -181,7 +200,7 @@ function steer(f, tx, ty, want, dt, weave = 0) {
   let wx = (dx / d) * want;
   let wy = (dy / d) * want;
   if (weave) {
-    const s = Math.sin(f.t * 2.1) * weave;
+    const s = Math.sin(f.t * 2.1) * weave * Math.min(1, want / 60); // (a slow flight weaves less)
     wx += (-dy / d) * s;
     wy += (dx / d) * s;
   }
@@ -220,8 +239,9 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
   const resting = hands.filter((q) => (q.still ?? 0) > CALL).sort((a, b) => b.still - a.still)[0] || null;
   for (const q of hands) air.last = { x: q.x, y: q.y };
   const step = dt * sp;
+  const fsp = reduced ? 1 : Math.max(0.8, sp); // its flight slows less than the rest with Langzaam (it would take too long to arrive)
   // a fast hand close by: off it goes
-  if (f.state !== 'away' && f.state !== 'leaving' && !reduced && hands.some((q) => (q.speed || 0) > FLUSH_SPEED && Math.hypot(q.x - f.x, q.y - f.y) < FLUSH_REACH)) leave(air);
+  if (f.state !== 'away' && f.state !== 'leaving' && !reduced && hands.some((q) => (q.speed || 0) > FLUSH_SPEED && passed(q, f) < FLUSH_REACH)) leave(air);
   const tipOf = (id) => (id === null || id === undefined || !env.tip ? null : env.tip(id));
   // nothing flies with reduced motion: one in the air fades out where it is
   if (reduced && (f.state === 'coming' || f.state === 'hover' || f.state === 'landing')) leave(air);
@@ -230,7 +250,7 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
     f.op = 0;
     if (!reduced) f.next -= step; // with reduced motion it only comes to a hand that rests (or a switch press)
     if (env.quiet) air.called = false;
-    const due = f.since > VISIT_GAP && !env.quiet;
+    const due = f.since > (air.called ? CALL_GAP : VISIT_GAP) && !env.quiet;
     // a switch press that comes too soon after a visit is kept: it comes as soon as it may
     if (due && (resting || air.called || (!reduced && f.next <= 0))) {
       const at = resting || air.last || { x: air.w * (0.3 + 0.4 * air.rand()), y: air.top + 40 };
@@ -252,7 +272,7 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
     // to a place beside and above the hand, never under it
     const hx = clamp(f.target.x + f.side * 70, 30, air.w - 30);
     const hy = clamp(f.target.y - 90, 30, air.h - 30);
-    const d = steer(f, hx, hy, Math.min(FLY_MAX, 30 + Math.hypot(hx - f.x, hy - f.y) * 1.1) * sp, dt, 26);
+    const d = steer(f, hx, hy, Math.min(FLY_MAX, 30 + Math.hypot(hx - f.x, hy - f.y) * 1.1) * fsp, dt, 26);
     if (d < 26 || f.t > 12) {
       f.state = 'hover';
       f.t = 0;
@@ -263,7 +283,7 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
     if (resting) f.target = { x: resting.x, y: resting.y };
     const hx = clamp(f.target.x + f.side * 70 + Math.sin(f.t * 0.9) * 14, 30, air.w - 30);
     const hy = clamp(f.target.y - 90 + Math.sin(f.t * 1.3) * 9, 30, air.h - 30);
-    steer(f, hx, hy, Math.min(60, Math.hypot(hx - f.x, hy - f.y) * 1.6) * sp, dt);
+    steer(f, hx, hy, Math.min(60, Math.hypot(hx - f.x, hy - f.y) * 1.6) * fsp, dt);
     if (f.t > f.hover) {
       const id = env.perch ? env.perch(f.target.x, f.target.y) : null;
       if (id === null || id === undefined) {
@@ -278,7 +298,7 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
     const p = tipOf(f.perch);
     if (!p) leave(air);
     else {
-      const d = steer(f, p.x, p.y, Math.min(70, 8 + Math.hypot(p.x - f.x, p.y - f.y) * 1.4) * sp, dt);
+      const d = steer(f, p.x, p.y, Math.min(90, 10 + Math.hypot(p.x - f.x, p.y - f.y) * 1.6) * fsp, dt);
       f.wing = clamp(d / 40, 0.35, 1);
       if (d < 5 || f.t > 8) {
         f.state = 'perched';

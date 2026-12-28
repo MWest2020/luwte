@@ -405,7 +405,11 @@ export function createLicht() {
     if (clock - (landed ? landAt : moteAt) < (landed ? CHORD : MOTE_GAP)) return;
     moteAt = clock;
     if (landed) landAt = clock;
-    motes.push({ x, y, age: 0, s: faint ? 0.5 : 1, ph: (motes.length * 2.4 + x) % 6.28, out: 1 });
+    // its sprite: the lowest one free, kept all its life (a mote never changes picture or waits for one)
+    let slot = 0;
+    while (motes.some((m) => m.slot === slot)) slot++;
+    if (slot >= moteEls.length) return; // (cannot happen at this pace: MOTES live ones and the few still fading)
+    motes.push({ slot, x, y, age: 0, s: faint ? 0.5 : 1, ph: (motes.length * 2.4 + x) % 6.28, out: 1 });
     // more than there is room for: the oldest fades out quickly (never vanishes at once)
     const live = motes.filter((m) => !m.going);
     for (let i = 0; i < live.length - MOTES; i++) live[i].going = true;
@@ -415,7 +419,7 @@ export function createLicht() {
       for (let i = 0; i < rl.length - MAX_RIPPLES; i++) rl[i].going = true;
     }
   }
-  const CHORD = 0.12; // s
+  const CHORD = 0.22; // s: touches landing closer together than this share one mote (at most four or five a second)
   let landAt = -Infinity;
   let clock = 0; // the scene's own real time (s)
   let breath = 0; // 0..1: how much the lights breathe now (it eases in and out, never stops at a step)
@@ -424,7 +428,7 @@ export function createLicht() {
   function down(hand) {
     // the newest input answers at once: lights still lingering where a hand lifted (or at a switch press) let go
     pulls.length = 0;
-    hand.walked = 0;
+    hand.moteAt = { x: hand.x, y: hand.y };
     spark(hand.x, hand.y, true);
     touches++;
     return { note: noteAt(hand.x), vol: 0.4, dur: 3 };
@@ -432,9 +436,9 @@ export function createLicht() {
 
   /** A hand moves: a mote now and then along its way (the lights follow it slowly, as before). */
   function move(hand, dx, dy) {
-    hand.walked = (hand.walked || 0) + Math.hypot(dx, dy);
-    if (hand.walked > MOTE_WALK) {
-      hand.walked = 0;
+    // (how far it got from its last mote, not how far it travelled: a tremor leaves no stream of them)
+    if (!hand.moteAt || Math.hypot(hand.x - hand.moteAt.x, hand.y - hand.moteAt.y) > MOTE_WALK) {
+      hand.moteAt = { x: hand.x, y: hand.y };
       spark(hand.x, hand.y);
     }
     return null;
@@ -521,7 +525,7 @@ export function createLicht() {
   function draw() {
     drawRipples();
     moteEls.forEach((el, i) => {
-      const m = motes[i];
+      const m = motes.find((q) => q.slot === i);
       if (!m) return place(el, 0, 0, 1, 1, 0);
       const t = m.age / MOTE_LIFE;
       const sc = 0.7 + 0.5 * t;

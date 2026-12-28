@@ -1,5 +1,5 @@
 // Films and screenshots of v3 for review (what a touch does in every scene, what moves by itself, the one-second
-// corner hold): node tools/shoot-v3.mjs <out-dir> [port] [only]. Needs the dev server. Each film is the browser's own
+// corner hold), at the settings a new device has (Beweging Langzaam, Drukte Weinig): node tools/shoot-v3.mjs <out-dir> [port] [only]. Needs the dev server. Each film is the browser's own
 // video (<name>.webm, real time, with <name>.json: how many seconds of page loading lead it); tools/gifs-v3.sh turns
 // them into GIFs.
 import { chromium } from '@playwright/test';
@@ -97,7 +97,7 @@ const want = (n) => !only || only === n;
 if (want('water')) {
   // a tap on a lily pad twice (it dips, turns, catches the light), a finger resting by the fish (they come up), a fast
   // swipe (they slip away), a touch by the reeds
-  const pg = await page(W, H, { scene: 'water', motion: 'normaal', busy: 'meer' }, 'water');
+  const pg = await page(W, H, { scene: 'water' }, 'water');
   const s = (await pg.state()).scene_;
   const pad = s.padsAt[1];
   const fish = s.fish[0];
@@ -114,7 +114,7 @@ if (want('water')) {
 if (want('wind')) {
   // the breeze and the leaves by themselves, a finger that rests (the dragonfly comes and lands), a slow sweep that
   // carries the leaves, a fast one that sends the dragonfly off
-  const pg = await page(W, H, { scene: 'wind', motion: 'normaal', busy: 'meer' }, 'wind');
+  const pg = await page(W, H, { scene: 'wind' }, 'wind');
   await pg.waitForTimeout(6000); // a few leaves are on their way
   await film(pg, 'wind', 24, [
     [2.5, 15.5, [[520, 560]]],
@@ -125,7 +125,7 @@ if (want('wind')) {
 
 if (want('licht')) {
   // a hand held (lights gather, a mote rises), moved (motes along its way), a touch on the water (a slow flat ring)
-  const pg = await page(W, H, { scene: 'licht', motion: 'normaal', busy: 'meer' }, 'licht');
+  const pg = await page(W, H, { scene: 'licht' }, 'licht');
   await film(pg, 'licht', 16, [
     [1.0, 5.0, [[420, 300]]],
     [5.0, 7.8, line([420, 300], [820, 260])],
@@ -136,11 +136,11 @@ if (want('licht')) {
 
 if (want('zand')) {
   // a finger draws its groove, the light under it going along; a touch that stays; three fingers
-  const pg = await page(W, H, { scene: 'zand', motion: 'normaal' }, 'zand');
+  const pg = await page(W, H, { scene: 'zand' }, 'zand');
   const three = (u) => [0, 1, 2].map((i) => [260 + u * 600 + (i === 1 ? 12 : 0), 520 + 30 * Math.sin(u * 6) + i * 80, 8]);
   await film(pg, 'zand', 12, [
     [0.6, 3.6, line([200, 420], [760, 360])],
-    [4.6, 6.6, [[980, 420]]],
+    [4.6, 7.0, [[980, 420]]],
     [7.4, 10.4, three],
   ]);
 }

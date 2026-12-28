@@ -21,10 +21,10 @@ export const PAD_SPIN = 0.6; // rad a second at most: a touched pad turns slowly
 export const PAD_DRIFT = 26; // CSS px: a pad never floats further from its place
 export const LIT_UP = 1.2; // light per second a touched pad gains at most (never a flash)
 export const LIT_DOWN = 0.4; // and loses
-export const REST = 0.8; // s a hand lies still before the fish come up beside it
+export const REST = 0.6; // s a hand lies still before the fish come up beside it
 export const NEAR = 105; // CSS px: this close to a hand a fish circles it instead of coming closer
 export const ORBIT = 95; // CSS px: the circle a fish swims round a resting hand
-export const RISE_UP = 0.32; // per second: a fish comes up in about three seconds
+export const RISE_UP = 0.42; // per second: a fish comes up in two to three seconds
 export const RISE_DOWN = 0.9; // and sinks faster
 export const DART_SPEED = 520; // CSS px a second (real travel, touch.js handPace): a hand faster than this, close by, makes the fish slip away
 export const DART_REACH = 230; // CSS px
@@ -34,7 +34,7 @@ export const BLIP_LIFE = 2.4; // s: the small ring a fish leaves when it touches
 export const MAX_BLIPS = 4;
 export const REED_MAX = 0.24; // rad: a reed never bends further
 export const PAD_HELD = 0.34; // how deep a pad lies while a finger stays on it
-export const FISH_APART = 72; // CSS px: fish keep about this far from each other
+export const FISH_APART = 64; // CSS px: fish keep about this far from each other
 export const REED_SWING = 0.8; // rad a second at most
 
 const TAU = Math.PI * 2;
@@ -76,8 +76,8 @@ export function createPond(w, h, busy = 'weinig', seed = 7, layout = LAYOUT, pla
     const { x, y } = place(fx, fy);
     const f = { x, y, home: { x, y }, a: rand() * TAU, v: 0, s: (0.9 + rand() * 0.25) * clamp(Math.min(w, h) / 700, 0.6, 1.4), wob: rand() * TAU };
     // rise 0..1: how near the surface it is; dart: s it still swims away; next: s until it comes up by itself
-    // each swims its own circle round a resting hand (one further out than the next, alternately each way round)
-    return { ...f, rise: 0, dart: 0, from: { x, y }, side: k % 2 ? -1 : 1, orbit: ORBIT + k * 30, next: 7 + k * 5 + rand() * 6, up: 0, kissed: false };
+    // each swims its own circle round a resting hand, one further out than the next, all the same way round
+    return { ...f, rise: 0, dart: 0, from: { x, y }, side: 1, orbit: ORBIT + k * 46, next: 7 + k * 5 + rand() * 6, up: 0, kissed: false };
   });
   return { w, h, rings: [], blips: [], pads, fish, t: 0, rand };
 }
@@ -107,6 +107,28 @@ export function padTouch(p, x, y, strength = 1) {
   hit.vy -= (dy / d) * 16 * off * strength;
   hit.want = Math.max(hit.want, strength);
   return hit;
+}
+
+/** The point nearest to (px, py) on the way from a to b ({ x, y }). */
+function nearestOn(a, b, px, py) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const u = l2 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / l2)) : 0;
+  return { x: a.x + dx * u, y: a.y + dy * u };
+}
+
+/**
+ * How firmly a pad is held, 0..1: the strongest `press` of the hands on it (a hand's `press` is 1 unless it says
+ * otherwise: 0 or false for a switch's pull, which is no finger; less after the session's end).
+ */
+function heldBy(pad, hands) {
+  let m = 0;
+  for (const q of hands) {
+    if (Math.hypot(q.x - pad.x, q.y - pad.y) >= pad.r * 1.08) continue;
+    m = Math.max(m, q.press === undefined ? 1 : Number(q.press) || 0);
+  }
+  return m;
 }
 
 /** A small ring where a fish touches the surface. */
@@ -160,9 +182,9 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
       pad.rock = clamp(pad.rock, -0.14, 0.14);
       // in small steps (springs): the dip under a finger, the slow turn, the drift away and back
       // a finger that stays on the pad keeps it down a little and softly lit, for as long as it stays
-      const held = hands.some((q) => q.press !== false && Math.hypot(q.x - pad.x, q.y - pad.y) < pad.r * 1.08);
-      if (held) pad.want = Math.max(pad.want, 0.7);
-      const level = held ? PAD_HELD : 0;
+      const held = heldBy(pad, hands);
+      if (held) pad.want = Math.max(pad.want, 0.7 * held);
+      const level = PAD_HELD * held;
       const n = Math.max(1, Math.ceil(dt / (1 / 30)));
       const h = dt / n;
       for (let k = 0; k < n; k++) {
@@ -186,7 +208,7 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
         pad.vy *= 0.5;
       }
     } else {
-      if (hands.some((q) => q.press !== false && Math.hypot(q.x - pad.x, q.y - pad.y) < pad.r * 1.08)) pad.want = Math.max(pad.want, 0.7);
+      pad.want = Math.max(pad.want, 0.7 * heldBy(pad, hands));
       pad.rock = 0;
       pad.rv = 0;
       pad.dv = 0;
@@ -216,11 +238,17 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
       }
     }
     const still = target ? (target.still ?? Infinity) : 0; // s the hand has rested ({x, y} alone: a resting hand)
-    const fast = target ? (target.speed ?? 0) : 0; // CSS px a second
     f.dart = Math.max(0, f.dart - dt * sp);
-    if (target && fast > DART_SPEED && best < DART_REACH && f.dart <= 0) {
-      f.dart = DART_TIME;
-      f.from = { x: target.x, y: target.y };
+    // a fast hand that is close, or has just passed close by (`was`: where it was a moment ago; all the way between counts)
+    if (f.dart <= 0) {
+      for (const q of hands) {
+        if ((q.speed ?? 0) <= DART_SPEED) continue;
+        const near = nearestOn(q.was || q, q, f.x, f.y);
+        if (Math.hypot(near.x - f.x, near.y - f.y) >= DART_REACH) continue;
+        f.dart = DART_TIME;
+        f.from = { x: near.x, y: near.y };
+        break;
+      }
     }
     let want;
     let speed;
@@ -237,8 +265,8 @@ export function pondStep(p, dt, hands, motion = { reduced: false, speed: 1 }) {
     } else if (target && best > NEAR + (f.orbit - ORBIT)) {
       // drift to the hand slowly
       want = Math.atan2(target.y - f.y, target.x - f.x);
-      speed = 34;
-      rise = still > REST && best < NEAR * 2.2 ? 0.5 : 0;
+      speed = still > REST ? 52 : 34; // to a hand that waits for it a little sooner
+      rise = still > REST && best < NEAR * 2.6 ? 0.6 : 0;
     } else if (target) {
       // beside the hand: swim a slow circle round it, and come up to the surface while it rests
       const a = Math.atan2(f.y - target.y, f.x - target.x) + f.side * 0.9;
@@ -359,7 +387,7 @@ export function reedsStep(reeds, t, dt, motion = { reduced: false, speed: 1 }, r
     // the slow sway, on the reed's own clock (it slows with Beweging and with the session's end, and never runs
     // back or ahead when the pace changes); it eases in, so a scene that starts or wakes never jumps
     q.clock += dt * sp;
-    const air = 0.034 * Math.sin(q.clock * 0.5 + q.ph) + 0.018 * Math.sin(q.clock * 0.29 + q.ph * 1.7);
+    const air = 0.05 * Math.sin(q.clock * 0.55 + q.ph) + 0.026 * Math.sin(q.clock * 0.31 + q.ph * 1.7);
     q.air += (air - q.air) * Math.min(1, dt * 1.5);
   }
 }

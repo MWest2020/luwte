@@ -198,7 +198,21 @@ export function createZand() {
   // ---------- input ----------
 
   let faint = false; // after the session's end: the sand still answers, only very lightly
+  /** The stone under (x, y) (screen px), by its index, or -1. */
+  function stoneAt(x, y) {
+    const p = st.from(x, y);
+    return stones.findIndex((s) => Math.hypot(p.x - s.x, p.y - s.y) <= Math.max(s.rx, s.ry) * 1.05);
+  }
+
+  let motionNow = { reduced: false, speed: 1 };
   function down(hand) {
+    // a touch on a stone: the sand cannot be pressed there, so the stone answers: one slow arc is drawn round it, as
+    // for a switch press (each touch the next one)
+    const k = stoneAt(hand.x, hand.y);
+    if (k >= 0) {
+      hand.onStone = true;
+      return act(k, motionNow);
+    }
     const c = toCell(hand.x, hand.y);
     T.dig(tray, c.x, c.y, hand.big ? 2.6 : 1.8, faint ? 0.015 : 0.05, 1.4);
     hand.shh = hand.t;
@@ -295,11 +309,15 @@ export function createZand() {
 
   // A finger that stays: its hollow slowly grows deeper and wider, for a few seconds (v3: a hand that cannot draw
   // still shapes the sand; the first press is `down`). The sand it presses away rises round it, as everywhere.
-  const PRESS_EVERY = 0.35; // s
+  // With reduced motion the hollow does not grow: one firmer press, once the finger has stayed.
+  const PRESS_EVERY = 0.35; // s at speed 1
   const PRESS_TIMES = 10;
-  function press(dt, hands) {
+  function press(dt, hands, motion) {
+    const still = !!motion?.reduced;
+    const every = PRESS_EVERY / Math.max(0.4, motion?.speed || 1);
     for (const h of hands) {
       handPace(h, dt);
+      if (h.onStone) continue; // (a finger on a stone presses no sand)
       if (h.rest < 0.5 || h.rest < (h.pressRest || 0)) {
         // it moved on (or came to rest again somewhere else): a new hollow may grow there
         h.pressed = 0;
@@ -308,19 +326,24 @@ export function createZand() {
         continue;
       }
       h.pressRest = h.rest;
-      if ((h.pressed || 0) >= PRESS_TIMES || h.rest - (h.pressAt || 0) < PRESS_EVERY) continue;
+      if ((h.pressed || 0) >= (still ? 1 : PRESS_TIMES) || h.rest - (h.pressAt || 0) < every) continue;
       h.pressAt = h.rest;
       h.pressed = (h.pressed || 0) + 1;
-      const c = toCell(h.x, h.y);
-      T.dig(tray, c.x, c.y, (h.big ? 3 : 2.1) + h.pressed * 0.32, faint ? 0.004 : 0.013, 1.7);
+      // where the hand settled (a trembling finger presses one hollow, not a smear): a bowl about a fingertip and a
+      // half wide, deep enough to stay readable when the light under the finger has gone
+      const c = toCell(h.anchor.x, h.anchor.y);
+      // it grows from a fingertip's dent to a bowl about two fingers wide, its sand in a soft raised rim round it
+      const r = (h.big ? 4 : 3) + (still ? 3 : h.pressed * 0.5);
+      T.dig(tray, c.x, c.y, r, (faint ? 0.005 : 0.02) * (still ? 3.5 : 1), 2.6);
       moved = true;
       presses++;
     }
   }
   let presses = 0; // (tests)
 
-  function step(dt, hands = []) {
-    press(dt, hands);
+  function step(dt, hands = [], motion = null) {
+    if (motion) motionNow = motion;
+    press(dt, hands, motion);
     for (const arc of arcs) {
       if (arc.done >= 1) continue;
       arc.t += dt;

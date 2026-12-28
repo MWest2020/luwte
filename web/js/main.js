@@ -20,7 +20,7 @@ const TEST = new URLSearchParams(location.search).has('test');
 // A carer can set three seconds for a device whose player opens the carer screen by accident (Dit apparaat).
 const holdMs = () => (state.device.hold === 3 ? 3000 : 1000);
 const holdWords = () => (state.device.hold === 3 ? '3 seconden' : '1 seconde');
-const HOLD_HINT_FROM = 650; // ms: a corner press let go after this long (and before the hold's time) is someone looking for the way in
+const holdHintFrom = () => (state.device.hold === 3 ? 1400 : 650); // ms: a corner press let go after this long (and before the hold's time) is someone looking for the way in
 const SCENE_PIXELS = 440000; // the moving layer's canvas pixels at most (a cheap tablet keeps its frames)
 const PIN_IDLE = 30000; // ms: the pincode screen goes back to play by itself
 
@@ -251,7 +251,7 @@ function letGo() {
 // the hand, and fades out slowly once the hand lifts; a switch press gets one at its zone. It is larger than a
 // fingertip, so it shows round the finger. Only opacity changes (the compositor's work): it is there with reduced
 // motion too, and much fainter after the session's end.
-const HALO = { finger: 190, palm: 300, max: 14, on: 380, near: 70 };
+const HALO = { finger: 190, palm: 300, max: 16, on: 380, near: 48 };
 const halos = []; // { el, hand (id or null), t (when it came), off (when it was let go), x, y }
 function haloSize(h, big) {
   const d = (big ? HALO.palm : HALO.finger) * Math.max(0.8, Math.min(1.3, Math.min(size.w, size.h) / 800));
@@ -267,6 +267,8 @@ function haloFor(x, y, big, id, strength = 1) {
   let h = halos.find((q) => q.hand === null && Math.hypot(q.x - x, q.y - y) < HALO.near && now() - q.off < 1600);
   const again = !!h;
   if (!h) h = halos.find((q) => q.hand === null && now() - q.off > 1700);
+  // every light in use and fading: the one fading longest goes to the new touch (a touch is never left without)
+  if (!h && halos.length >= HALO.max) h = halos.filter((q) => q.hand === null).sort((a, b) => a.off - b.off)[0];
   if (!h) {
     if (halos.length >= HALO.max) return null;
     const el = document.createElement('i');
@@ -460,6 +462,7 @@ function wakeSilent(e) {
     h.pts.set(e.pointerId, p);
     pointerHand.set(e.pointerId, h.id);
     absorb(h, at.absorb);
+    haloFollow(h);
     return;
   }
   const h = { id: ++handSeq, x: p.x, y: p.y, big, t: now(), pts: new Map([[e.pointerId, p]]) };
@@ -492,6 +495,7 @@ function pointerGone(e) {
     const c = centre([...h.pts.values()]);
     h.x = c.x;
     h.y = c.y;
+    haloFollow(h);
   }
 }
 window.addEventListener('pointerup', pointerGone);
@@ -664,7 +668,12 @@ window.addEventListener(
   true,
 );
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, (e) => downs.delete(e.pointerId), true);
-window.addEventListener('blur', () => downs.clear());
+const forget = () => {
+  downs.clear(); // (a tablet that sleeps or switches apps may never say that a finger lifted)
+  if (holding !== null) holdReset();
+};
+window.addEventListener('blur', forget);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && forget());
 /** Whether any contact but `pointerId` is on or near the corner (a player's hand: a palm across it, fingers by it). */
 function handNearCorner(pointerId) {
   const r = play.getBoundingClientRect();
@@ -678,6 +687,7 @@ const HOLD_HINT_GAP = 10 * 60000; // "Houd 1 seconde vast" at most once in ten m
 let holdHintAt = -Infinity;
 let holding = null;
 let holdAt = 0;
+let holdStamp = 0; // the hold's first event's own time (a stalled page handles events late; their stamps stay true)
 function holdStart(e) {
   e.preventDefault();
   e.stopPropagation();
@@ -688,11 +698,14 @@ function holdStart(e) {
   holding = e.pointerId;
   holdFrom = { x: e.clientX, y: e.clientY };
   holdAt = performance.now();
+  holdStamp = e.timeStamp;
   guardBack();
   corner.setPointerCapture?.(e.pointerId);
   // the bracket grows along both edges for as long as the hold takes (app.css: one even glide)
   corner.dataset.step = '1';
-  holdTimers = [setTimeout(holdDone, holdMs())];
+  // when the time is up, one breath more before it opens: on a stalled page the timer may come before a release
+  // that is already waiting, and that release then ends the hold first
+  holdTimers = [setTimeout(() => holdTimers.push(setTimeout(holdDone, 40)), holdMs())];
 }
 function holdDone(released = false) {
   // once more, now that the time is up: still one small touch, nothing else near
@@ -737,7 +750,7 @@ function holdReset() {
 /** Let go: before the hold's time nothing happens; at or after (a busy page may run its timers late) it opens. */
 function holdEnd(e) {
   if (holding === null || (e && e.pointerId !== holding)) return;
-  if (performance.now() - holdAt >= holdMs()) {
+  if ((e ? e.timeStamp - holdStamp : performance.now() - holdAt) >= holdMs()) {
     // the finger is already up: guard this release's click here (the capturing listener has already run)
     holdDone(true);
     guardPointer = null;
@@ -746,7 +759,7 @@ function holdEnd(e) {
     guardUntil = performance.now() + 400;
   } else {
     // let go after a longer press: someone is looking for the way in
-    if (performance.now() - holdAt >= HOLD_HINT_FROM && performance.now() - holdHintAt > HOLD_HINT_GAP) {
+    if ((e ? e.timeStamp - holdStamp : performance.now() - holdAt) >= holdHintFrom() && performance.now() - holdHintAt > HOLD_HINT_GAP) {
       holdHintAt = performance.now();
       showBackHint(holdText(), 4000);
     }
@@ -757,8 +770,9 @@ corner.addEventListener('pointerdown', holdStart);
 // a hand coming down while the corner is held (on the scene or on the chooser): it was not a carer, stop
 window.addEventListener('pointerdown', (e) => holding !== null && e.pointerId !== holding && handNearCorner(holding) && holdReset(), true);
 corner.addEventListener('pointerup', holdEnd);
-corner.addEventListener('pointercancel', holdEnd);
-corner.addEventListener('lostpointercapture', (e) => holdEnd(e));
+// a touch the system took away (a gesture, the screen going off) never opens anything
+corner.addEventListener('pointercancel', (e) => holding === e.pointerId && holdReset());
+corner.addEventListener('lostpointercapture', (e) => holding === e.pointerId && holdReset());
 corner.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- the pincode and the carer screen ----------

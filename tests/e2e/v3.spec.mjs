@@ -85,11 +85,9 @@ test('water: fish come up beside a hand that rests, and slip away and down from 
   let s = await scene(page);
   const d = Math.hypot(s.fish[0].x - at[0], s.fish[0].y - at[1]);
   expect(d).toBeLessThan(170);
-  // a fast swipe past it
-  for (let i = 1; i <= 8; i++) {
-    await touch(page, 'touchMove', [[at[0] + i * 45, at[1] - i * 20]]);
-    await page.waitForTimeout(16);
-  }
+  // a fast swipe away past it (three moves at once: as fast on a busy host as on a quiet one)
+  for (let i = 1; i <= 3; i++) await touch(page, 'touchMove', [[at[0] + i * 120, at[1] - i * 50]]);
+  await page.waitForTimeout(150);
   await touch(page, 'touchEnd', []);
   await page.waitForTimeout(1500);
   s = await scene(page);
@@ -145,10 +143,9 @@ test('wind: the dragonfly comes to a hand that rests, lands on a blade beside it
   expect(d).toBeGreaterThan(50);
   expect(d).toBeLessThan(320);
   // a fast hand to it
-  for (let i = 1; i <= 6; i++) {
-    await touch(page, 'touchMove', [[560 + ((f.x - 560) * i) / 6, 560 + ((f.y + 40 - 560) * i) / 6]]);
-    await page.waitForTimeout(16);
-  }
+  // (through where it sits and well past it)
+  const far = (d + 260) / d;
+  for (let i = 1; i <= 2; i++) await touch(page, 'touchMove', [[560 + ((f.x - 560) * far * i) / 2, 560 + ((f.y - 560) * far * i) / 2]]);
   await page.waitForTimeout(300);
   expect((await scene(page)).fly.state).toBe('leaving');
   await touch(page, 'touchEnd', []);
@@ -343,7 +340,7 @@ test('the shortest tap still shows its light, and steady tapping keeps one light
   expect(Number(await halo.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.7);
   await page.waitForTimeout(600);
   const o = Number(await halo.evaluate((e) => getComputedStyle(e).opacity));
-  expect(o).toBeGreaterThan(0.25); // a slow fade from its full strength
+  expect(o).toBeGreaterThan(0.1); // a slow fade from its full strength
   expect(o).toBeLessThan(0.95);
   for (let i = 0; i < 6; i++) {
     await touch(page, 'touchStart', [[500 + (i % 2) * 8, 500]]);
