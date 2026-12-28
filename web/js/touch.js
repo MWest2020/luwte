@@ -96,7 +96,9 @@ export const REST_RADIUS = 40;
 export const DRAW_PACE = 24;
 const PACE_SPAN = 0.25; // s: a hand's pace is how far it got in this time, not how far it travelled
 const MIDDLE_SPAN = 0.5; // s: the middle of where a hand is: the mean of where it was in this time
-const KEPT = 1; // s of the hand's way that are kept
+const KEPT = 1.3; // s of the hand's way that are kept
+/** CSS px the middle of all that way may creep while the hand rests; further, and it is drawing after all (very slowly). */
+export const CREEP = 10;
 
 /**
  * A hand's rest and pace, once a frame (dt s). `hand.anchor` is the middle of where it has been in the last half
@@ -110,7 +112,9 @@ const KEPT = 1; // s of the hand's way that are kept
  * dragonfly, Zand's hollow) comes to a trembling one too, and what flees a fast hand does not flee it. A hand that
  * draws moves its middle on, also when it draws slowly (DRAW_PACE and more) and also when it trembles as it draws: it
  * is not resting. (In a touch's first half second there is too little to go by: a quick start counts as drawing at
- * once, a slow one after about 0.4 s.)
+ * once, a slow one after about 0.4 s.) A very slow line (under DRAW_PACE) is caught by its creep: when the middle of
+ * the whole kept way has crept CREEP px from where the rest began, the rest is over, so such a hand never rests for
+ * long (down to about 16 px a second).
  */
 export function handPace(hand, dt) {
   hand.clock = (hand.clock || 0) + dt;
@@ -125,9 +129,13 @@ export function handPace(hand, dt) {
   const newer = { x: 0, y: 0, n: 0 };
   const older = { x: 0, y: 0, n: 0 };
   let from = trail[trail.length - 1];
+  let ax = 0;
+  let ay = 0;
   for (let k = trail.length - 1; k >= 0; k--) {
     const q = trail[k];
     const age = now - q.t;
+    ax += q.x;
+    ay += q.y;
     if (age <= PACE_SPAN) from = q;
     if (age <= MIDDLE_SPAN) {
       mx += q.x;
@@ -145,6 +153,14 @@ export function handPace(hand, dt) {
   const moved = newer.n && older.n ? Math.hypot(newer.x / newer.n - older.x / older.n, newer.y / newer.n - older.y / older.n) : 0;
   const drawing = moved > Math.max(6, (DRAW_PACE * span) / 2);
   hand.rest = jumped || drawing ? 0 : (hand.rest || 0) + dt;
+  // the creep of the whole way's middle since this rest began
+  const all = { x: ax / trail.length, y: ay / trail.length };
+  if (!hand.rest || !hand.restAt) hand.restAt = all;
+  // (while the kept way is still short its middle moves at half the hand's pace: half the creep is asked then)
+  else if (Math.hypot(all.x - hand.restAt.x, all.y - hand.restAt.y) > CREEP * (0.5 + (0.5 * span) / KEPT)) {
+    hand.rest = 0;
+    hand.restAt = all;
+  }
   hand.was = { x: from.x, y: from.y }; // where it was a quarter of a second ago (a fast hand has passed all between)
   const got = now - from.t;
   hand.pace = got > 0.05 ? Math.hypot(hand.x - from.x, hand.y - from.y) / Math.max(got, PACE_SPAN) : 0;

@@ -22,14 +22,17 @@ APK."
   too) and that middle does not move on. Drawing or trembling is told by the middle, not by the finger: of the hand's
   last second, the middle of the newer half against the middle of the older half. A tremor's middle stays where it
   is, wherever in its swing the finger landed (measured: 8 to 30 px each way at 3 to 6 Hz all rest, after at most a
-  second and a half of settling for the largest and slowest); a hand that draws moves its middle on, also slowly (24 px
-  a second and more; slower than that counts as resting) and also when it trembles as it draws (measured: lines at
-  30 to 100 px a second with 1 to 12 px of wobble never rest). What flees a fast hand looks at how far the hand
+  second and a half of settling for the largest and slowest, at 30 to 120 frames a second and with uneven frames); a
+  hand that draws moves its middle on, also slowly and also when it trembles as it draws (measured: lines at 24 to
+  160 px a second with 1 to 12 px of wobble never rest). A very slow line is caught by its creep (the middle of its
+  last 1.3 s creeping 10 px ends a rest): from about 18 px a second a line is drawn whole, with a short wait and
+  perhaps one small bowl at its start; slower than about 16 px a second a hand counts as resting most of the time. What flees a fast hand looks at how far the hand
   really got in a quarter of a second, not at how far it travelled, and counts all of the way it passed. What a
   moving hand leaves along its way (Water's rings, Licht's motes, Wind's gusts) comes when the hand has got that far
   from the last one, not after that much path; a resting hand strokes the grass only lightly. So a hand trembling in
   place gets no shower of rings, no stream of motes and no storm in the grass, and the fish and the dragonfly come to
-  it. Not told apart: scribbling in small fast circles (under about 30 px across) counts as trembling in place.
+  it. Not told apart: scribbling in small fast circles (up to about 40 px across) and rubbing to and fro over less
+  than about 80 px count as trembling in place.
 - **The default pace** (Beweging *Langzaam*, Drukte *Weinig*) is what the films show. Measured in the models at
   that pace by the second reviewer (rounds 3 and 4): the first fish is up beside a hand resting in the middle of the
   pond after 4 s (median; nine in ten within 7 to 9 s), anywhere on the screen including the banks after 9 s (nine in
@@ -82,12 +85,15 @@ APK."
   from where it landed; while the hand rests no groove is drawn, and when it goes on the line goes on from where it
   was last drawn to. So a slow line has no gap, from its first moment, after a pause, and from a hand that trembles as
   it draws (`tests/e2e/v3.spec.mjs`, fingers and Hark); what a slow start or a pause costs is that the line appears a
-  moment later (up to 0.7 s at 30 px a second). A hand trembling in place leaves its bowl; in its first second, before
-  it counts as resting, a large tremor also scratches a short groove there. When fingers join or leave a hand (its
-  middle jumps) no line is drawn across the jump. A touch on a stone (where no sand can be pressed) draws one slow arc
-  round that stone, as a switch press does: one arc at a time, each touch or press the next; each time round all of a
-  stone's circles the arcs are drawn more lightly (a quarter, a ninth, ...), so the sand keeps answering however
-  often a stone is touched or pressed and no circle is dug into a trench.
+  moment later. A line starts when the finger is 45 px from where it landed, or when the middle of where it has been
+  has moved 14 px from there (a slow start): a hand trembling in place leaves its bowl, and a large tremor that
+  landed at the end of its swing may scratch a short groove there in its first second. When fingers join or leave a
+  hand, or it becomes a palm (its middle jumps), the line goes on from where the hand then is: no stroke across the
+  jump. With Hark a hand that trembles as it draws leaves a scuffed band rather than four clean furrows (the rake
+  turns with every small move, as it did in v1). A touch on a stone (where no sand can be pressed) draws one slow arc
+  round that stone, as a switch press does: one arc at a time, each touch or press the next; once all of a stone's
+  circles are drawn, further arcs are drawn lightly over them (three tenths as deep, with Hark as four light tines),
+  so the sand keeps answering visibly and no circle soon becomes a trench.
 - **Reduced motion** (the device's setting or Beweging *Stil*) and the session's end: none of the above travels. A
   touched pad only catches the light; the fish, the reeds, the clouds and the grass stand still; no leaves (those in
   the air fade out where they are); the dragonfly does not fly but slowly appears, sitting, beside a hand that rests,

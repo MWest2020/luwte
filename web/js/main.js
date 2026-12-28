@@ -327,6 +327,11 @@ function clearHalos() {
   }
   halos.length = 0;
 }
+/** A hand's middle moved without a move of its own (fingers joined or left it, it became a palm): the scene is told. */
+function shifted(hand) {
+  haloFollow(hand);
+  scene.shifted?.(hand);
+}
 /** A hand's middle or size changed without a move (fingers joined it, it became a palm): its light goes along. */
 function haloFollow(hand) {
   const h = haloOf(hand);
@@ -367,7 +372,7 @@ function handDown(e) {
     const m = centre([...h.pts.values()]);
     h.x = m.x;
     h.y = m.y;
-    haloFollow(h);
+    shifted(h);
     schedule();
     return;
   }
@@ -387,6 +392,7 @@ function handDown(e) {
     pointerHand.set(e.pointerId, h.id);
     for (const [k, v] of Object.entries(back.hand)) if (!(k in h)) h[k] = v;
     scene.resume?.(h);
+    scene.shifted?.(h); // (it came back a little beside where it lifted)
     haloFor(h.x, h.y, h.big, h.id, haloStrength());
     h.bounced = true; // its own lift starts no new window: steady tapping always answers
     schedule();
@@ -436,7 +442,7 @@ window.addEventListener('pointermove', (e) => {
     const m = centre([...h.pts.values()]);
     h.x = m.x;
     h.y = m.y;
-    haloFollow(h);
+    shifted(h);
     schedule();
     return;
   }
@@ -468,7 +474,7 @@ function wakeSilent(e) {
     h.pts.set(e.pointerId, p);
     pointerHand.set(e.pointerId, h.id);
     absorb(h, at.absorb);
-    haloFollow(h);
+    shifted(h);
     return;
   }
   const h = { id: ++handSeq, x: p.x, y: p.y, big, t: now(), pts: new Map([[e.pointerId, p]]) };
@@ -501,7 +507,7 @@ function pointerGone(e) {
     const c = centre([...h.pts.values()]);
     h.x = c.x;
     h.y = c.y;
-    haloFollow(h);
+    shifted(h);
   }
 }
 window.addEventListener('pointerup', pointerGone);

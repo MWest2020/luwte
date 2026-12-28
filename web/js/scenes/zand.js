@@ -225,12 +225,17 @@ export function createZand() {
     if (hand.onStone && stoneAt(hand.x, hand.y) < 0) hand.onStone = false; // off the stone: it is on the sand now
     // The pen: where this hand's line was last drawn to. A line is always drawn on from there, so whatever is held
     // back below leaves no gap when the hand goes on.
-    const prev = { x: hand.x - dx, y: hand.y - dy };
-    // (the hand's middle jumped without a move: fingers joined it or left it, it became a palm: no line across that)
-    if (!hand.pen || Math.hypot(hand.pen.x - prev.x, hand.pen.y - prev.y) > 56) hand.pen = prev;
-    // a touch that has not yet got anywhere (a tap, the first swing of a tremor) draws nothing yet
-    if (!hand.setOff && Math.hypot(hand.x - hand.pen.x, hand.y - hand.pen.y) < 16) return null;
-    hand.setOff = true;
+    // (after the hand's middle jumped without a move, `shifted`: on from where the hand is now, no line across)
+    if (!hand.pen) hand.pen = { x: hand.x - dx, y: hand.y - dy };
+    // A touch that has not yet got anywhere draws nothing yet (a tap; a tremor's swings): the line starts when the
+    // finger is well away from where it landed, or when the middle of where it has been has moved off from there
+    // (a slow start). It is then drawn from where it landed.
+    if (!hand.setOff) {
+      const far = Math.hypot(hand.x - hand.pen.x, hand.y - hand.pen.y);
+      const mid = hand.anchor ? Math.hypot(hand.anchor.x - hand.pen.x, hand.anchor.y - hand.pen.y) : 0;
+      if (far < 45 && mid < 14) return null;
+      hand.setOff = true;
+    }
     // a hand that rests (and trembles) presses its bowl (press): it draws no groove until it sets off again, and
     // then from where its line was last drawn to
     if ((hand.rest || 0) > 0.6) return null;
@@ -300,10 +305,10 @@ export function createZand() {
     const rings = ringsOf(so);
     const r = inner + RIDGE * (0.5 + (Math.floor(j / 2) % rings));
     const a0 = -Math.PI / 2 + (j % 2) * Math.PI;
-    // each time round all of a stone's circles the arcs are drawn more lightly (a quarter, a ninth ...): the sand
-    // keeps answering however often a stone is touched or pressed, and no circle is ever dug into a trench
+    // once all of a stone's circles are drawn, further arcs are drawn lightly over them (three tenths as deep): the
+    // sand keeps answering, visibly, however often a stone is touched or pressed, and no circle soon becomes a trench
     const pass = Math.floor(j / (2 * rings));
-    const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, tool, soft: 1 / ((1 + pass) * (1 + pass)), dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
+    const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, tool, soft: pass ? 0.3 : 1, dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
     arcs.push(arc);
     strokes++;
     if (motion.reduced) stepArc(arc, 1);
@@ -319,7 +324,12 @@ export function createZand() {
       const p = st.to(so.x + Math.cos(a) * arc.r, so.y + Math.sin(a) * arc.r);
       const c = toCell(p.x, p.y);
       if (arc.tool === 'hark' && arc.soft === 1) T.rake(tray, c.x, c.y, -Math.sin(a), Math.cos(a)); // the tines across the arc
-      else if (arc.tool === 'hark') T.dig(tray, c.x, c.y, 1.1, 0.03 * arc.soft, 1.1, -Math.sin(a), Math.cos(a));
+      else if (arc.tool === 'hark') {
+        // the rake's four tines, lightly (T.rake's own places, a part of its depth)
+        const rx = Math.cos(a) * 4.2;
+        const ry = Math.sin(a) * 4.2;
+        for (let n = 0; n < 4; n++) T.dig(tray, c.x + rx * (n - 1.5), c.y + ry * (n - 1.5), 1.1, 0.05 * arc.soft, 1.1, -Math.sin(a), Math.cos(a));
+      }
       else if (arc.last) grooveLine(arc.last, c, FINGER, arc.soft); // one groove, as a finger draws it
       arc.last = c;
       arc.j++;
@@ -400,6 +410,8 @@ export function createZand() {
     draw,
     zones: () => zones,
     quiet: (v) => (faint = !!v),
+    /** The hand's middle moved without a move of its own: its line goes on from where the hand is now. */
+    shifted: (hand) => (hand.pen = null),
     /** The carer's settings that change how the sand answers, not what it looks like (no new sand). */
     configure: (c) => (tool = c.zandTool === 'hark' ? 'hark' : 'vingers'),
     state: () => ({ presses, cols: tray.cols, rows: tray.rows, arcs: arcs.length, strokes, lines, tool, sum: T.totals(tray).sand }),

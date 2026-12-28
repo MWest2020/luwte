@@ -613,7 +613,7 @@ test('a hand that draws is never resting: from its first moment, at 30, 60 and 1
     assert.ok(longest < 0.45, `${v} px a second from the first moment: rest reached ${longest.toFixed(2)} s`);
     // it stops for 1.5 s (rests), and goes on
     run((dt) => handPace(h, dt), 1.5, 1 / 60);
-    assert.ok(h.rest > 0.6, `stopped: it rests (${h.rest.toFixed(2)})`);
+    assert.ok(h.rest > 0.3, `stopped: it rests (${h.rest.toFixed(2)})`);
     const x0 = h.x;
     let t0 = -1;
     run((dt, t) => {
@@ -677,5 +677,42 @@ test('a hand that trembles as it draws is drawing: slow lines with a wobble acro
     }, 6, 1 / 60);
     assert.equal(resets, 0, `${amp} px at ${hz} Hz, phase ${phase}: rest was lost after the first second and a half`);
     assert.ok(q.rest > 4.4, `${amp} px at ${hz} Hz, phase ${phase}: rest ${q.rest.toFixed(2)}`);
+  }
+});
+
+test('rest holds on any tablet\'s frame times: a large slow tremor (30 px, 2.9 to 3.1 Hz) at 60, 90 and 120 frames a second and with uneven frames, for ten seconds', () => {
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const hz of [2.9, 3, 3.1, 4.5]) for (const fps of [30, 60, 90, 120, 0]) for (const phase of [0, 1.3, 2.6, 3.9, 5.2]) {
+    const q = { x: 500, y: 400 + 30 * Math.sin(phase) };
+    let t = 0;
+    let lost = 0;
+    while (t < 10) {
+      const dt = fps ? 1 / fps : 1 / 60 + (rnd() - 0.5) * 0.004; // 0: 60 a second, each frame up to 2 ms early or late
+      t += dt;
+      const r0 = q.rest || 0;
+      q.y = 400 + 30 * Math.sin(phase + t * 2 * Math.PI * hz);
+      handPace(q, dt);
+      if (t > 2 && q.rest < r0) lost++;
+    }
+    assert.equal(lost, 0, `${hz} Hz at ${fps || 'uneven 60'} fps, phase ${phase}: rest lost ${lost} times after the first two seconds`);
+    assert.ok(q.rest > 7.5);
+  }
+});
+
+test('a very slow line (18 to 23 px a second) never rests for long: its creep ends the rest', () => {
+  for (const v of [18, 20, 22, 23]) for (const wobble of [0, 3]) {
+    const h = { x: 100, y: 400 };
+    let first = 0;
+    let later = 0;
+    run((dt, t) => {
+      h.x = 100 + v * t;
+      h.y = 400 + wobble * Math.sin(t * 2 * Math.PI * 5);
+      handPace(h, dt);
+      if (t < 2.5) first = Math.max(first, h.rest);
+      else later = Math.max(later, h.rest);
+    }, 20, 1 / 60);
+    assert.ok(first < 1.05, `${v} px a second${wobble ? ' with a wobble' : ''}: at its start rest reached ${first.toFixed(2)} s`);
+    assert.ok(later < 0.62, `${v} px a second${wobble ? ' with a wobble' : ''}: under way rest reached ${later.toFixed(2)} s`);
   }
 });
