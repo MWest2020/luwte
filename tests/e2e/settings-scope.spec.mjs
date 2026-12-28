@@ -7,7 +7,7 @@ import { open, state, holdCorner } from './helpers.mjs';
 
 async function carer(page) {
   await page.keyboard.down('Escape');
-  await page.waitForTimeout(3200);
+  await page.waitForTimeout(1300);
   await page.keyboard.up('Escape');
   await expect(page.locator('#carer')).toBeVisible();
 }
@@ -109,7 +109,7 @@ test('a new device: after the first pick, one line tells the carer how to come b
   await page.waitForSelector('html[data-ready="1"]');
   await page.locator('.k-tile[data-scene="zand"]').click();
   await expect(page.locator('#back-hint')).toBeVisible();
-  await expect(page.locator('#back-hint')).toHaveText('Terug: houd de hoek rechtsboven 3 seconden vast');
+  await expect(page.locator('#back-hint')).toHaveText('Terug: houd de hoek rechtsboven 1 seconde vast');
   // a touch under it still plays (the line takes no touch)
   const r = await page.locator('#back-hint').boundingBox();
   await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
@@ -140,7 +140,7 @@ test('the corner hold opens the carer screen and hides the hint at once', async 
   await page.waitForSelector('html[data-ready="1"]');
   await page.locator('.k-tile[data-scene="water"]').click();
   await expect(page.locator('#back-hint')).toBeVisible();
-  await holdCorner(page, 3400);
+  await holdCorner(page, 1300);
   expect((await state(page)).carer).toBe(true);
   await page.locator('#resume').click();
   await expect(page.locator('#back-hint')).toBeHidden({ timeout: 3000 });
@@ -201,20 +201,20 @@ test('a device from before v2 shows the line on how to come back at its start, u
   expect((await state(page)).hint).toBe(false);
 });
 
-test('a corner hold let go after a long press says to hold three seconds (at most once in ten minutes)', async ({ page }) => {
+test('a corner hold let go after a long press says to hold a second (at most once in ten minutes)', async ({ page }) => {
   await open(page);
-  await holdCorner(page, 1600);
+  await holdCorner(page, 700);
   await expect(page.locator('#back-hint')).toBeVisible();
-  await expect(page.locator('#back-hint')).toHaveText('Houd 3 seconden vast');
+  await expect(page.locator('#back-hint')).toHaveText('Houd 1 seconde vast');
   expect((await state(page)).carer).toBe(false);
   // not again right away
   await expect(page.locator('#back-hint')).toBeHidden({ timeout: 7000 });
-  await holdCorner(page, 1600);
+  await holdCorner(page, 700);
   await expect(page.locator('#back-hint')).toBeHidden();
   // a short tap says nothing
   await page.reload();
   await page.waitForSelector('html[data-ready="1"]');
-  await holdCorner(page, 300);
+  await holdCorner(page, 250);
   await expect(page.locator('#back-hint')).toBeHidden();
 });
 

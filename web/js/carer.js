@@ -249,6 +249,11 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     }
     render();
   });
+  // how long the corner is held: one second, or three where a player opens this screen by accident
+  $('#hold-long').addEventListener('click', () => {
+    set(S.setHold(get(), get().device.hold === 3 ? 1 : 3), 'device');
+    render();
+  });
   const savePin = () => {
     const v = $('#pin-input').value.trim();
     if (!/^\d{4}$/.test(v)) {
@@ -386,6 +391,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     $('#key2-out').textContent = c.key2.label;
     const pinOn = st.device.pin !== '';
     $('#pin-on').setAttribute('aria-checked', String(pinOn));
+    $('#hold-long').setAttribute('aria-checked', String(st.device.hold === 3));
     $('#pin-set').hidden = !(pinOn || pinOpen);
     $('#pin-save').textContent = pinOn ? 'Nieuwe pincode bewaren' : 'Bewaar pincode';
     const s = session();

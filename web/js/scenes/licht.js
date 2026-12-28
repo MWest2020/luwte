@@ -5,9 +5,14 @@
 // soft streak that starts at the shore line and fades downwards; a light that came down over the water has a short
 // glow under it. A switch press draws the lights to the scanned place for a few seconds.
 //
-// Layers: `base` (sky, shore and water, drawn once per size), `under` (the reflections) and `over` (the lights): small
-// sprites drawn once and only moved and faded by the compositor; `top` (the reeds and a soft vignette). Nothing is
-// drawn per frame, and when every light is home the scene sleeps.
+// v3 (more to see for every touch): where a hand comes down a small mote of light rises slowly and fades, and a hand
+// that moves leaves one now and then along its way; a touch on the water sends one slow, flat ring over it; and the
+// lights breathe a little all the time, each in its own slow rhythm (not with reduced motion: then a mote only fades
+// in and out where it is, the ring stands still and fades).
+//
+// Layers: `base` (sky, shore and water, drawn once per size), `under` (the reflections) and `over` (the lights and the
+// motes): small sprites drawn once and only moved and faded by the compositor; `fx` (the rings on the water, drawn
+// only while there are any); `top` (the reeds and a soft vignette).
 import { createLights, lightsStep, gathered, meanGlow } from '../core/lights.js';
 import { rng } from '../core/pond.js';
 import { stageFor, onScreen } from './stage.js';
@@ -15,6 +20,12 @@ import { stageFor, onScreen } from './stage.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const PULL = 5; // s a switch press holds the lights at its place
 const LINGER = 2.5; // s the lights stay where a hand lifted (a short tap still draws them)
+const MOTES = 10; // motes of light in the air at most
+const MOTE_LIFE = 3.4; // s
+const MOTE_WALK = 150; // CSS px a hand moves for its next mote
+const MOTE_GAP = 0.3; // s between two motes of the whole scene: never a shower
+const RIPPLE_LIFE = 3.6; // s: a ring on the water
+const MAX_RIPPLES = 5;
 
 // The layouts in design units (stage.js): the shore line's height, the lights' homes [x, y, size] in loose groups (the
 // first seven are "weinig"; the rest fill in for "meer"; x is spread over the part of the design the screen shows), the
@@ -77,6 +88,14 @@ export function createLicht() {
   const pulls = []; // a switch press, or a hand just lifted, holds the lights at its place for a while: [{ id, x, y, left }]
   let pullN = 0;
   let touches = 0; // how many answers the lights gave (tests)
+  let moteEls = [];
+  const motes = []; // { x, y, age, s, ph }
+  const ripples = []; // { x, y, age }
+  let moteAt = -Infinity;
+  let fxc = null; // the rings' canvas
+  let fk = 1;
+  let ripplesOn = false;
+  let reducedNow = false;
 
   function resize(w, h, opts) {
     st = stageFor(w, h);
@@ -94,11 +113,20 @@ export function createLicht() {
     lights = createLights(homes, opts.busy, Infinity, 34 * clamp(st.s, 0.7, 1.4));
     zones = lay.zones.map(([x, y, r]) => onScreen({ ...st.to(x, y), r: Math.max(64, r * st.s) }, w, h));
     pulls.length = 0;
+    moteAt = -Infinity;
+    landAt = -Infinity;
     for (const layer of [opts.under, opts.over]) layer.replaceChildren();
     const dpr = opts.spriteScale;
     const unit = clamp(st.s, 0.75, 1.5) * (st.portrait ? 1 : 1.3);
     lightEls = lights.lights.map((p) => sprite(opts.over, 150 * p.s * unit, 150 * p.s * unit, dpr, lightSprite));
     reflEls = lights.lights.map((p) => sprite(opts.under, 46 * p.s * unit, 260 * p.s * unit, dpr, reflSprite, '50% 0'));
+    moteEls = Array.from({ length: MOTES + 4 }, () => sprite(opts.over, 76 * unit, 76 * unit, dpr, moteSprite));
+    for (const m of moteEls) place(m, 0, 0, 1, 1, 0);
+    motes.length = 0;
+    ripples.length = 0;
+    fxc = opts.fx;
+    fk = opts.fxScale;
+    ripplesOn = false;
     const fx = opts.fx.getContext('2d');
     fx.setTransform(1, 0, 0, 1, 0, 0);
     fx.clearRect(0, 0, opts.fx.width, opts.fx.height);
@@ -176,7 +204,7 @@ export function createLicht() {
     ctx.fillRect(0, 0, w, shoreY + 2);
     haze(ctx, w * 0.32, shoreY, w * 0.6, w * 0.19, look.glow);
     // a thin new moon high on the right, low in contrast: one quiet real thing in the sky
-    const mx = w * (st.portrait ? 0.74 : 0.8);
+    const mx = st.portrait ? w * 0.3 : Math.min(w * 0.8, w - 170); // (in portrait on the left: clear of the carer corner, top right)
     const my = shoreY * 0.24;
     const mr = 15 * clamp(st.s, 0.8, 1.4);
     haze(ctx, mx, my, mr * 5, mr * 5, look.moonGlow);
@@ -294,6 +322,18 @@ export function createLicht() {
     x.fillRect(-r, -r, sw, sw);
   }
 
+  /** A mote: a small soft warm glow, no core to stare at. */
+  function moteSprite(x, sw) {
+    const r = sw / 2;
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, rgba(look.core, 0.85));
+    g.addColorStop(0.18, rgba(look.mid, 0.5));
+    g.addColorStop(0.5, rgba(look.halo, 0.14));
+    g.addColorStop(1, rgba(look.halo, 0));
+    x.fillStyle = g;
+    x.fillRect(-r, -r, sw, sw);
+  }
+
   /** Its reflection: a narrow streak, brightest near its top (at the shore line) and fading downwards and to the sides. */
   function reflSprite(x, sw, sh) {
     const v = x.createLinearGradient(0, -sh / 2, 0, sh / 2);
@@ -358,11 +398,50 @@ export function createLicht() {
     while (pulls.length > 3) pulls.shift();
   }
 
+  /** A mote of light at (x, y); on the water also a slow ring. Never more than one in MOTE_GAP s. */
+  function spark(x, y, landed = false) {
+    // a touch that lands always gets its mote, unless another landed in the same moment (fingers landing together:
+    // one mote; each has its own light under it); along a moving hand never more than one in MOTE_GAP s
+    if (clock - (landed ? landAt : moteAt) < (landed ? CHORD : MOTE_GAP)) return;
+    moteAt = clock;
+    if (landed) landAt = clock;
+    // its sprite: the lowest one free, kept all its life (a mote never changes picture or waits for one)
+    let slot = 0;
+    while (motes.some((m) => m.slot === slot)) slot++;
+    // (no sprite free cannot happen at this pace: MOTES live ones and the few still fading; the ring comes anyway)
+    if (slot < moteEls.length) motes.push({ slot, x, y, age: 0, s: faint ? 0.5 : 1, ph: (motes.length * 2.4 + x) % 6.28, out: 1 });
+    // more than there is room for: the oldest fades out quickly (never vanishes at once)
+    const live = motes.filter((m) => !m.going);
+    for (let i = 0; i < live.length - MOTES; i++) live[i].going = true;
+    if (y > shoreY + 14 * st.s) {
+      ripples.push({ x, y, age: 0, s: faint ? 0.4 : 1, out: 1 });
+      const rl = ripples.filter((r) => !r.going);
+      for (let i = 0; i < rl.length - MAX_RIPPLES; i++) rl[i].going = true;
+    }
+  }
+  const CHORD = 0.3; // s: touches landing closer together than this share one mote (at most three a second)
+  let landAt = -Infinity;
+  let clock = 0; // the scene's own real time (s)
+  let breath = 0; // 0..1: how much the lights breathe now (it eases in and out, never stops at a step)
+  let breathT = 0; // the breathing's clock (it slows with Beweging and with the session's end)
+
   function down(hand) {
     // the newest input answers at once: lights still lingering where a hand lifted (or at a switch press) let go
     pulls.length = 0;
+    hand.moteAt = { x: hand.x, y: hand.y };
+    spark(hand.x, hand.y, true);
     touches++;
     return { note: noteAt(hand.x), vol: 0.4, dur: 3 };
+  }
+
+  /** A hand moves: a mote now and then along its way (the lights follow it slowly, as before). */
+  function move(hand, dx, dy) {
+    // (how far it got from its last mote, not how far it travelled: a tremor leaves no stream of them)
+    if (!hand.moteAt || Math.hypot(hand.x - hand.moteAt.x, hand.y - hand.moteAt.y) > MOTE_WALK) {
+      hand.moteAt = { x: hand.x, y: hand.y };
+      spark(hand.x, hand.y);
+    }
+    return null;
   }
 
   /** A hand lifted: the lights stay at its place a moment (the same id, so each keeps its place round it). */
@@ -380,6 +459,7 @@ export function createLicht() {
     const z = zones[i % zones.length];
     pulls.length = 0; // the newest press answers at once
     hold(`pull${pullN++}`, z.x, z.y, faint ? 1.5 : PULL);
+    spark(z.x, z.y, true);
     touches++;
     return { note: noteAt(z.x), vol: 0.45, dur: 3 };
   }
@@ -390,15 +470,73 @@ export function createLicht() {
     for (const p of pulls) p.left -= dt;
     for (let i = pulls.length - 1; i >= 0; i--) if (pulls[i].left <= 0) pulls.splice(i, 1);
     lights.faint = faint;
+    reducedNow = !!motion.reduced;
+    clock += dt;
+    const sp = motion.reduced ? 0 : Math.max(0.2, motion.speed);
+    const pace = motion.reduced ? 1 : Math.max(0.4, motion.speed); // how fast a mote or a ring lives (slower with Langzaam)
+    breathT += dt * sp;
+    const wantBreath = motion.reduced || faint ? 0 : 1;
+    breath += Math.max(-dt * 0.5, Math.min(dt * 0.5, wantBreath - breath));
+    for (const m of motes) {
+      m.age += dt * pace;
+      if (m.going) m.out = Math.max(0, m.out - dt / 0.5);
+      // it rises slowly, swaying a trace
+      m.y -= 13 * st.s * sp * dt;
+      m.x += Math.sin(m.age * 1.1 + m.ph) * 5 * st.s * sp * dt;
+    }
+    for (let i = motes.length - 1; i >= 0; i--) if (motes[i].age >= MOTE_LIFE || motes[i].out <= 0) motes.splice(i, 1);
+    for (const r of ripples) {
+      r.age += dt * pace;
+      if (r.going) r.out = Math.max(0, r.out - dt / 0.5);
+    }
+    for (let i = ripples.length - 1; i >= 0; i--) if (ripples[i].age >= RIPPLE_LIFE || ripples[i].out <= 0) ripples.splice(i, 1);
     const busy = lightsStep(lights, dt, pulls.length ? [...hands, ...pulls] : hands, motion);
-    return busy || pulls.length > 0;
+    // the lights breathe all the time (not with reduced motion, and not after the end: then the scene may sleep)
+    return busy || pulls.length > 0 || motes.length > 0 || ripples.length > 0 || ripplesOn || breath > 0 || wantBreath > 0;
+  }
+
+  /** The rings on the water: flat (seen low over the water), thin, warm, slow; drawn only while there are any. */
+  function drawRipples() {
+    if (!ripples.length && !ripplesOn) return;
+    const ctx = fxc.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, fxc.width, fxc.height);
+    ripplesOn = ripples.length > 0;
+    ctx.setTransform(fk, 0, 0, fk, 0, 0);
+    ctx.strokeStyle = rgba(look.mid, 1);
+    for (const r of ripples) {
+      const t = r.age / RIPPLE_LIFE;
+      const a = 0.5 * r.s * r.out * (1 - t) * (1 - t) * clamp(r.age / 0.3, 0, 1); // a soft start, never a flash
+      for (let j = 0; j < 2; j++) {
+        const rr = reducedNow ? (30 + j * 26) * st.s : (12 + r.age * 46 - j * 26) * st.s;
+        if (rr < 6) continue;
+        // further from the viewer (nearer the shore) the water is seen flatter
+        const flat = 0.2 + 0.16 * clamp((r.y - shoreY) / Math.max(1, st.h - shoreY), 0, 1);
+        ctx.globalAlpha = a * (1 - j * 0.4);
+        ctx.lineWidth = Math.max(1.5, 3.2 * st.s * (1 - t * 0.5));
+        ctx.beginPath();
+        ctx.ellipse(r.x, Math.max(r.y, shoreY + rr * flat + 2), rr, rr * flat, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   function draw() {
+    drawRipples();
+    moteEls.forEach((el, i) => {
+      const m = motes.find((q) => q.slot === i);
+      if (!m) return place(el, 0, 0, 1, 1, 0);
+      const t = m.age / MOTE_LIFE;
+      const sc = reducedNow ? 1 : 0.7 + 0.5 * t; // (with reduced motion it only fades in and out)
+      place(el, m.x, m.y - el.hh, sc, sc, 0.9 * m.s * m.out * clamp(m.age / 0.3, 0, 1) * (1 - t) * (1 - t));
+    });
     const reach = 40 * st.s; // over this height above the shore a light's streak is at full length
     lights.lights.forEach((p, i) => {
-      const lit = look.rest + (1 - look.rest) * p.glow;
-      const ls = 0.85 + 0.3 * p.glow;
+      // each light breathes a little in its own slow rhythm (six to nine seconds), a trace brighter and larger
+      const b = breath * Math.sin(breathT * (0.7 + (i % 4) * 0.09) + i * 2.1);
+      const lit = Math.min(1, (look.rest + (1 - look.rest) * p.glow) * (1 + 0.07 * b));
+      const ls = (0.85 + 0.3 * p.glow) * (1 + 0.025 * b);
       place(lightEls[i], p.x, p.y - lightEls[i].hh, ls, ls, lit);
       // the reflection: from the shore line down while the light is over the shore (its brightest point mirrored in
       // the shore line); a light over the water: a short glow just under it. Both meet without a jump at the shore.
@@ -419,7 +557,7 @@ export function createLicht() {
     name: 'licht',
     resize,
     down,
-    move: () => null,
+    move,
     up,
     resume,
     act,
@@ -433,6 +571,8 @@ export function createLicht() {
       owners: [...new Set(lights.lights.map((p) => p.owner).filter((o) => o !== null))].length, // how many hands lights follow
       glow: meanGlow(lights),
       touches,
+      motes: motes.length,
+      ripples: ripples.length,
       at: lights.lights.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })),
       homes: lights.lights.map((p) => ({ x: Math.round(p.home.x), y: Math.round(p.home.y) })),
     }),
