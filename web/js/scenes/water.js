@@ -1,12 +1,15 @@
 // Water: a dusk pond seen from above (docs/design/mockups-v0/01-water.html). Every touch sends out a ring: a thin crest
 // that tapers to nothing at both ends, bright on the side towards the evening light; lily pads rock as a ring passes
-// and lie above the rings; a few fish, only slow dark shadows (no eyes, no colours), drift towards a resting hand and
-// turn away again. A switch press sends a ring from the scanned zone and draws the fish to it for a while.
+// and lie above the rings; a touched pad dips, turns slowly, floats a little away and catches the light; a few fish,
+// only slow dark shadows (no eyes, no colours), drift towards a hand, circle a resting one and come up to the surface
+// beside it (darker, crisper, a small ring where they touch it), slip away from a fast hand, and now and then come up
+// by themselves; the reeds sway all the time, lean away from a touch near them and rock as a ring passes. A switch
+// press sends a ring from the scanned zone and draws the fish to it for a while.
 //
 // Layers: `base` (the water, drawn once per size), `under` and `over` (the fish and the pads: small sprites, drawn once
-// and only moved), `fx` (the rings, the only thing drawn every frame) and `top` (the banks, stones and reeds, drawn
-// once: a ring that starts on the bank comes out from under it).
-import { createPond, pondTouch, pondStep, ringLife, RING_SPEED, NOTE_GAP } from '../core/pond.js';
+// and only moved), `fx` (the rings, the only thing drawn every frame), `top` (the banks and stones, drawn once: a ring
+// that starts on the bank comes out from under it) and `above` (the reeds: a small sprite a stem, only turned).
+import { createPond, pondTouch, pondStep, pondMoving, padTouch, createReeds, reedPush, reedsStep, ringLife, RING_SPEED, NOTE_GAP, BLIP_LIFE } from '../core/pond.js';
 import { stageFor, onScreen, stone, unitPx } from './stage.js';
 
 const TAU = Math.PI * 2;
@@ -46,7 +49,7 @@ const LOOK = {
     water: ['#27404E', '#34525F', '#2C4754'],
     crest: '246,238,220', crestA: 0.86, crestW: 3.8, shade: '10,20,26', shadeA: 0.3,
     padA: '#4E5F47', padB: '#5E6F53', vein: 'rgba(150,162,130,0.3)', padEdge: null, padShadow: 'rgba(8,17,22,0.5)',
-    fish: 'rgba(8,17,22,0.34)',
+    fish: 'rgba(8,17,22,0.34)', fishNear: 'rgba(6,14,18,0.3)', sheen: '226,224,186',
     bank: ['#2F3D30', '#3A4937'], shore: null,
     stone: { light: '#9A9D94', mid: '#868980', dark: '#5C605A', top: 'rgba(164,167,158,0.4)', shadow: 'rgba(7,14,18,0.5)', contact: 'rgba(7,14,18,0.6)', edge: null },
   },
@@ -55,7 +58,7 @@ const LOOK = {
     water: ['#1B303B', '#24404C', '#1E3541'],
     crest: '255,250,236', crestA: 1, crestW: 5, shade: '4,9,12', shadeA: 0.5,
     padA: '#5E7353', padB: '#74896A', vein: 'rgba(214,224,196,0.5)', padEdge: '#DCE3CB', padShadow: 'rgba(3,8,11,0.6)',
-    fish: 'rgba(2,7,10,0.5)',
+    fish: 'rgba(2,7,10,0.5)', fishNear: 'rgba(1,5,8,0.34)', sheen: '240,240,206',
     bank: ['#33442F', '#42543B'], shore: '#DCE3CB',
     stone: { light: '#B4B6AC', mid: '#A6A89E', dark: '#85887F', top: 'rgba(196,198,188,0.35)', shadow: 'rgba(3,8,11,0.6)', contact: 'rgba(3,8,11,0.7)', edge: '#EEEADB' },
   },
@@ -71,7 +74,12 @@ export function createWater() {
   let lightAt = { x: 0, y: 0 };
   const pulls = []; // a switch press draws the fish to its zone for a while: [{ x, y, left }]
   let fishEls = [];
+  let nearEls = []; // the same fish, crisper and darker: faded in as it comes up to the surface
   let padEls = [];
+  let shadeEls = []; // a pad's shadow on the water (it does not turn with the pad)
+  let sheenEls = []; // the light a touched pad catches
+  let reeds = [];
+  let reedEls = [];
   let ringsOn = true; // the rings' canvas has something on it
   let k = 1; // fx canvas px per CSS px
   let crestFill = '';
@@ -90,10 +98,14 @@ export function createWater() {
     zones = lay.zones.map(([x, y, r]) => onScreen({ ...st.to(x, y), r: Math.max(64, r * st.s) }, w, h));
     lightAt = st.to(lay.light[0], lay.light[1]);
     pulls.length = 0;
-    for (const layer of [opts.under, opts.over]) layer.replaceChildren();
+    for (const layer of [opts.under, opts.over, opts.above]) layer.replaceChildren();
     const dpr = opts.spriteScale;
-    fishEls = pond.fish.map((f) => sprite(opts.under, 140 * f.s, dpr, (x) => fishSprite(f, x)));
+    fishEls = pond.fish.map((f) => sprite(opts.under, 140 * f.s, dpr, (x) => fishSprite(f, x, look.fish, 5)));
+    nearEls = pond.fish.map((f) => sprite(opts.under, 140 * f.s, dpr, (x) => fishSprite(f, x, look.fishNear, 2.2)));
+    shadeEls = pond.pads.map((pad) => sprite(opts.over, pad.r * 2.9, dpr, (x) => padShade(pad, x)));
     padEls = pond.pads.map((pad) => sprite(opts.over, pad.r * 2.7, dpr, (x) => padSprite(pad, x)));
+    sheenEls = pond.pads.map((pad) => sheen(opts.over, pad));
+    buildReeds(opts.above, dpr);
     ringsOn = true;
     drawBase(opts.base.getContext('2d'), opts.baseScale);
     drawTop(opts.top.getContext('2d'), opts.baseScale);
@@ -153,7 +165,6 @@ export function createWater() {
       }
     }
     for (const [x, y, rx, ry, rot, seed] of lay.stones) stone(ctx, x, y, rx, ry, rot, seed, look.stone, hc);
-    for (const [x, y, a, sc] of lay.reeds) reeds(ctx, x, y, a, sc);
     // a soft vignette, so the eye rests in the middle
     ctx.setTransform(ks, 0, 0, ks, 0, 0);
     const v = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.hypot(w, h) * 0.6);
@@ -174,62 +185,156 @@ export function createWater() {
     [0, 9, 0.44, 100, 0.15, 7, '#7E8658', 0],
   ];
 
-  /** A clump of reeds from (x, y), leaning along angle a: once as a soft shadow on the water, once as itself. */
-  function reeds(ctx, x, y, a, sc) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(sc, sc);
-    ctx.lineJoin = 'round';
-    for (const pass of [0, 1]) {
-      ctx.save();
-      if (pass === 0) ctx.translate(6, 9);
-      ctx.rotate(a);
-      for (const [off, x0, lean, len, bend, wd, c, head] of STEMS) {
-        // from the ground (0, off) to the tip, bowed sideways: a blade, broadest a third up, that thins to a point
-        const tx = x0 + Math.cos(lean) * len;
-        const ty = off + Math.sin(lean) * len;
-        const mx = (x0 + tx) / 2 - Math.sin(lean) * bend * len;
-        const my = (off + ty) / 2 + Math.cos(lean) * bend * len;
-        const nx = -Math.sin(lean) * wd * 0.5;
-        const ny = Math.cos(lean) * wd * 0.5;
-        ctx.beginPath();
-        ctx.moveTo(x0 - nx * 0.7, off - ny * 0.7);
-        ctx.quadraticCurveTo(mx - nx * 1.15, my - ny * 1.15, tx, ty);
-        ctx.quadraticCurveTo(mx + nx * 1.15, my + ny * 1.15, x0 + nx * 0.7, off + ny * 0.7);
-        ctx.closePath();
-        if (pass === 1 && hc) {
-          // high contrast: a dark seam round each blade, so the light shoreline passes cleanly behind it
-          ctx.strokeStyle = 'rgba(6,13,17,0.7)';
-          ctx.lineWidth = 3;
-          ctx.stroke();
+  /**
+   * The reeds: every stem its own small sprite over the banks, turned about its root by the compositor (the sway, a
+   * touch near it, a passing ring): its soft shadow on the water is drawn in with it (the turn is a few degrees). The
+   * vignette that lies over the banks is put over each stem here, so it sits in the same evening light.
+   */
+  function buildReeds(layer, dpr) {
+    const { w, h } = st;
+    const stems = [];
+    reedEls = [];
+    for (const [cx, cy, a, sc] of lay.reeds) {
+      const S = sc * st.s; // clump units -> CSS px
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const c0 = st.to(cx, cy);
+      for (const [off, x0, lean, len, bend, wd, col, head] of STEMS) {
+        // the root on screen, and the way the stem points
+        const rx = c0.x + (x0 * ca - off * sa) * S;
+        const ry = c0.y + (x0 * sa + off * ca) * S;
+        const L2 = (len + (head ? 4 : 0)) * S;
+        const pad = (wd + 14) * S;
+        const size = Math.ceil(2 * (L2 + pad)); // a square round the root: the stem may point any way
+        const c = document.createElement('canvas');
+        // only the part the stem is in: from the root to the tip's side
+        const dir = a + lean;
+        const tx = Math.cos(dir) * L2;
+        const ty = Math.sin(dir) * L2;
+        const bx0 = Math.min(0, tx) - pad - Math.abs(ty) * 0.3;
+        const by0 = Math.min(0, ty) - pad - Math.abs(tx) * 0.3;
+        const bw = Math.min(size, Math.ceil(Math.abs(tx) + 2 * pad + Math.abs(ty) * 0.6));
+        const bh = Math.min(size, Math.ceil(Math.abs(ty) + 2 * pad + Math.abs(tx) * 0.6));
+        c.width = Math.ceil(bw * dpr);
+        c.height = Math.ceil(bh * dpr);
+        c.style.width = `${bw}px`;
+        c.style.height = `${bh}px`;
+        c.style.transformOrigin = `${(-bx0).toFixed(1)}px ${(-by0).toFixed(1)}px`;
+        c.className = 'sprite';
+        c.setAttribute('aria-hidden', 'true');
+        const x = c.getContext('2d');
+        x.scale(dpr, dpr);
+        x.translate(-bx0, -by0);
+        x.scale(S, S);
+        x.lineJoin = 'round';
+        for (const pass of [0, 1]) {
+          x.save();
+          if (pass === 0) x.translate(6, 9);
+          x.rotate(a);
+          x.translate(-x0, -off); // the root at the sprite's origin
+          stem(x, pass, off, x0, lean, len, bend, wd, col, head);
+          x.restore();
         }
-        ctx.fillStyle = pass === 0 ? 'rgba(12,22,28,0.22)' : c;
-        ctx.fill();
-        if (!head) continue;
-        // a seed head: a short brown spindle a little below the tip, along the stem there
-        const t = 0.84;
-        const hx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * tx;
-        const hy = (1 - t) * (1 - t) * off + 2 * (1 - t) * t * my + t * t * ty;
-        const dir = Math.atan2(ty - my, tx - mx);
-        ctx.fillStyle = pass === 0 ? 'rgba(12,22,28,0.22)' : '#6F553C';
-        ctx.beginPath();
-        ctx.ellipse(hx, hy, head / 2, 5.2, dir, 0, TAU);
-        ctx.fill();
+        // the vignette's shade at this place
+        const d = Math.hypot(rx - w / 2, ry - h / 2);
+        const r0 = Math.min(w, h) * 0.45;
+        const va = 0.36 * clamp((d - r0) / (Math.hypot(w, h) * 0.6 - r0), 0, 1);
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.globalCompositeOperation = 'source-atop';
+        x.fillStyle = `rgba(11,19,24,${va.toFixed(3)})`;
+        x.fillRect(0, 0, c.width, c.height);
+        layer.appendChild(c);
+        stems.push({ x: rx, y: ry, dir, len: len * S });
+        reedEls.push({ el: c, x: rx + bx0, y: ry + by0, last: '' });
       }
-      ctx.restore();
     }
-    ctx.restore();
+    reeds = createReeds(stems);
+    placeReeds();
+  }
+
+  function placeReeds() {
+    reeds.forEach((q, i) => {
+      const e = reedEls[i];
+      const v = `translate3d(${e.x.toFixed(1)}px,${e.y.toFixed(1)}px,0) rotate(${(q.a + q.air).toFixed(4)}rad)`;
+      if (v !== e.last) {
+        e.el.style.transform = v;
+        e.last = v;
+      }
+    });
+  }
+
+  /** One stem of a clump (already turned along the clump): as a soft shadow (pass 0) or as itself (pass 1). */
+  function stem(ctx, pass, off, x0, lean, len, bend, wd, c, head) {
+    // from the ground (x0, off) to the tip, bowed sideways: a blade, broadest a third up, that thins to a point
+    const tx = x0 + Math.cos(lean) * len;
+    const ty = off + Math.sin(lean) * len;
+    const mx = (x0 + tx) / 2 - Math.sin(lean) * bend * len;
+    const my = (off + ty) / 2 + Math.cos(lean) * bend * len;
+    const nx = -Math.sin(lean) * wd * 0.5;
+    const ny = Math.cos(lean) * wd * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x0 - nx * 0.7, off - ny * 0.7);
+    ctx.quadraticCurveTo(mx - nx * 1.15, my - ny * 1.15, tx, ty);
+    ctx.quadraticCurveTo(mx + nx * 1.15, my + ny * 1.15, x0 + nx * 0.7, off + ny * 0.7);
+    ctx.closePath();
+    if (pass === 1 && hc) {
+      // high contrast: a dark seam round each blade, so the light shoreline passes cleanly behind it
+      ctx.strokeStyle = 'rgba(6,13,17,0.7)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.fillStyle = pass === 0 ? 'rgba(12,22,28,0.22)' : c;
+    ctx.fill();
+    if (!head) return;
+    // a seed head: a short brown spindle a little below the tip, along the stem there
+    const t = 0.84;
+    const hx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * tx;
+    const hy = (1 - t) * (1 - t) * off + 2 * (1 - t) * t * my + t * t * ty;
+    const dir = Math.atan2(ty - my, tx - mx);
+    ctx.fillStyle = pass === 0 ? 'rgba(12,22,28,0.22)' : '#6F553C';
+    ctx.beginPath();
+    ctx.ellipse(hx, hy, head / 2, 5.2, dir, 0, TAU);
+    ctx.fill();
   }
 
   // ---------- sprites ----------
 
+  /** A pad's soft short shadow on the water, to the bottom right like every other shadow: it never turns. */
+  function padShade(pad, x) {
+    const r = pad.r;
+    const kk = unitPx(x);
+    const OFF = 4000;
+    x.shadowColor = look.padShadow;
+    x.shadowBlur = r * 0.22 * kk;
+    x.shadowOffsetX = OFF + r * 0.07 * kk;
+    x.shadowOffsetY = r * 0.11 * kk;
+    x.fillStyle = '#000';
+    x.beginPath();
+    x.arc(-OFF / kk, 0, r, 0, TAU);
+    x.fill();
+  }
+
+  /** The light a touched pad catches: a soft warm sheen over its middle (a plain element: only its opacity changes). */
+  function sheen(layer, pad) {
+    const el = document.createElement('i');
+    const S = Math.ceil(pad.r * 2);
+    el.className = 'sprite';
+    el.style.width = `${S}px`;
+    el.style.height = `${S}px`;
+    el.style.borderRadius = '50%';
+    el.style.background = `radial-gradient(closest-side, rgba(${look.sheen},0.5) 0%, rgba(${look.sheen},0.3) 55%, rgba(${look.sheen},0) 92%)`;
+    el.style.opacity = '0';
+    layer.appendChild(el);
+    return { el, half: S / 2, last: '', op: '0' };
+  }
+
   /**
-   * A lily pad, drawn once into its own small canvas (a DOM layer the compositor turns: no redraw per frame). Its turn
-   * is drawn in, so its shadow falls to the bottom right like every other shadow; the layer only rocks it.
+   * A lily pad, drawn once into its own small canvas (a DOM layer the compositor turns: no redraw per frame). Its
+   * shadow is a sprite of its own under it (padShade), so the pad can turn and its shadow still falls to the bottom
+   * right.
    */
   function padSprite(pad, x) {
     const r = pad.r;
-    const kk = unitPx(x);
     const notch = 0.12; // a slit, not a wedge
     const leaf = (rr) => {
       x.beginPath();
@@ -238,16 +343,9 @@ export function createWater() {
       x.closePath();
     };
     x.rotate(pad.rot);
-    // the rim, and with it a soft short shadow on the water
-    x.save();
-    x.shadowColor = look.padShadow;
-    x.shadowBlur = r * 0.22 * kk;
-    x.shadowOffsetX = r * 0.07 * kk;
-    x.shadowOffsetY = r * 0.11 * kk;
     leaf(r);
     x.fillStyle = look.padA;
     x.fill();
-    x.restore();
     leaf(r * 0.85);
     x.fillStyle = look.padB;
     x.fill();
@@ -273,12 +371,12 @@ export function createWater() {
    * A fish: only its shadow under the surface, slim, soft-edged and without detail (no eye, no colour, no fins to
    * read as a drawing). The shape itself is drawn off the canvas; what shows is its blurred canvas shadow.
    */
-  function fishSprite(f, x) {
+  function fishSprite(f, x, colour, blur) {
     x.scale(f.s, f.s);
     const kk = unitPx(x);
     const OFF = 4000;
-    x.shadowColor = look.fish;
-    x.shadowBlur = 5 * kk;
+    x.shadowColor = colour;
+    x.shadowBlur = blur * kk;
     x.shadowOffsetX = OFF;
     x.translate(-OFF / kk, 0);
     x.fillStyle = '#000';
@@ -309,15 +407,21 @@ export function createWater() {
     x.translate(S / 2, S / 2);
     draw(x);
     layer.appendChild(c);
-    return { el: c, half: S / 2, last: '' };
+    return { el: c, half: S / 2, last: '', op: '' };
   }
 
-  /** Move a sprite (only when it moved: no style change for nothing). */
-  function place(sp, x, y, a) {
-    const v = `translate3d(${(x - sp.half).toFixed(1)}px,${(y - sp.half).toFixed(1)}px,0) rotate(${a.toFixed(3)}rad)`;
+  /** Move a sprite (only when it moved: no style change for nothing); `scale` and `opacity` when given. */
+  function place(sp, x, y, a, scale = 1, opacity = null) {
+    const v = `translate3d(${(x - sp.half).toFixed(1)}px,${(y - sp.half).toFixed(1)}px,0) rotate(${a.toFixed(3)}rad)${scale === 1 ? '' : ` scale(${scale.toFixed(3)})`}`;
     if (v !== sp.last) {
       sp.el.style.transform = v;
       sp.last = v;
+    }
+    if (opacity === null) return;
+    const o = opacity.toFixed(2);
+    if (o !== sp.op) {
+      sp.el.style.opacity = o;
+      sp.op = o;
     }
   }
 
@@ -328,8 +432,13 @@ export function createWater() {
   function touchAt(x, y, big) {
     const n = pondTouch(pond, x, y, big);
     pond.rings[pond.rings.length - 1].faint = faint;
+    // what is there answers too: a pad under the touch, the reeds near it
+    if (padTouch(pond, x, y, faint ? 0.3 : 1)) padTouches++;
+    reedPush(reeds, x, y, REED_REACH * st.s, faint ? 0.25 : 0.9);
     return n;
   }
+  const REED_REACH = 150; // design px: a touch this near a reed's middle moves it
+  let padTouches = 0; // (tests)
 
   // Many fingers stay calm: fingers landing together (within CHORD ms) give one note; moving fingers together make at
   // most MOVE_RINGS rings a second (Drukte Weinig, more with Meer) and one note per NOTE_GAP for the whole pond.
@@ -347,13 +456,26 @@ export function createWater() {
   function down(hand) {
     hand.walked = 0;
     hand.lastRing = hand.t;
+    hand.rest = 0;
+    hand.pace = 0;
+    hand.went = 0;
+    hand.anchor = { x: hand.x, y: hand.y };
     const n = touchAt(hand.x, hand.y, hand.big);
     return note(hand.t, n, hand.big ? 0.7 : 0.55);
   }
 
   /** A hand moved: another ring every so often (never more than 3 a second for a hand, MOVE_RINGS for the pond). */
   function move(hand, dx, dy) {
-    hand.walked = (hand.walked || 0) + Math.hypot(dx, dy);
+    const far = Math.hypot(dx, dy);
+    // how fast the hand goes (the fish slip away from a fast one), and whether it still rests: a tremor of a few
+    // millimetres is still a resting hand
+    hand.went = (hand.went || 0) + far; // this frame (step turns it into a pace)
+    if (!hand.anchor || Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) > 16) {
+      hand.anchor = { x: hand.x, y: hand.y };
+      hand.rest = 0;
+    }
+    if (!motionNow.reduced) reedPush(reeds, hand.x, hand.y, 110 * st.s, clamp(far / 40, 0, 1) * (faint ? 0.1 : 0.35));
+    hand.walked = (hand.walked || 0) + far;
     if (hand.walked > 140 && hand.t - hand.lastRing > NOTE_GAP * 1000 && hand.t - lastMoveRing > 1000 / (MOVE_RINGS[busy] || 4)) {
       hand.walked = 0;
       hand.lastRing = hand.t;
@@ -372,11 +494,23 @@ export function createWater() {
 
   // ---------- the loop ----------
 
+  let motionNow = { reduced: false, speed: 1 };
   function step(dt, hands, motion) {
+    motionNow = motion;
     for (const p of pulls) p.left -= dt;
     for (let i = pulls.length - 1; i >= 0; i--) if (pulls[i].left <= 0) pulls.splice(i, 1);
-    pondStep(pond, dt, pulls.length ? [...hands, ...pulls] : hands, motion);
-    return !motion.reduced || pond.rings.length > 0;
+    const at = [];
+    for (const h of hands) {
+      h.rest = (h.rest || 0) + dt;
+      h.pace = (h.pace || 0) + (Math.min(1500, (h.went || 0) / Math.max(dt, 0.008)) - (h.pace || 0)) * Math.min(1, dt * 7);
+      h.went = 0;
+      // after the end the fish no longer come to a hand (the picture is still); they never flee then either
+      at.push({ x: h.x, y: h.y, still: h.rest, speed: faint ? 0 : h.pace });
+    }
+    for (const p of pulls) at.push({ x: p.x, y: p.y, still: Infinity, speed: 0 });
+    pondStep(pond, dt, at, motion);
+    reedsStep(reeds, pond.t, dt, motion, pond.rings);
+    return !motion.reduced || pondMoving(pond, motion) || reeds.some((q) => q.a || q.air);
   }
 
   /**
@@ -425,14 +559,33 @@ export function createWater() {
 
   function draw(ctx, motion) {
     // fish under the surface and pads above the rings: DOM layers, only moved
-    pond.fish.forEach((f, i) => place(fishEls[i], f.x, f.y, f.a + Math.sin(pond.t * 1.6 + f.wob) * 0.05 * clamp(f.v / 20, 0, 1)));
-    pond.pads.forEach((pad, i) => place(padEls[i], pad.x, pad.y, pad.rock));
+    pond.fish.forEach((f, i) => {
+      // its tail sways as it swims; near the surface it is a little larger, darker and crisper
+      const a = f.a + Math.sin(pond.t * 1.6 + f.wob) * 0.05 * clamp(f.v / 20, 0, 1);
+      const sc = 1 + 0.1 * f.rise;
+      place(fishEls[i], f.x, f.y, a, sc, 0.8 + 0.2 * f.rise);
+      place(nearEls[i], f.x, f.y, a, sc, f.rise);
+    });
+    pond.pads.forEach((pad, i) => {
+      // every pad turns a trace all the time (a pond is never quite still); a touched one dips, turns and drifts
+      const idle = motion.reduced ? 0 : 0.02 * Math.sin(pond.t * 0.23 + i * 1.9);
+      const sc = 1 - 0.09 * pad.dip;
+      place(shadeEls[i], pad.x, pad.y, 0, 1 - 0.14 * pad.dip, 1 - 0.3 * pad.dip);
+      place(padEls[i], pad.x, pad.y, pad.rock + pad.spin + idle, sc);
+      place(sheenEls[i], pad.x, pad.y, 0, sc, pad.lit * 0.5);
+    });
+    placeReeds();
     // the rings: the only thing drawn every frame, and only while there are any
-    if (!pond.rings.length && !ringsOn) return;
+    if (!pond.rings.length && !pond.blips.length && !ringsOn) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ringsOn = pond.rings.length > 0;
+    ringsOn = pond.rings.length + pond.blips.length > 0;
     ctx.setTransform(k, 0, 0, k, 0, 0);
+    // where a fish touched the surface: one small faint ring
+    for (const b of pond.blips) {
+      const t = b.age / BLIP_LIFE;
+      crest(ctx, b.x, b.y, 9 + (motion.reduced ? 14 : t * 34), look.crestA * 0.5 * (1 - t) * (1 - t) * clamp(b.age / 0.3, 0, 1), look.crestW * 0.7);
+    }
     const life = ringLife(motion.reduced ? 1 : motion.speed);
     const wd = look.crestW;
     for (const r of pond.rings) {
@@ -469,6 +622,13 @@ export function createWater() {
     draw,
     zones: () => zones,
     quiet: (v) => (faint = !!v),
-    state: () => ({ rings: pond.rings.length, ringsAt: pond.rings.map((r) => ({ x: Math.round(r.x), y: Math.round(r.y) })), fish: pond.fish.map((f) => ({ x: f.x, y: f.y })), pads: pond.pads.length }),
+    state: () => ({
+      padTouches,
+      padsAt: pond.pads.map((q) => ({ x: q.x, y: q.y, r: q.r, spin: q.spin, dip: q.dip, lit: q.lit })),
+      rise: pond.fish.map((f) => f.rise),
+      blips: pond.blips.length,
+      reeds: reeds.map((q) => ({ x: q.x, y: q.y, dir: q.dir, len: q.len, a: q.a, air: q.air })),
+      rings: pond.rings.length, ringsAt: pond.rings.map((r) => ({ x: Math.round(r.x), y: Math.round(r.y) })), fish: pond.fish.map((f) => ({ x: f.x, y: f.y })), pads: pond.pads.length,
+    }),
   };
 }

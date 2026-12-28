@@ -5,6 +5,11 @@
 // same maker); this is Luwte's own code and picture: grass, no ribbons, no colours. Pure: no DOM, no clock;
 // tests/unit/models.test.mjs.
 //
+// v3 (Mark, 28 Dec 2026: "Wind-scène mag er iets langzaam veranderen in de wind"): with `motion.breeze` a light wind is
+// always there, in long slow swells that come and go (`swell`): every blade leans a little with it (`air`, apart from
+// `bend`, which is what a hand or a gust did), and a soft wave runs through the field. Without it (the tests of the
+// touch alone, and reduced motion) the grass rests when nothing touches it.
+//
 // Reduced motion (the device's setting or Beweging "Stil", and the session's end): nothing bends and no gust travels
 // (grass still bent eases straight over a second or two, never a jump); the blades near a touch slowly catch a little
 // light where they stand and slowly lose it again.
@@ -18,7 +23,14 @@ export const STIFF = 4; // the spring: a blade bows with a gust and comes back i
 export const DAMP = 2.8; // damping ratio 0.7: one small soft overshoot, no whipping back and forth
 export const LIT_UP = 0.6; // light per second a blade gains at most (reduced motion): never a flash
 export const LIT_DOWN = 0.3; // and loses
+export const AIR_MAX = 0.11; // rad: how far the breeze alone leans a blade at most
 const REST = 0.002;
+
+/** How strong the breeze is at time t (s), 0..1: long slow swells that come and go, never a sudden gust. */
+export function swell(t) {
+  const a = 0.5 + 0.5 * Math.sin(t * 0.13 + 0.9 * Math.sin(t * 0.041));
+  return clamp(a * a + 0.16 * a * Math.sin(t * 0.31 + 2), 0, 1);
+}
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -28,10 +40,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  */
 export function createGrass(blades, reach = 150) {
   return {
-    blades: blades.map((b, k) => ({ arch: 0, ...b, bend: 0, v: 0, lit: 0, want: 0, give: 0.8 + ((k * 37) % 11) / 25 })),
+    blades: blades.map((b, k) => ({ arch: 0, ...b, bend: 0, v: 0, air: 0, lit: 0, want: 0, give: 0.8 + ((k * 37) % 11) / 25 })),
     gusts: [],
     reach,
     t: 0,
+    wind: 0, // the breeze's own clock (it slows with the carer's Beweging and with the session's end)
   };
 }
 
@@ -91,7 +104,17 @@ export function grassStep(g, dt, motion = { reduced: false, speed: 1 }) {
   const n = Math.max(1, Math.ceil((dt * sp) / (1 / 60)));
   const h = (dt * sp) / n;
   let moving = keep > 0;
-  for (const b of g.blades) {
+  const breeze = !!motion.breeze && !reduced;
+  if (breeze) g.wind += dt * sp;
+  const sw = breeze ? swell(g.wind) : 0;
+  for (let i = 0; i < g.blades.length; i++) {
+    const b = g.blades[i];
+    // the breeze: a lean that swells and fades, a slow wave through the field, and each blade's own small flutter
+    const air = breeze ? ((0.014 + 0.07 * sw) * (0.55 + 0.45 * Math.sin(b.x / 240 - g.wind * 0.75)) + 0.006 * Math.sin(g.wind * 1.3 + i * 1.7)) * b.give : 0;
+    if (b.air !== air) {
+      b.air = Math.abs(air - b.air) < 0.0004 ? air : clamp(b.air + (air - b.air) * Math.min(1, dt * 2), -AIR_MAX, AIR_MAX);
+      moving = true;
+    }
     let f = 0;
     let light = 0; // reduced motion: how much gust reaches the blade, whichever way (two gusts from one touch add up)
     for (const q of g.gusts) {
@@ -134,10 +157,11 @@ export function grassStep(g, dt, motion = { reduced: false, speed: 1 }) {
   return moving;
 }
 
-/** The tip of a blade: its lean, resting curve and bend, a little shorter the more it bends. */
+/** The tip of a blade: its lean, resting curve, bend and the breeze, a little shorter the more it bends. */
 export function tipOf(b) {
-  const a = b.lean + (b.arch || 0) + b.bend;
-  return { x: b.x + Math.sin(a) * b.len, y: b.y - Math.cos(a) * b.len * (1 - Math.abs(b.bend) * 0.08), a };
+  const bow = b.bend + (b.air || 0);
+  const a = b.lean + (b.arch || 0) + bow;
+  return { x: b.x + Math.sin(a) * b.len, y: b.y - Math.cos(a) * b.len * (1 - Math.abs((b.arch || 0) + bow) * 0.08), a };
 }
 
 /** The largest bend in the field (tests). */

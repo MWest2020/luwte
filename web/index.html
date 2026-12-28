@@ -21,6 +21,8 @@
     <canvas id="fx" aria-hidden="true"></canvas>
     <div id="over" class="layer" aria-hidden="true"></div>
     <canvas id="top" aria-hidden="true"></canvas>
+    <div id="above" class="layer" aria-hidden="true"></div>
+    <div id="glow" class="layer" aria-hidden="true"></div>
     <div id="dim" aria-hidden="true"></div>
     <div id="scan" aria-hidden="true" hidden></div>
     <div id="veil" aria-hidden="true"></div>
@@ -36,7 +38,7 @@
       <button type="button" class="k-tile" data-scene="licht" aria-label="Licht"><span class="k-pic"><img src="img/licht.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true">Licht</span></button>
       <button type="button" class="k-tile" data-scene="wind" aria-label="Wind"><span class="k-pic"><img src="img/wind.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true">Wind</span></button>
     </div>
-    <p class="k-hint">Later een andere scène of andere instellingen: houd de hoek rechtsboven 3 seconden vast.</p>
+    <p class="k-hint">Later een andere scène of andere instellingen: houd de hoek rechtsboven 1 seconde vast.</p>
   </div>
   <div id="corner" aria-hidden="true" data-step="0">
     <svg viewBox="0 0 132 132" width="132" height="132" aria-hidden="true" focusable="false">
@@ -48,7 +50,7 @@
   <p id="say" class="sr" aria-live="polite"></p>
 </main>
 <!-- not part of the play area (which has no words): once, for the carer, over it -->
-<p id="back-hint" class="back-hint" hidden><span>Terug: houd de hoek rechtsboven 3 seconden vast</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18L18 6M9 6h9v9"/></svg></p>
+<p id="back-hint" class="back-hint" hidden><span>Terug: houd de hoek rechtsboven 1 seconde vast</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18L18 6M9 6h9v9"/></svg></p>
 
 <section id="lock" class="sheet" hidden aria-labelledby="lock-title">
   <div class="lock-box">

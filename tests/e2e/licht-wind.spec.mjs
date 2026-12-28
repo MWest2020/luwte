@@ -112,7 +112,7 @@ test('Licht: a switch press draws the lights to the ringed place for a while', a
   expect(s.touches).toBe(1);
 });
 
-test('Wind: a hand drawn over the grass bends it; then it sways back and the scene sleeps', async ({ page }) => {
+test('Wind: a hand drawn over the grass bends it; then it sways back to the breeze alone', async ({ page }) => {
   await open(page, { scene: 'wind', motion: 'normaal' });
   expect((await state(page)).scene_.bend).toBe(0);
   await drag(page, [150, 600], [800, 620], 24);
@@ -120,11 +120,25 @@ test('Wind: a hand drawn over the grass bends it; then it sways back and the sce
   const s = (await state(page)).scene_;
   expect(s.bend).toBeGreaterThan(0.05);
   expect(s.touches).toBeGreaterThan(1); // the touch, and gusts on ahead
-  // comes to rest: no frames once it is still (a sleeping scene)
+  // what the hand did comes to rest; the breeze goes on (v3: the scene changes slowly by itself)
   await page.waitForFunction(() => window.__luwte.state().scene_.bend === 0, null, { timeout: 15000 });
   await page.evaluate(() => window.__luwte.resetStats());
   await page.waitForTimeout(800);
+  expect((await page.evaluate(() => window.__luwte.stats())).frames).toBeGreaterThan(10);
+  expect((await state(page)).scene_.air).toBeGreaterThan(0);
+});
+
+test('Wind: reduced motion: once a touch has faded nothing moves and the scene sleeps', async ({ page }) => {
+  await open(page, { scene: 'wind', motion: 'stil' });
+  await page.touchscreen.tap(500, 600);
+  await page.waitForFunction(() => window.__luwte.state().scene_.lit === 0, null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => window.__luwte.resetStats());
+  await page.waitForTimeout(800);
   expect((await page.evaluate(() => window.__luwte.stats())).frames).toBeLessThan(3);
+  const s = (await state(page)).scene_;
+  expect(s.air).toBe(0);
+  expect(s.leaves).toEqual([]);
 });
 
 test('Wind: a hand in the sky still bends the grass below it', async ({ page }) => {

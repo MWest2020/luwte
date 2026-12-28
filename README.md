@@ -6,10 +6,13 @@ sand, lights, wind in the grass. Nothing to win, nothing to get wrong, no time p
 behind a carer lock. Offline, no accounts, no tracking.
 
 **Status:** playable prototype (web, private): four scenes (Water, Zand, Licht, Wind) and a picture chooser, 25 Dec
-2026; v2 (26 Dec): every finger answers on its own, settings for every scene or per scene, an easier way back. Design: [docs/plans/design-v0.md](docs/plans/design-v0.md); mockups: [docs/design/mockups-v0/](docs/design/mockups-v0/);
+2026; v2 (26 Dec): every finger answers on its own, settings for every scene or per scene, an easier way back; v3
+(28 Dec): a light under every touch, lily pads, fish and reeds that answer, a Wind scene that changes by itself (breeze,
+leaves, a dragonfly), the corner held for one second. Design: [docs/plans/design-v0.md](docs/plans/design-v0.md); mockups: [docs/design/mockups-v0/](docs/design/mockups-v0/);
 what the prototype does and how it was checked: [docs/prototype-v0.md](docs/prototype-v0.md) and
 [docs/prototype-v1.md](docs/prototype-v1.md) (Licht, Wind, the chooser) and [docs/prototype-v2.md](docs/prototype-v2.md)
-(fingers, settings for every scene, the way back).
+(fingers, settings for every scene, the way back) and [docs/prototype-v3.md](docs/prototype-v3.md) (what a touch
+shows, what moves by itself, the one-second corner hold and what keeps it safe).
 
 ## Run it
 
@@ -18,18 +21,20 @@ npm ci
 npm run serve            # http://127.0.0.1:8090/  (web/ as it is, no build step)
 npm test                 # unit tests (node --test)
 npx playwright test      # e2e: touch, switch scanning, the carer lock, the fade, axe, the scan ring's contrast
+LUWTE_PORT=8094 npx playwright test   # the same on another port (when 8091 is taken on a shared host)
 uv run --with playwright python tools/luwte-fps.py     # frames per second at 4x CPU slowing (not in CI)
 node tools/tiles.mjs 8090     # the chooser's pictures (web/img/), rendered by the scenes themselves
 ```
 
-The private preview (behind Cloudflare Access, Mark only): [docs/how-to/preview.md](docs/how-to/preview.md).
+The preview (an unlisted address, `noindex`, no login): [docs/how-to/preview.md](docs/how-to/preview.md).
 
 ## What is where
 
 - `web/` the whole app: static files, ES modules, a service worker (`sw.js`) for offline use. No build, no
   dependencies at run time, no request to any other origin.
 - `web/js/core/` the play models: from Bazibo's Rusttafel (`tray.js` copied, `pond.js` adapted; see `NOTICE`) and
-  Luwte's own (`lights.js` for Licht, `grass.js` for Wind).
+  Luwte's own (`lights.js` for Licht, `grass.js` and `air.js` for Wind: the grass and its breeze, the leaves and the
+  dragonfly).
 - `web/js/scenes/` Water, Zand, Licht and Wind: drawing and input on top of the models.
 - `web/js/chooser.js` the picture chooser (a new device opens on it; "Eerst kiezen" per profile).
 - `web/js/settings.js`, `session.js`, `scan.js`, `touch.js`, `contrast.js`: pure logic, unit-tested.

@@ -5,9 +5,18 @@
 //
 // The whole screen answers: a hand in the sky sends its wind into the grass below it.
 //
-// Layers: `base` (sky, the far trees in the haze and the meadow: drawn once per size), `fx` (the two rows of tall grass
-// that bend: drawn only while something moves, one fill a row), `top` (a soft vignette).
-import { createGrass, gust, brush, grassStep, maxBend } from '../core/grass.js';
+// v3: the scene changes slowly by itself. A light breeze comes and goes in long swells and the grass leans and waves
+// with it (core/grass.js `swell`); long clouds drift, the last light swells and dims a little and a cloud's shadow
+// crosses the meadow; a few leaves drift across, a touch stirs one up, a gust or a hand carries them along; and a
+// dragonfly sometimes visits, comes to a hand that rests, lands on a blade near it and flies off (core/air.js). With
+// reduced motion none of that moves (the dragonfly appears, sitting, beside a resting hand and fades again).
+//
+// Layers: `base` (sky, the far trees in the haze and the meadow: drawn once per size), `under` (the clouds, the light
+// and the cloud's shadow: a few soft elements the compositor moves and fades), `fx` (the two rows of tall grass that
+// bend, one fill a row), `over` (the leaves: small sprites), `top` (short grass close by and a soft vignette) and
+// `above` (the dragonfly).
+import { createGrass, gust, brush, grassStep, maxBend, swell, tipOf } from '../core/grass.js';
+import { createAir, airStep, airGust, airBrush, leafFrom, callFly } from '../core/air.js';
 import { rng } from '../core/pond.js';
 import { stageFor, onScreen } from './stage.js';
 
@@ -62,6 +71,9 @@ const LOOK = {
     glow: '236,212,160',
     rows: ['#1D241C', '#121712'],
     lit: '214,192,146',
+    leaves: ['#B49A62', '#9C8A5C', '#A9784F'],
+    shadow: 'rgba(14,20,16,0.2)',
+    fly: { body: '#6C9AA0', edge: 'rgba(14,20,22,0.75)', wing: 'rgba(236,230,210,0.5)', vein: 'rgba(236,230,210,0.75)', blur: 'rgba(236,230,210,0.26)' },
   },
   // High contrast: a lighter evening sky and meadow behind near-black grass.
   hoog: {
@@ -76,6 +88,9 @@ const LOOK = {
     glow: '246,224,176',
     rows: ['#121610', '#070907'],
     lit: '226,204,156',
+    leaves: ['#DCC68C', '#C9B57E', '#D2A070'],
+    shadow: 'rgba(10,14,10,0.18)',
+    fly: { body: '#9FCDD2', edge: 'rgba(6,10,12,0.9)', wing: 'rgba(246,242,226,0.72)', vein: 'rgba(250,246,232,0.95)', blur: 'rgba(246,242,226,0.4)' },
   },
 };
 
@@ -118,6 +133,13 @@ export function createWind() {
   let touches = 0;
   let bandTop = 0; // screen y where the grass layer begins
   let grassTop = 0; // screen y: a hand above this sends its wind into the grass at this height
+  let air = null; // the leaves and the dragonfly (core/air.js)
+  let leafEls = []; // a pool of leaf sprites
+  let fly = null; // the dragonfly's sprites: { box, still, beat }
+  let sky = []; // the clouds, the light and the cloud's shadow: [{ el, x, y, w, pace, kind }]
+  let unit = 1;
+  let leafAt = -Infinity; // when a touch last stirred a leaf up (the scene's own time)
+  let flyVisits = 0;
 
   function resize(w, h, opts) {
     st = stageFor(w, h);
@@ -150,7 +172,12 @@ export function createWind() {
     let i = 0;
     rows = rows.map((row) => row.map(() => grass.blades[i++]));
     zones = lay.zones.map(([x, y, r]) => onScreen({ ...st.to(x, y), r: Math.max(64, r * st.s) }, w, h));
-    for (const layer of [opts.under, opts.over]) layer.replaceChildren();
+    for (const layer of [opts.under, opts.over, opts.above]) layer.replaceChildren();
+    unit = clamp(st.s, 0.8, 1.4);
+    air = createAir(w, h, opts.busy, st.to(0, lay.horizon).y);
+    buildSky(opts.under);
+    leafEls = Array.from({ length: air.max + 2 }, (_, i) => leafSprite(opts.over, i % 3, opts.spriteScale));
+    fly = flySprite(opts.above, opts.spriteScale);
     drawBase(opts.base.getContext('2d'), opts.baseScale);
     drawTop(opts.top.getContext('2d'), opts.baseScale);
     dirty = true;
@@ -180,18 +207,7 @@ export function createWind() {
     ctx.fillStyle = g;
     ctx.fillRect(-w * 1.5, -h * 2.4, w * 3, h * 4.8);
     ctx.restore();
-    // a few long soft clouds, lit from below by the last light
-    for (const [fx, fy, rx, ry] of [[0.3, 0.3, 0.3, 26], [0.62, 0.22, 0.24, 20], [0.78, 0.4, 0.2, 16]]) {
-      ctx.save();
-      ctx.translate(w * fx, hy * fy);
-      ctx.scale(1, (ry * st.s) / (w * rx));
-      const c = ctx.createRadialGradient(0, 0, 0, 0, 0, w * rx);
-      c.addColorStop(0, look.cloud);
-      c.addColorStop(1, look.cloud.replace(/[\d.]+\)$/, '0)'));
-      ctx.fillStyle = c;
-      ctx.fillRect(-w * rx, -w * rx, w * rx * 2, w * rx * 2);
-      ctx.restore();
-    }
+    // (the long soft clouds drift: they are elements of their own, buildSky)
     // the meadow, lit by the sky: lighter towards the horizon
     const m = ctx.createLinearGradient(0, hy, 0, h);
     m.addColorStop(0, look.far); // far off the meadow fades into the haze of the tree line: no ruled seam
@@ -314,6 +330,203 @@ export function createWind() {
     ctx.closePath();
   }
 
+  // ---------- what moves by itself: the sky's light, the leaves, the dragonfly ----------
+
+  const clear = (c) => c.replace(/[\d.]+\)$/, '0)');
+
+  /** A soft flat patch: an element w x h CSS px with its middle at (x, y), `colour` in the middle fading to nothing. */
+  function patch(layer, x, y, pw, ph, colour, kind, pace) {
+    const el = document.createElement('i');
+    el.className = 'sprite';
+    el.style.width = `${Math.round(pw)}px`;
+    el.style.height = `${Math.round(ph)}px`;
+    el.style.background = `radial-gradient(closest-side, ${colour}, ${clear(colour)})`;
+    layer.appendChild(el);
+    return { el, x, y, w: pw, h: ph, kind, pace, last: '', op: '' };
+  }
+
+  /** Three long clouds lit from below, a swell of the last light low in the sky, and one cloud's shadow on the meadow. */
+  function buildSky(layer) {
+    const { w, h } = st;
+    const hy = st.to(0, lay.horizon).y;
+    sky = [];
+    for (const [fx, fy, rx, ry, pace] of [[0.3, 0.3, 0.3, 26, 3.2], [0.62, 0.22, 0.24, 20, 4.4], [0.78, 0.4, 0.2, 16, 2.6]]) {
+      sky.push(patch(layer, w * fx, hy * fy, w * rx * 2, ry * st.s * 2, look.cloud, 'cloud', pace * st.s));
+    }
+    const s = st.to(lay.sun[0], lay.sun[1]);
+    sky.push(patch(layer, s.x, s.y - 10 * st.s, w * 1.1, hy * 0.62, look.sun.replace(/[\d.]+\)$/, '0.2)'), 'light', 0));
+    sky.push(patch(layer, w * 0.2, hy + (h - hy) * 0.42, w * 0.62, (h - hy) * 0.5, look.shadow, 'shadow', 7 * st.s));
+    placeSky(0);
+  }
+
+  /** Move the sky's elements on by dt s (the clouds and the shadow go with the wind, round and round). */
+  function placeSky(dt, wind = 0, reduced = false) {
+    for (const q of sky) {
+      if (q.pace && !reduced) {
+        q.x += q.pace * (0.5 + wind) * dt;
+        if (q.x - q.w / 2 > st.w) q.x = -q.w / 2;
+      }
+      const v = `translate3d(${(q.x - q.w / 2).toFixed(1)}px,${(q.y - q.h / 2).toFixed(1)}px,0)`;
+      if (v !== q.last) {
+        q.el.style.transform = v;
+        q.last = v;
+      }
+      if (q.kind !== 'light') continue;
+      // the last light swells and dims a little, very slowly (about forty seconds there and back)
+      const o = (reduced ? 0.5 : 0.5 + 0.5 * Math.sin(grass.wind * 0.16 + 1)).toFixed(2);
+      if (o !== q.op) {
+        q.el.style.opacity = o;
+        q.op = o;
+      }
+    }
+  }
+
+  function canvasSprite(layer, sw, sh, dpr) {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(sw * dpr);
+    c.height = Math.ceil(sh * dpr);
+    c.style.width = `${Math.ceil(sw)}px`;
+    c.style.height = `${Math.ceil(sh)}px`;
+    c.className = 'sprite';
+    c.setAttribute('aria-hidden', 'true');
+    c.style.opacity = '0';
+    const x = c.getContext('2d');
+    x.scale(dpr, dpr);
+    x.translate(Math.ceil(sw) / 2, Math.ceil(sh) / 2);
+    layer.appendChild(c);
+    return { el: c, x, hw: Math.ceil(sw) / 2, hh: Math.ceil(sh) / 2, last: '', op: '0' };
+  }
+
+  /** A leaf: a small almond with a midrib, one muted tone, no detail. */
+  function leafSprite(layer, tone, dpr) {
+    const L2 = 40 * unit;
+    const sp = canvasSprite(layer, L2 + 4, L2 * 0.5 + 4, dpr);
+    const x = sp.x;
+    const a = L2 / 2;
+    const b = L2 * 0.2;
+    x.beginPath();
+    x.moveTo(-a, 0);
+    x.quadraticCurveTo(-a * 0.1, -b * 1.5, a, 0);
+    x.quadraticCurveTo(-a * 0.1, b * 1.5, -a, 0);
+    x.fillStyle = look.leaves[tone];
+    x.fill();
+    x.beginPath();
+    x.moveTo(-a * 0.8, 0);
+    x.lineTo(a * 0.85, 0);
+    x.strokeStyle = 'rgba(40,36,24,0.4)';
+    x.lineWidth = Math.max(1, unit);
+    x.stroke();
+    return sp;
+  }
+
+  /**
+   * The dragonfly from above, head to the right: a slim body and four long wings. Three sprites in one box: the body,
+   * its wings at rest (clear, with a fine edge) and its wings in flight (only a soft pale blur: nothing flickers).
+   */
+  function flySprite(layer, dpr) {
+    const u = unit * 1.25;
+    const S = 96 * u;
+    const body = canvasSprite(layer, S, S, dpr);
+    const still = canvasSprite(layer, S, S, dpr);
+    const beat = canvasSprite(layer, S, S, dpr);
+    const c = look.fly;
+    const wings = (x, len, wd) => {
+      x.beginPath();
+      for (const [ox, ang] of [[9, 1.45], [9, -1.45], [4, 1.85], [4, -1.85]]) {
+        const cx = ox * u + Math.cos(ang) * len * 0.52 * u;
+        const cy = Math.sin(ang) * len * 0.52 * u;
+        x.moveTo(cx + Math.cos(ang) * len * 0.5 * u, cy + Math.sin(ang) * len * 0.5 * u);
+        x.ellipse(cx, cy, len * 0.5 * u, wd * u, ang, 0, Math.PI * 2);
+      }
+    };
+    // wings at rest
+    wings(still.x, 34, 5.4);
+    still.x.fillStyle = c.wing;
+    still.x.fill();
+    still.x.strokeStyle = c.vein;
+    still.x.lineWidth = Math.max(1, 0.9 * u);
+    still.x.stroke();
+    // wings in flight: wider and softer, twice
+    beat.x.fillStyle = c.blur;
+    wings(beat.x, 35, 10);
+    beat.x.fill();
+    wings(beat.x, 33, 6);
+    beat.x.fill();
+    // the body: abdomen, thorax, head; a fine dark edge so it shows against the sky's light too
+    const x = body.x;
+    x.lineJoin = 'round';
+    x.beginPath();
+    x.moveTo(4 * u, -2.3 * u);
+    x.lineTo(-33 * u, -1.1 * u);
+    x.lineTo(-33 * u, 1.1 * u);
+    x.lineTo(4 * u, 2.3 * u);
+    x.closePath();
+    x.moveTo(13 * u, 0);
+    x.ellipse(7 * u, 0, 6.5 * u, 3.8 * u, 0, 0, Math.PI * 2);
+    x.moveTo(18.4 * u, 0);
+    x.arc(15 * u, 0, 3.4 * u, 0, Math.PI * 2);
+    x.strokeStyle = c.edge;
+    x.lineWidth = 2 * u;
+    x.stroke();
+    x.fillStyle = c.body;
+    x.fill();
+    return { body, still, beat };
+  }
+
+  function placeAt(sp, x, y, a, sx, sy, opacity) {
+    const o = opacity.toFixed(2);
+    if (o !== sp.op) {
+      sp.el.style.opacity = o;
+      sp.op = o;
+    }
+    if (o === '0.00') return;
+    const v = `translate3d(${(x - sp.hw).toFixed(1)}px,${(y - sp.hh).toFixed(1)}px,0) rotate(${a.toFixed(3)}rad) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
+    if (v !== sp.last) {
+      sp.el.style.transform = v;
+      sp.last = v;
+    }
+  }
+
+  function placeAir() {
+    leafEls.forEach((sp, i) => {
+      const q = air.leaves[i];
+      if (!q) return placeAt(sp, 0, 0, 0, 1, 1, 0);
+      // it turns over slowly as it goes: its breadth swells and thins
+      placeAt(sp, q.x, q.y, q.rot, q.s, q.s * (0.5 + 0.5 * Math.abs(Math.sin(q.age * 0.8 + q.ph))), q.op * 0.92);
+    });
+    const f = air.fly;
+    placeAt(fly.body, f.x, f.y, f.a, 1, 1, f.op);
+    placeAt(fly.still, f.x, f.y, f.a, 1, 1, f.op * (1 - f.wing));
+    placeAt(fly.beat, f.x, f.y, f.a, 1, 1, f.op * f.wing);
+  }
+
+  // where the dragonfly can sit: the tip of a tall blade near (x, y), beside or above the hand, never under it
+  const env = {
+    perch(x, y) {
+      let best = null;
+      let bd = Infinity;
+      grass.blades.forEach((b, i) => {
+        if (b.row !== 1) return; // the front row: the tallest blades
+        const t = tipOf(b);
+        if (t.y < 40 || t.x < 40 || t.x > st.w - 40) return;
+        const d = Math.hypot(t.x - x, t.y - y);
+        const want = Math.abs(d - 150 * unit) + (t.y > y ? 60 : 0); // about a hand's breadth away, rather above
+        if (want < bd) {
+          bd = want;
+          best = i;
+        }
+      });
+      return best;
+    },
+    tip(i) {
+      const b = grass.blades[i];
+      if (!b) return null;
+      const t = tipOf(b);
+      return { x: t.x, y: t.y, a: t.a, bend: b.bend };
+    },
+    quiet: false,
+  };
+
   /** Where a hand's wind enters the grass: at its own height, or, from the sky, at the top of the grass below it. */
   const into = (y) => Math.max(y, grassTop);
 
@@ -322,7 +535,17 @@ export function createWind() {
   function down(hand) {
     hand.walk = 0;
     hand.gustAt = hand.t;
+    hand.rest = 0;
+    hand.pace = 0;
+    hand.went = 0;
+    hand.anchor = { x: hand.x, y: hand.y };
     gust(grass, hand.x, into(hand.y), 0, faint ? 0.25 : hand.big ? 0.9 : 0.6);
+    airGust(air, hand.x, into(hand.y), 0, faint ? 0.2 : 0.5);
+    // a touch stirs a leaf up out of the grass (not every touch: at most one in two seconds)
+    if (!faint && !reduced && grass.t - leafAt > 2) {
+      leafAt = grass.t;
+      leafFrom(air, hand.x, into(hand.y) - 20 * unit);
+    }
     touches++;
     dirty = true;
     return { breeze: hand.big ? 0.6 : 0.45 };
@@ -330,6 +553,12 @@ export function createWind() {
 
   function move(hand, dx, dy) {
     brush(grass, hand.x, into(hand.y), dx, reduced, faint ? 0.3 : 1, dy);
+    if (!faint) airBrush(air, hand.x, hand.y, dx, dy);
+    hand.went = (hand.went || 0) + Math.hypot(dx, dy);
+    if (!hand.anchor || Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) > 16) {
+      hand.anchor = { x: hand.x, y: hand.y }; // a tremor of a few millimetres is still a resting hand
+      hand.rest = 0;
+    }
     hand.walk = (hand.walk || 0) + dx;
     hand.climb = (hand.climb || 0) + Math.abs(dy);
     dirty = true;
@@ -338,6 +567,7 @@ export function createWind() {
     if (moved > GUST_WALK && hand.t - (hand.gustAt || 0) > GUST_GAP) {
       const s = clamp(moved / 240, 0.35, 1) * (faint ? 0.3 : 1);
       gust(grass, hand.x, into(hand.y), way, s);
+      airGust(air, hand.x, into(hand.y), way, s);
       hand.walk = 0;
       hand.climb = 0;
       hand.gustAt = hand.t;
@@ -350,6 +580,15 @@ export function createWind() {
   function act(i) {
     const z = zones[i % zones.length];
     gust(grass, z.x, z.y, 0, faint ? 0.3 : 1);
+    airGust(air, z.x, z.y, 0, faint ? 0.2 : 0.5);
+    if (!faint) {
+      // a switch press stirs a leaf up and asks the dragonfly to its place, as a hand that rests does
+      if (!reduced && grass.t - leafAt > 2) {
+        leafAt = grass.t;
+        leafFrom(air, z.x, z.y - 20 * unit);
+      }
+      callFly(air, z.x, z.y);
+    }
     touches++;
     dirty = true;
     return { breeze: 0.6, note: 1 + (i % 3), vol: 0.3 };
@@ -359,12 +598,27 @@ export function createWind() {
 
   function step(dt, hands, motion) {
     reduced = !!motion.reduced;
-    const moving = grassStep(grass, dt, motion);
+    // the breeze is always there (not with reduced motion, and not once the session has ended)
+    let moving = grassStep(grass, dt, { ...motion, breeze: !faint });
+    const wind = reduced || faint ? 0 : swell(grass.wind);
+    const at = [];
+    for (const h of hands) {
+      h.rest = (h.rest || 0) + dt;
+      h.pace = (h.pace || 0) + (Math.min(1500, (h.went || 0) / Math.max(dt, 0.008)) - (h.pace || 0)) * Math.min(1, dt * 7);
+      h.went = 0;
+      at.push({ x: h.x, y: h.y, still: h.rest, speed: h.pace });
+    }
+    env.quiet = faint;
+    const visits = air.fly.visits;
+    if (airStep(air, dt, motion, wind, at, env)) moving = true;
+    flyVisits += air.fly.visits - visits;
+    placeSky(dt * (reduced ? 0 : Math.max(0.2, motion.speed)), wind, reduced || faint);
     if (moving) dirty = true;
     return moving;
   }
 
   function draw() {
+    placeAir();
     if (!dirty) return;
     dirty = false;
     const ctx = fx.getContext('2d');
@@ -387,14 +641,14 @@ export function createWind() {
     }
     rows.forEach((row, r) => {
       ctx.beginPath();
-      for (const b of row) bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.arch, b.bend);
+      for (const b of row) bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.arch, b.bend + b.air);
       ctx.fillStyle = look.rows[r]; // one flat tone a row: a gradient over the blades costs a cheap tablet a third of its frames
       ctx.fill();
       // and the blades themselves catch only a trace of it (they stay darker than the glow behind them)
       for (const b of row) {
         if (b.lit < 0.01) continue;
         ctx.beginPath();
-        bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.arch, b.bend);
+        bladePath(ctx, b.x, b.y, b.len, b.w, b.lean, b.arch, b.bend + b.air);
         ctx.fillStyle = `rgba(${look.lit},${(0.15 * b.lit).toFixed(3)})`;
         ctx.fill();
       }
@@ -420,6 +674,11 @@ export function createWind() {
       lit: grass.blades.reduce((m, b) => Math.max(m, b.lit), 0),
       bentAt: grass.blades.filter((b) => Math.abs(b.bend) > 0.03).map((b) => Math.round(b.x)), // where blades bend now
       touches,
+      air: grass.blades.reduce((m, b) => Math.max(m, Math.abs(b.air)), 0), // the breeze's lean
+      wind: swell(grass.wind),
+      leaves: air.leaves.map((q) => ({ x: Math.round(q.x), y: Math.round(q.y), op: q.op })),
+      fly: { state: air.fly.state, x: Math.round(air.fly.x), y: Math.round(air.fly.y), op: air.fly.op, wing: air.fly.wing, visits: flyVisits },
+      clouds: sky.filter((q) => q.kind === 'cloud').map((q) => Math.round(q.x)),
     }),
   };
 }

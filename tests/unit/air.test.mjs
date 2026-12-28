@@ -1,0 +1,378 @@
+// What moves by itself and what answers a touch since v3: the leaves and the dragonfly over the grass (core/air.js),
+// the breeze (core/grass.js), and in the pond the pads, the fish that come up and slip away, and the reeds (core/pond.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createAir, airStep, airGust, airBrush, leafFrom, callFly, LEAVES, LEAF_MAX, FLY_MAX, CALL, VISIT_GAP } from '../../web/js/core/air.js';
+import { createGrass, grassStep, gust, swell, tipOf, maxBend, AIR_MAX } from '../../web/js/core/grass.js';
+import { createPond, pondStep, pondTouch, padTouch, createReeds, reedPush, reedsStep, PAD_SPIN, PAD_DRIFT, LIT_UP, FISH_MAX, REED_MAX, MAX_BLIPS } from '../../web/js/core/pond.js';
+
+const normal = { reduced: false, speed: 1 };
+const still = { reduced: true, speed: 0 };
+const run = (fn, seconds, dt = 1 / 30) => {
+  for (let t = 0; t < seconds; t += dt) fn(dt, t);
+};
+// a row of blade tips to sit on: ids 0..9 at y 400, every 120 px
+const env = (extra = {}) => ({ perch: (x) => Math.max(0, Math.min(9, Math.round(x / 120))), tip: (i) => ({ x: i * 120, y: 400, a: 0.1, bend: 0 }), ...extra });
+
+// ---------- leaves ----------
+
+test('leaves: a few drift in from the left with the breeze, never more than Drukte allows, never fast, and leave on the right', () => {
+  for (const busy of ['weinig', 'meer']) {
+    const air = createAir(1280, 800, busy, 520);
+    let most = 0;
+    let fastest = 0;
+    const seen = new Set();
+    run((dt, t) => {
+      airStep(air, dt, normal, swell(t), [], {});
+      most = Math.max(most, air.leaves.length);
+      for (const q of air.leaves) {
+        seen.add(q.id);
+        fastest = Math.max(fastest, Math.hypot(q.vx, q.vy));
+        assert.ok(q.op >= 0 && q.op <= 1);
+      }
+    }, 240);
+    assert.ok(most >= 1 && most <= LEAVES[busy], `${busy}: at most ${LEAVES[busy]} at once, saw ${most}`);
+    assert.ok(seen.size > most, 'leaves come and go');
+    assert.ok(fastest <= LEAF_MAX + 1e-6);
+  }
+});
+
+test('leaves: one fades in (never appears at once), a touch stirs one up, a gust and a hand carry it along', () => {
+  const air = createAir(1280, 800, 'weinig', 520);
+  const q = leafFrom(air, 600, 600);
+  assert.equal(q.op, 0);
+  airStep(air, 0.1, normal, 0.3, [], {});
+  assert.ok(q.op > 0 && q.op < 0.2, 'fading in');
+  assert.ok(q.y < 600, 'it rises from the grass');
+  const vx = q.vx;
+  airGust(air, q.x - 80, q.y, 1, 1);
+  assert.ok(q.vx > vx + 20, 'a gust to the right carries it to the right');
+  const vy = q.vy;
+  airBrush(air, q.x + 10, q.y, 0, 25);
+  assert.ok(q.vy > vy, 'a hand moving down takes it down a little');
+  for (let i = 0; i < 20; i++) airGust(air, q.x, q.y, 1, 1);
+  assert.ok(Math.abs(q.vx) <= LEAF_MAX);
+  // stirred-up leaves are capped too
+  for (let i = 0; i < 30; i++) leafFrom(air, 300, 600);
+  assert.ok(air.leaves.length <= LEAVES.weinig + 2);
+});
+
+test('leaves: reduced motion: none come, and those in the air fade out where they are (no jump)', () => {
+  const air = createAir(1280, 800, 'meer', 520);
+  run((dt, t) => airStep(air, dt, normal, swell(t), [], {}), 40);
+  assert.ok(air.leaves.length > 0);
+  const at = air.leaves.map((q) => [q.x, q.y]);
+  const op = air.leaves.map((q) => q.op);
+  airStep(air, 0.1, still, 0, [], {});
+  assert.deepEqual(air.leaves.map((q) => [q.x, q.y]), at, 'nothing travels');
+  air.leaves.forEach((q, i) => assert.ok(q.op < op[i] && q.op > op[i] - 0.2, 'fading, not gone at once'));
+  run((dt) => airStep(air, dt, still, 0, [], {}), 20);
+  assert.equal(air.leaves.length, 0);
+});
+
+// ---------- the dragonfly ----------
+
+test('dragonfly: it visits by itself after a while, lands on a blade, sits, and flies off again; never faster than FLY_MAX', () => {
+  const air = createAir(1280, 800, 'weinig', 520);
+  const states = new Set();
+  let fastest = 0;
+  run((dt) => {
+    airStep(air, dt, normal, 0.3, [], env());
+    states.add(air.fly.state);
+    if (air.fly.state !== 'away') fastest = Math.max(fastest, Math.hypot(air.fly.vx, air.fly.vy));
+    assert.ok(air.fly.op >= 0 && air.fly.op <= 1);
+  }, 120);
+  for (const s of ['away', 'coming', 'hover', 'landing', 'perched', 'leaving']) assert.ok(states.has(s), s);
+  assert.ok(fastest <= FLY_MAX + 1e-6);
+  assert.ok(air.fly.visits >= 2, 'and it comes back');
+});
+
+test('dragonfly: it comes to a hand that rests and lands beside it, not under it; it sits with still wings', () => {
+  const air = createAir(1280, 800, 'weinig', 520);
+  const hand = { x: 600, y: 500, still: 0, speed: 0 };
+  let t = 0;
+  for (; t < 30 && air.fly.state !== 'perched'; t += 1 / 30) {
+    hand.still = t;
+    airStep(air, 1 / 30, normal, 0.3, [hand], env());
+    if (t < CALL) assert.equal(air.fly.state, 'away', 'not before the hand has rested a while');
+  }
+  assert.equal(air.fly.state, 'perched');
+  assert.ok(t < 20, `within 20 s, took ${t.toFixed(1)}`);
+  for (let k = 0; k < 60; k++) airStep(air, 1 / 30, normal, 0.3, [{ ...hand, still: t + k / 30 }], env());
+  const d = Math.hypot(air.fly.x - hand.x, air.fly.y - hand.y);
+  assert.ok(d > 40 && d < 320, `beside the hand: ${d.toFixed(0)} px`);
+  assert.ok(air.fly.wing < 0.05, 'wings at rest');
+  assert.equal(air.fly.op, 1);
+});
+
+test('dragonfly: a fast hand close by sends it off, softly (it sets off from rest); a slow one does not', () => {
+  const air = createAir(1280, 800, 'weinig', 520);
+  const hand = { x: 600, y: 500, still: 10, speed: 0 };
+  run(() => air.fly.state !== 'perched' && airStep(air, 1 / 30, normal, 0.3, [hand], env()), 30);
+  assert.equal(air.fly.state, 'perched');
+  airStep(air, 1 / 30, normal, 0.3, [{ x: air.fly.x + 60, y: air.fly.y, still: 0, speed: 200 }], env());
+  assert.equal(air.fly.state, 'perched', 'a slow hand may come close');
+  airStep(air, 1 / 30, normal, 0.3, [{ x: air.fly.x + 60, y: air.fly.y, still: 0, speed: 900 }], env());
+  assert.equal(air.fly.state, 'leaving');
+  airStep(air, 1 / 30, normal, 0.3, [], env());
+  assert.ok(Math.hypot(air.fly.vx, air.fly.vy) < FLY_MAX * 0.2, 'no jump to full speed');
+  run(() => air.fly.state !== 'away' && airStep(air, 1 / 30, normal, 0.3, [], env()), 12);
+  assert.equal(air.fly.state, 'away');
+  // and not straight back: at least VISIT_GAP between two visits
+  const visits = air.fly.visits;
+  run((dt) => airStep(air, dt, normal, 0.3, [hand], env()), VISIT_GAP - 1);
+  assert.equal(air.fly.visits, visits);
+});
+
+test('dragonfly: a strong gust beside it sends it off; a switch press calls it to its place', () => {
+  const air = createAir(1280, 800, 'weinig', 520);
+  callFly(air, 840, 600);
+  run((dt) => airStep(air, dt, normal, 0.3, [], env()), 2);
+  assert.equal(air.fly.state, 'coming', 'called: it comes at once (no visit just before)');
+  run(() => air.fly.state !== 'perched' && airStep(air, 1 / 30, normal, 0.3, [], env()), 30);
+  assert.equal(air.fly.state, 'perched');
+  assert.ok(Math.abs(air.fly.x - 840) < 200);
+  airGust(air, air.fly.x + 40, air.fly.y, 1, 0.9);
+  assert.equal(air.fly.state, 'leaving');
+});
+
+test('dragonfly: reduced motion: it never flies; beside a resting hand it slowly appears, sitting, and slowly fades again', () => {
+  const air = createAir(1280, 800, 'weinig', 520);
+  const hand = { x: 600, y: 500, still: 5, speed: 0 };
+  airStep(air, 0.1, still, 0, [hand], env());
+  assert.equal(air.fly.state, 'perched');
+  const at = [air.fly.x, air.fly.y];
+  assert.ok(air.fly.op < 0.2, 'not there at once');
+  let last = air.fly.op;
+  run((dt) => {
+    airStep(air, dt, still, 0, [hand], env());
+    assert.ok(Math.abs(air.fly.op - last) < 0.05, 'no flash');
+    last = air.fly.op;
+    if (air.fly.state === 'perched') assert.deepEqual([air.fly.x, air.fly.y], at);
+    assert.ok(['perched', 'away'].includes(air.fly.state));
+  }, 12);
+  assert.equal(air.fly.state, 'away');
+  // one in the air when motion is turned off fades out where it is
+  const b = createAir(1280, 800, 'weinig', 520);
+  run(() => b.fly.state !== 'hover' && airStep(b, 1 / 30, normal, 0.3, [hand], env()), 30);
+  const p = [b.fly.x, b.fly.y];
+  run((dt) => airStep(b, dt, still, 0, [], env()), 4);
+  assert.equal(b.fly.state, 'away');
+  assert.deepEqual([b.fly.x, b.fly.y], p);
+});
+
+test('dragonfly: after the session has ended it does not come, and one that sits leaves', () => {
+  const air = createAir(1280, 800, 'weinig', 520);
+  const hand = { x: 600, y: 500, still: 10, speed: 0 };
+  run((dt) => airStep(air, dt, normal, 0.3, [hand], env({ quiet: true })), 30);
+  assert.equal(air.fly.visits, 0);
+});
+
+// ---------- the breeze ----------
+
+test('breeze: it swells and fades between 0 and 1, slowly', () => {
+  let lo = 1;
+  let hi = 0;
+  let step = 0;
+  for (let t = 0; t < 600; t += 0.1) {
+    const s = swell(t);
+    assert.ok(s >= 0 && s <= 1);
+    lo = Math.min(lo, s);
+    hi = Math.max(hi, s);
+    step = Math.max(step, Math.abs(swell(t + 0.1) - s));
+  }
+  assert.ok(lo < 0.1 && hi > 0.8, 'it comes and goes');
+  assert.ok(step < 0.02, 'never a sudden gust (less than 0.2 a second)');
+});
+
+test('breeze: with it the grass leans and waves a little all the time, eased in from rest, never past AIR_MAX; a touch still bends it on top', () => {
+  const g = createGrass(Array.from({ length: 30 }, (_, k) => ({ x: k * 40, y: 800, len: 300, w: 18, lean: 0, row: 1 })), 150);
+  const m = { ...normal, breeze: true };
+  assert.equal(grassStep(g, 1 / 60, m), true, 'the scene stays awake');
+  assert.ok(Math.max(...g.blades.map((b) => Math.abs(b.air))) < 0.01, 'no jump at the start');
+  let most = 0;
+  let spread = 0;
+  run((dt) => {
+    grassStep(g, dt, m);
+    const a = g.blades.map((b) => b.air);
+    most = Math.max(most, ...a.map(Math.abs));
+    spread = Math.max(spread, Math.max(...a) - Math.min(...a));
+  }, 120);
+  assert.ok(most > 0.04 && most <= AIR_MAX, `the lean ${most.toFixed(3)}`);
+  assert.ok(spread > 0.02, 'a wave runs through the field: not every blade the same');
+  assert.equal(maxBend(g), 0, 'the breeze is not a touch');
+  gust(g, 400, 650, 1, 1);
+  run((dt) => grassStep(g, dt, m), 1);
+  assert.ok(maxBend(g) > 0.05);
+  const b = g.blades[10];
+  assert.ok(Math.abs(tipOf(b).a - (b.lean + b.arch + b.bend + b.air)) < 1e-9, 'the tip follows both');
+});
+
+test('breeze: reduced motion: the lean eases away and the grass rests (the scene sleeps)', () => {
+  const g = createGrass(Array.from({ length: 30 }, (_, k) => ({ x: k * 40, y: 800, len: 300, w: 18, lean: 0, row: 1 })), 150);
+  run((dt) => grassStep(g, dt, { ...normal, breeze: true }), 30);
+  const before = Math.max(...g.blades.map((b) => Math.abs(b.air)));
+  assert.ok(before > 0.005);
+  grassStep(g, 0.05, { ...still, breeze: true });
+  const after = Math.max(...g.blades.map((b) => Math.abs(b.air)));
+  assert.ok(after < before && after > before * 0.7, 'eases, no jump');
+  let moving = true;
+  run((dt) => (moving = grassStep(g, dt, { ...still, breeze: true })), 8);
+  assert.equal(moving, false);
+  assert.ok(g.blades.every((b) => b.air === 0));
+});
+
+// ---------- the pond ----------
+
+test('pads: a touched pad dips, turns slowly, floats a little away and comes back; an untouched one does none of it', () => {
+  const p = createPond(1280, 800, 'meer');
+  const pad = p.pads[0];
+  const other = p.pads[1];
+  assert.equal(padTouch(p, 5, 5), null, 'open water: no pad');
+  assert.equal(padTouch(p, pad.x + pad.r * 0.5, pad.y), pad);
+  let dip = 0;
+  let spin = 0;
+  let off = 0;
+  let turn = 0;
+  run((dt) => {
+    const s0 = pad.spin;
+    pondStep(p, dt, [], normal);
+    dip = Math.max(dip, pad.dip);
+    turn = Math.max(turn, Math.abs(pad.spin - s0) / dt);
+    spin = pad.spin;
+    off = Math.max(off, Math.hypot(pad.x - pad.home.x, pad.y - pad.home.y));
+  }, 14);
+  assert.ok(dip > 0.15 && dip <= 1, `it dips: ${dip.toFixed(2)}`);
+  assert.ok(spin > 0.2, 'touched on its right: it turns clockwise');
+  assert.ok(turn <= PAD_SPIN + 1e-6, 'slowly');
+  assert.ok(off > 3 && off <= PAD_DRIFT + 1e-6, `it floats away a little: ${off.toFixed(1)} px`);
+  assert.ok(pad.x < pad.home.x + 1, 'away from the finger');
+  assert.ok(pad.dip < 0.01 && Math.hypot(pad.x - pad.home.x, pad.y - pad.home.y) < 2, 'and comes back');
+  assert.equal(other.spin, 0);
+  assert.equal(other.dip, 0);
+  // many touches: it never spins fast and never floats off
+  for (let i = 0; i < 40; i++) padTouch(p, pad.x + pad.r * 0.9, pad.y);
+  run((dt) => {
+    const s0 = pad.spin;
+    pondStep(p, dt, [], normal);
+    assert.ok(Math.abs(pad.spin - s0) / dt <= PAD_SPIN + 1e-6);
+    assert.ok(Math.hypot(pad.x - pad.home.x, pad.y - pad.home.y) <= PAD_DRIFT + 1e-6);
+    assert.ok(pad.dip >= 0 && pad.dip <= 1);
+  }, 5);
+});
+
+test('pads: reduced motion: a touched pad does not move; it catches a little light, slowly, and loses it', () => {
+  const p = createPond(1280, 800);
+  const pad = p.pads[0];
+  padTouch(p, pad.x + 10, pad.y);
+  const at = [pad.x, pad.y, pad.spin];
+  pondStep(p, 0.05, [], still);
+  assert.ok(pad.lit > 0 && pad.lit <= LIT_UP * 0.05 + 1e-9, 'never a flash');
+  run((dt) => pondStep(p, dt, [], still), 1);
+  assert.ok(pad.lit > 0.3);
+  assert.deepEqual([pad.x, pad.y, pad.spin], at);
+  assert.equal(pad.dip, 0);
+  run((dt) => pondStep(p, dt, [], still), 6);
+  assert.equal(pad.lit, 0);
+});
+
+test('fish: beside a hand that rests they circle it and come up slowly, leaving one small ring; they sink when it lifts', () => {
+  const p = createPond(1280, 800);
+  const f = p.fish[0];
+  const hand = { x: f.x + 200, y: f.y, still: 0, speed: 0 };
+  let t = 0;
+  let nearest = Infinity;
+  let rate = 0;
+  let blips = 0;
+  run((dt) => {
+    t += dt;
+    hand.still = t;
+    const r0 = f.rise;
+    pondStep(p, dt, [hand], normal);
+    rate = Math.max(rate, (f.rise - r0) / dt);
+    blips = Math.max(blips, p.blips.length);
+    if (t > 12) nearest = Math.min(nearest, Math.hypot(f.x - hand.x, f.y - hand.y));
+  }, 22);
+  assert.ok(f.rise > 0.97, `it is up: ${f.rise.toFixed(2)}`);
+  assert.ok(rate < 0.4, 'slowly: about three seconds');
+  assert.ok(nearest > 25 && nearest < 160, `it stays beside the hand, not under it: ${nearest.toFixed(0)} px`);
+  assert.ok(blips >= 1 && blips <= MAX_BLIPS, 'a small ring where it touched the surface');
+  run((dt) => pondStep(p, dt, [], normal), 3);
+  assert.ok(f.rise < 0.05, 'down again');
+});
+
+test('fish: a hand that only passes does not bring them up; a fast hand close by makes them slip away, never fast', () => {
+  const p = createPond(1280, 800);
+  const f = p.fish[0];
+  run((dt) => pondStep(p, dt, [{ x: f.x + 60, y: f.y, still: 0, speed: 80 }], normal), 6);
+  assert.ok(f.rise < 0.4, 'a moving hand: they stay down');
+  const from = { x: f.x + 40, y: f.y + 10 };
+  const d0 = Math.hypot(f.x - from.x, f.y - from.y);
+  let fastest = 0;
+  let jump = 0;
+  run((dt, t) => {
+    const v0 = f.v;
+    pondStep(p, dt, t < 0.2 ? [{ ...from, still: 0, speed: 900 }] : [], normal);
+    fastest = Math.max(fastest, f.v);
+    jump = Math.max(jump, f.v - v0);
+  }, 2.5);
+  assert.ok(Math.hypot(f.x - from.x, f.y - from.y) > d0 + 60, 'away from the hand');
+  assert.ok(fastest > 45 && fastest <= FISH_MAX + 1e-6, `quicker, but not fast: ${fastest.toFixed(0)} px a second`);
+  assert.ok(jump < 12, 'it speeds up, it does not jump');
+  assert.ok(f.rise < 0.05, 'and down');
+});
+
+test('fish: left alone they come up by themselves now and then', () => {
+  const p = createPond(1280, 800);
+  let ups = 0;
+  let was = false;
+  run((dt) => {
+    pondStep(p, dt, [], normal);
+    const up = p.fish.some((f) => f.rise > 0.97);
+    if (up && !was) ups++;
+    was = up;
+  }, 120);
+  assert.ok(ups >= 3 && ups <= 14, `${ups} times in two minutes`);
+});
+
+test('reeds: they sway a little all the time, lean away from a touch near them, never far, and stand still with reduced motion', () => {
+  const stems = [{ x: 300, y: 60, dir: 0.6, len: 180 }, { x: 320, y: 70, dir: 0.9, len: 140 }, { x: 1200, y: 560, dir: 3.8, len: 200 }];
+  const r = createReeds(stems);
+  const p = createPond(1280, 800);
+  let most = 0;
+  run((dt, t) => {
+    reedsStep(r, t, dt, normal, []);
+    most = Math.max(most, ...r.map((q) => Math.abs(q.air)));
+  }, 40);
+  assert.ok(most > 0.015 && most < 0.05, `a slow small sway: ${most.toFixed(3)} rad`);
+  assert.ok(r.every((q) => q.a === 0), 'nothing touched them');
+  assert.notEqual(r[0].air, r[1].air, 'each in its own rhythm');
+  // a touch just beside the first clump: those stems lean away from it, the far clump does not
+  const q = r[0];
+  const mx = q.x + Math.cos(q.dir) * q.len * 0.6;
+  const my = q.y + Math.sin(q.dir) * q.len * 0.6;
+  reedPush(r, mx - Math.sin(q.dir) * 40, my + Math.cos(q.dir) * 40, 150, 1); // on its left-hand side (seen along the stem)
+  let bent = 0;
+  run((dt, t) => {
+    reedsStep(r, 40 + t, dt, normal, []);
+    if (Math.abs(q.a) > Math.abs(bent)) bent = q.a;
+    assert.ok(Math.abs(q.a) <= REED_MAX + 1e-9);
+  }, 1.5);
+  assert.ok(bent < -0.03, `it leans away: ${bent.toFixed(3)}`);
+  assert.equal(r[2].a, 0);
+  run((dt, t) => reedsStep(r, 42 + t, dt, normal, []), 10);
+  assert.ok(Math.abs(q.a) < 0.005, 'and comes back');
+  // a ring passing rocks them
+  pondTouch(p, mx + 80, my);
+  let rocked = 0;
+  run((dt, t) => {
+    pondStep(p, dt, [], normal);
+    reedsStep(r, 52 + t, dt, normal, p.rings);
+    rocked = Math.max(rocked, Math.abs(q.a));
+  }, 3);
+  assert.ok(rocked > 0.004, `a ring rocks it: ${rocked.toFixed(4)}`);
+  // reduced motion
+  reedPush(r, mx, my + 30, 150, 1);
+  run((dt, t) => reedsStep(r, 60 + t, dt, still, []), 5);
+  assert.ok(r.every((s) => s.a === 0 && s.air === 0 && s.v === 0));
+});

@@ -15,7 +15,10 @@ import { createChooser } from './chooser.js';
 
 const $ = (s) => document.querySelector(s);
 const TEST = new URLSearchParams(location.search).has('test');
-export const HOLD_MS = 3000;
+// The carer's hold on the corner (and on Escape). One second since v3 (Mark, 28 Dec 2026: "1 seconde indrukken is
+// voldoende"); what keeps a player from leaving by accident is in docs/prototype-v3.md (the corner hold).
+export const HOLD_MS = 1000;
+const HOLD_HINT_FROM = 400; // ms: a corner press let go after this long (and before HOLD_MS) is someone looking for the way in
 const SCENE_PIXELS = 440000; // the moving layer's canvas pixels at most (a cheap tablet keeps its frames)
 const PIN_IDLE = 30000; // ms: the pincode screen goes back to play by itself
 
@@ -38,6 +41,8 @@ const fx = $('#fx');
 const top = $('#top');
 const under = $('#under');
 const over = $('#over');
+const above = $('#above');
+const glow = $('#glow');
 const scanEl = $('#scan');
 const dim = $('#dim');
 const veil = $('#veil');
@@ -155,6 +160,7 @@ function layout(force = false) {
   if (same && !force) return;
   size = { w: r.width, h: r.height, dpr };
   letGo();
+  clearHalos();
   const c = cur();
   // the still layers and the moving one at most one canvas pixel per CSS pixel (soft scenes need no more, and a cheap
   // tablet composites three layers every frame: measured with tools/luwte-fps.py, device pixels halved the frame rate)
@@ -170,7 +176,7 @@ function layout(force = false) {
     fx.width = Math.round(r.width * k);
     fx.height = Math.round(r.height * k);
   }
-  scene.resize(r.width, r.height, { busy: c.busy, contrast: c.contrast, base, fx, top, under, over, baseScale: ks, fxScale: k, spriteScale: dpr });
+  scene.resize(r.width, r.height, { busy: c.busy, contrast: c.contrast, base, fx, top, under, over, above, baseScale: ks, fxScale: k, spriteScale: dpr });
   scan = null;
   newScan();
   scene.draw(fx.getContext('2d'), motion());
@@ -225,9 +231,66 @@ function pointOf(e) {
 }
 
 function letGo() {
+  for (const h of hands.values()) haloEnd(h);
   hands.clear();
   pointerHand.clear();
 }
+
+// ---------- the light under a touch ----------
+//
+// Every touch that answers gets a soft pool of light where it is, in every scene: it fades in (never a flash), follows
+// the hand, and fades out slowly once the hand lifts; a switch press gets one at its zone. It is larger than a
+// fingertip, so it shows round the finger. Only opacity changes (the compositor's work): it is there with reduced
+// motion too, and much fainter after the session's end.
+const HALO = { finger: 190, palm: 300, max: 14 };
+const halos = []; // { el, hand (id or null), t }
+function haloFor(x, y, big, id, strength = 1) {
+  let h = halos.find((q) => q.hand === null && now() - q.t > 1600);
+  if (!h) {
+    if (halos.length >= HALO.max) return null;
+    const el = document.createElement('i');
+    el.className = 'halo';
+    glow.appendChild(el);
+    h = { el, hand: null, t: 0 };
+    halos.push(h);
+  }
+  const d = (big ? HALO.palm : HALO.finger) * Math.max(0.8, Math.min(1.3, Math.min(size.w, size.h) / 800));
+  h.half = d / 2;
+  h.hand = id;
+  h.t = now();
+  h.el.style.width = `${d}px`;
+  h.el.style.height = `${d}px`;
+  haloMove(h, x, y);
+  h.el.classList.remove('on');
+  void h.el.offsetWidth; // the fade-in starts from nothing, also on an element used before
+  h.el.style.setProperty('--halo', String(strength));
+  h.el.classList.add('on');
+  return h;
+}
+function haloMove(h, x, y) {
+  h.el.style.transform = `translate3d(${(x - h.half).toFixed(1)}px,${(y - h.half).toFixed(1)}px,0)`;
+}
+function haloEnd(hand) {
+  for (const h of halos) {
+    if (h.hand !== hand.id) continue;
+    h.hand = null;
+    h.t = now();
+    h.el.classList.remove('on');
+  }
+}
+/** A switch press: the light comes at its zone and goes again by itself. */
+function haloPulse(x, y, strength) {
+  const h = haloFor(x, y, true, `pulse${now()}`, strength);
+  if (!h) return;
+  const id = h.hand;
+  setTimeout(() => haloEnd({ id }), 900);
+}
+function clearHalos() {
+  for (const h of halos) h.el.remove();
+  halos.length = 0;
+}
+const haloOf = (hand) => halos.find((q) => q.hand === hand.id);
+const haloStrength = () => (ended() ? 0.35 : 1);
 
 stage.addEventListener('pointerdown', (e) => handDown(e));
 
@@ -278,6 +341,7 @@ function handDown(e) {
     pointerHand.set(e.pointerId, h.id);
     for (const [k, v] of Object.entries(back.hand)) if (!(k in h)) h[k] = v;
     scene.resume?.(h);
+    haloFor(h.x, h.y, h.big, h.id, haloStrength());
     h.bounced = true; // its own lift starts no new window: steady tapping always answers
     schedule();
     return;
@@ -285,6 +349,7 @@ function handDown(e) {
   // after the end the scene still answers, very faintly and without a sound: nothing is ever dead to the touch
   scene.quiet?.(ended());
   const ev = scene.down(h);
+  haloFor(h.x, h.y, h.big, h.id, haloStrength());
   if (!ended()) sound(ev);
   schedule();
 }
@@ -300,6 +365,7 @@ function absorb(h, ids) {
     }
     hands.delete(id);
     scene.up(o);
+    haloEnd(o);
     h.big = true;
   }
   // the hand's middle moves to all its contacts without drawing a line there
@@ -334,6 +400,8 @@ window.addEventListener('pointermove', (e) => {
   h.x = c.x;
   h.y = c.y;
   h.t = now();
+  const halo = haloOf(h);
+  if (halo) haloMove(halo, h.x, h.y);
   const ev = scene.move(h, dx, dy);
   if (!ended()) sound(ev);
   schedule();
@@ -361,6 +429,7 @@ function wakeSilent(e) {
   pointerHand.set(e.pointerId, h.id);
   scene.quiet?.(ended());
   const ev = scene.down(h);
+  haloFor(h.x, h.y, h.big, h.id, haloStrength());
   if (!ended()) sound(ev);
   schedule();
 }
@@ -375,6 +444,7 @@ function pointerGone(e) {
   if (!h.pts.size) {
     hands.delete(id);
     scene.up(h);
+    haloEnd(h);
     if (!h.big && !h.bounced) {
       lifted.push({ x: h.x, y: h.y, t: now(), hand: h });
       while (lifted.length > 10) lifted.shift();
@@ -406,6 +476,7 @@ function switchAct(i = scan?.i) {
     // after the end a press still answers, very faintly and silently, where the ring last was (as a touch does)
     scene.quiet?.(true);
     scene.act(i, motion());
+    pulseZone(i, 0.35);
     schedule();
     return;
   }
@@ -414,8 +485,15 @@ function switchAct(i = scan?.i) {
   scanActed(scan);
   if (wasResting) placeScan();
   sound(scene.act(i, motion()));
+  pulseZone(i, 1);
   say();
   schedule();
+}
+
+function pulseZone(i, strength) {
+  const zs = scene.zones();
+  const z = zs[i % zs.length];
+  if (z) haloPulse(z.x, z.y, strength);
 }
 
 function switchMove(d) {
@@ -450,7 +528,7 @@ window.addEventListener('keydown', (e) => {
   if (!carerShut()) return;
   if (e.key === 'Escape' || e.code === 'Escape') {
     guardBack();
-    // the carer's way in from a keyboard: hold Escape for three seconds (never leaves full screen)
+    // the carer's way in from a keyboard: hold Escape for a second (never leaves full screen)
     e.preventDefault();
     if (!e.repeat) {
       escAt = now();
@@ -532,7 +610,7 @@ window.addEventListener('pointermove', (e) => {
   if (holding !== null && e.pointerId === holding && Math.hypot(e.clientX - holdFrom.x, e.clientY - holdFrom.y) > 40) holdReset();
 });
 let holdTimers = [];
-const HOLD_HINT_GAP = 10 * 60000; // "Houd 3 seconden vast" at most once in ten minutes (the play screen has no words)
+const HOLD_HINT_GAP = 10 * 60000; // "Houd 1 seconde vast" at most once in ten minutes (the play screen has no words)
 let holdHintAt = -Infinity;
 let holding = null;
 let holdAt = 0;
@@ -548,12 +626,9 @@ function holdStart(e) {
   holdAt = performance.now();
   guardBack();
   corner.setPointerCapture?.(e.pointerId);
-  holdTimers = [1, 2, 3].map((s) =>
-    setTimeout(() => {
-      corner.dataset.step = String(s);
-      if (s === 3) holdTimers.push(setTimeout(holdDone, 350));
-    }, s * 1000 - (s === 3 ? 350 : 0)),
-  );
+  // the bracket grows along both edges for as long as the hold takes (app.css: one even glide of HOLD_MS)
+  corner.dataset.step = '1';
+  holdTimers = [setTimeout(holdDone, HOLD_MS)];
 }
 function holdDone() {
   // the finger is often still on the glass when the screen opens: its release must not press what is now under it
@@ -590,7 +665,7 @@ function holdReset() {
   holding = null;
   corner.dataset.step = '0';
 }
-/** Let go: before three seconds nothing happens; at or after (a busy page may run its timers late) it opens. */
+/** Let go: before the hold's time nothing happens; at or after (a busy page may run its timers late) it opens. */
 function holdEnd(e) {
   if (holding === null || (e && e.pointerId !== holding)) return;
   if (performance.now() - holdAt >= HOLD_MS) {
@@ -601,8 +676,8 @@ function holdEnd(e) {
     guardAt.y = e ? e.clientY : guardAt.y;
     guardUntil = performance.now() + 400;
   } else {
-    // let go after a long press (0.7 s or more): someone is looking for the way in
-    if (performance.now() - holdAt >= 700 && performance.now() - holdHintAt > HOLD_HINT_GAP) {
+    // let go after a longer press: someone is looking for the way in
+    if (performance.now() - holdAt >= HOLD_HINT_FROM && performance.now() - holdHintAt > HOLD_HINT_GAP) {
       holdHintAt = performance.now();
       showBackHint(HOLD_TEXT, 4000);
     }
@@ -939,8 +1014,8 @@ function maybeHint() {
 // never takes a touch (the scene answers under it) and fades after a while; the play screen has no words otherwise.
 const backHint = $('#back-hint');
 const HINT_MS = 9000;
-const BACK_TEXT = 'Terug: houd de hoek rechtsboven 3 seconden vast';
-const HOLD_TEXT = 'Houd 3 seconden vast';
+const BACK_TEXT = 'Terug: houd de hoek rechtsboven 1 seconde vast';
+const HOLD_TEXT = 'Houd 1 seconde vast';
 let hintTimer = 0;
 function showBackHint(text = BACK_TEXT, ms = HINT_MS) {
   clearTimeout(hintTimer);
@@ -994,6 +1069,7 @@ if (TEST) {
       lock: !lock.hidden,
       chooser: chooser.isOpen(),
       hint: !backHint.hidden,
+      halos: halos.filter((q) => q.el.classList.contains('on')).length,
       scene_: scene.state(),
       settings: cur(),
       device: state.device,

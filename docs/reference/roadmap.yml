@@ -12,7 +12,7 @@ items:
     status: done
     evidence: "docs/design/mockups-v0/, commit d6be4e7"
   - id: prototype
-    title: First playable prototype (web, private): Water and Zand, whole-hand touch, single-switch scanning, keyboard, carer corner and screen, gentle end
+    title: "First playable prototype (web, private): Water and Zand, whole-hand touch, single-switch scanning, keyboard, carer corner and screen, gentle end"
     status: done
     evidence: "PR #1 (docs/prototype-v0.md): 47 Playwright e2e + 24 unit tests green on the agent host (CI blocked by the Actions budget, issue #2); reviews round 3 agy 9/8.5/8.5, Opus 8.5/8/8; 57-60 fps at 4x CPU slowing; scan ring contrast >= 3.3:1 measured"
   - id: preview
