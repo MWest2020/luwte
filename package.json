@@ -7,9 +7,9 @@
   "type": "module",
   "scripts": {
     "serve": "node tools/serve.mjs 8090",
-    "test": "node --test tests/unit/",
+    "test": "node --test tests/unit/*.test.mjs",
     "e2e": "playwright test",
-    "check": "node --check web/js/main.js && node --test tests/unit/",
+    "check": "node --check web/js/main.js && node --test tests/unit/*.test.mjs",
     "apk": "tools/build-apk.sh",
     "capacitor:copy:after": "node tools/cap-strip.mjs"
   },

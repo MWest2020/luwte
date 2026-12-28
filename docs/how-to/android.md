@@ -33,9 +33,11 @@ for Android.
   the WebView gets the app's pages from the app itself (through `shouldInterceptRequest`, no socket), and a WebView in
   an app without `INTERNET` cannot load anything from a network. This rests on reading Chromium's WebView source
   (blocked network loads become cache-only loads; answers given by the app are not network loads), not yet on a
-  tablet. If the app shows an empty dusk screen on a tablet, this is the first thing to look at: put
-  `<uses-permission android:name="android.permission.INTERNET" />` back in `android/app/src/main/AndroidManifest.xml`,
-  build again, and correct the listing and the privacy text ("asks for no permission").
+  tablet. For a tablet on which that turns out wrong there is a fallback file, `luwte-<version>-internet.apk`
+  (`tools/build-apk.sh --with-internet-fallback`, Gradle build type `releaseInternet`): the same build with only
+  `android.permission.INTERNET` added ([Install on a tablet](#install-on-a-tablet-internal-test-by-hand)). If the
+  fallback is the one that works, it becomes the build, and the listing and the privacy text ("asks for no
+  permission") are corrected to "only the internet permission, which the app does not use".
   `aapt` shows one line, `work.westerweel.luwte.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`: a marker the AndroidX
   library declares for the app itself. It grants nothing and no settings or store screen shows it.
 - **The back button never leaves the app** (`MainActivity.java`). Back goes to the WebView's history, where the web
@@ -71,6 +73,7 @@ script reads `~/.local/opt/android-env.sh`):
 npm ci
 tools/build-apk.sh                           # version name from package.json, code from android/version.properties
 tools/build-apk.sh --version-name 0.5.0      # or name them: --version-name, --version-code, --out <dir>
+tools/build-apk.sh --with-internet-fallback  # also luwte-<version>-internet.apk (below); a few minutes longer
 ```
 
 The script runs `npx cap sync android`, then Gradle (`assembleDebug assembleRelease bundleRelease`, no daemon, 1.5 GB
@@ -79,6 +82,7 @@ heap), then the checks, and copies the result to `~/luwte-builds/<version>-<code
 | File | What |
 |---|---|
 | `luwte-<version>.apk` | the release APK, signed with the upload key: the one for a tablet |
+| `luwte-<version>-internet.apk` | only with `--with-internet-fallback`: the release APK with `android.permission.INTERNET` added, same package, same key, same version code. The second one to try on a tablet |
 | `luwte-<version>-debug.apk` | the debug build: own package (`.debug`), the debug key, its WebView open to `chrome://inspect`. For looking into a problem, never for a tester |
 | `luwte-<version>.aab` | the bundle Google Play wants, signed with the upload key. Not uploaded anywhere |
 | `SHA256SUMS`, `VERIFY.txt` | the checksums; what `apksigner` and `aapt` said |
@@ -86,7 +90,8 @@ heap), then the checks, and copies the result to `~/luwte-builds/<version>-<code
 The checks, all must pass or the script stops: the APK's signature (APK Signature Scheme v2, all that Android 7 and
 later need) is the upload certificate's; package,
 version name and code; no permission asked for; the release is not debuggable; every file of `web/` is in the APK byte
-for byte, without `sw.js` and `_headers`; the AAB carries the same certificate. `<commit>` ends in `-dirty` when `web/`
+for byte, without `sw.js` and `_headers`; the AAB carries the same certificate. The fallback APK gets the same checks,
+and must ask for exactly `android.permission.INTERNET` and nothing else. `<commit>` ends in `-dirty` when `web/`
 or `android/` held uncommitted changes.
 
 `npm test` runs `tests/unit/android.test.mjs`: the manifest (no permission, backup off), the app id in every place, the
@@ -134,8 +139,17 @@ What the key is, in each path:
    source** on, go back.
 5. Tap **Install**. Google Play Protect may say it does not know the developer: **Install anyway** (or **More
    details** › **Install anyway**). If it offers to scan the app, that is fine.
-6. Tap **Open**. Afterwards switch **Allow from this source** off again (Settings › Apps › Special app access ›
+6. Tap **Open**. Within 5 seconds the chooser with four pictures must be there.
+   **If the screen stays an empty dusk colour after 5 seconds:** install `luwte-<version>-internet.apk` in the same
+   way. It goes over the first one (same key, same app; no need to uninstall) and Android then lists one permission,
+   "have full network access". Say which of the two files worked.
+7. Afterwards switch **Allow from this source** off again (Settings › Apps › Special app access ›
    Install unknown apps).
+
+Try `luwte-<version>.apk` first: it asks for no permission at all. `luwte-<version>-internet.apk` is the same app with
+the internet permission, in case a tablet's WebView shows nothing without it. With it the app still makes no request
+to anything: the page's CSP allows only its own origin (`connect-src 'self'`, `web/index.html`), no file of the app
+names another origin (`tests/unit/files.test.mjs`), and the pages still come out of the APK.
 
 With a cable and developer options on: `adb install luwte-<version>.apk` (a newer build over an older one:
 `adb install -r`).
@@ -144,7 +158,8 @@ With a cable and developer options on: `adb install luwte-<version>.apk` (a newe
 
 Nothing in this list has been seen on Android yet.
 
-1. It starts with the tablet in aeroplane mode: the chooser with four pictures, no empty screen.
+1. It starts with the tablet in aeroplane mode: the chooser with four pictures, no empty screen. Which file did it:
+   `luwte-<version>.apk` (no permission) or the `-internet` fallback.
 2. Each scene answers a touch, with sound when the carer screen has sound on.
 3. No status bar or navigation bar over the scene; after a swipe from the edge they go away again.
 4. Back (button or edge swipe) on the play screen does nothing; on the carer screen it closes it.

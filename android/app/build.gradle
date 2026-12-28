@@ -63,6 +63,13 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (uploadKey) signingConfig signingConfigs.upload
         }
+        // The fallback: the release build, same package, same key, plus android.permission.INTERNET
+        // (src/releaseInternet/AndroidManifest.xml). Built only by tools/build-apk.sh --with-internet-fallback, for a
+        // tablet on which the build without the permission shows an empty screen (docs/how-to/android.md).
+        releaseInternet {
+            initWith release
+            matchingFallbacks = ['release']
+        }
         debug {
             // its own package, so a debug build (the debug key, its WebView open to chrome://inspect) can sit
             // beside the signed app on one tablet and never replaces it

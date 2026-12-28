@@ -18,6 +18,16 @@ test('the Android app asks for no permission and keeps its data out of backups',
   assert.ok(!/<provider|<service|<receiver/.test(manifest), 'one activity, nothing else');
 });
 
+test('the fallback build adds the internet permission and nothing else', () => {
+  const extra = read('android/app/src/releaseInternet/AndroidManifest.xml').replace(/<!--[\s\S]*?-->/g, '');
+  assert.deepEqual(extra.match(/<[a-z-]+[^>]*>/g), ['<manifest xmlns:android="http://schemas.android.com/apk/res/android">', '<uses-permission android:name="android.permission.INTERNET" />']);
+  // an XML comment may not hold "--" (the manifest merger refuses the file)
+  for (const f of ['android/app/src/releaseInternet/AndroidManifest.xml', 'android/app/src/main/AndroidManifest.xml']) {
+    for (const c of read(f).match(/<!--[\s\S]*?-->/g) || []) assert.ok(!c.slice(4, -3).includes('--'), f);
+  }
+  assert.match(read('android/app/build.gradle'), /releaseInternet \{\s+initWith release\s+matchingFallbacks = \['release'\]/);
+});
+
 test('one app id everywhere', () => {
   const id = JSON.parse(read('capacitor.config.json')).appId;
   assert.equal(id, 'work.westerweel.luwte');
