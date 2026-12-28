@@ -77,7 +77,7 @@ export function createPond(w, h, busy = 'weinig', seed = 7, layout = LAYOUT, pla
     const f = { x, y, home: { x, y }, a: rand() * TAU, v: 0, s: (0.9 + rand() * 0.25) * clamp(Math.min(w, h) / 700, 0.6, 1.4), wob: rand() * TAU };
     // rise 0..1: how near the surface it is; dart: s it still swims away; next: s until it comes up by itself
     // each swims its own circle round a resting hand, one further out than the next, all the same way round
-    return { ...f, rise: 0, dart: 0, from: { x, y }, side: 1, orbit: ORBIT + k * 46, next: 7 + k * 5 + rand() * 6, up: 0, kissed: false };
+    return { ...f, rise: 0, dart: 0, from: { x, y }, side: 1, orbit: (ORBIT + k * 46) * clamp(Math.min(w, h) / 700, 0.6, 1.2), next: 7 + k * 5 + rand() * 6, up: 0, kissed: false };
   });
   return { w, h, rings: [], blips: [], pads, fish, t: 0, rand };
 }

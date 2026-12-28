@@ -211,6 +211,8 @@ export function createZand() {
     const k = stoneAt(hand.x, hand.y);
     if (k >= 0) {
       hand.onStone = true;
+      // one arc at a time round a stone, and when its circles are drawn they are done (tapping on does not dig a trench)
+      if (arcs.some((arc) => arc.k === k) || (nextArc.get(k) || 0) >= 2 * ringsOf(stones[k])) return { note: 2 + (k % 3), vol: 0.3 };
       return act(k, motionNow);
     }
     const c = toCell(hand.x, hand.y);
@@ -222,6 +224,9 @@ export function createZand() {
   }
 
   function move(hand, dx, dy) {
+    if (hand.onStone && stoneAt(hand.x, hand.y) < 0) hand.onStone = false; // off the stone: it is on the sand now
+    // a hand that rests (and trembles) presses its bowl (press): it draws no groove until it sets off again
+    if ((hand.rest || 0) > 0.5 && hand.anchor && Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) < 30) return null;
     const a = toCell(hand.x - dx, hand.y - dy);
     const b = toCell(hand.x, hand.y);
     if (tool === 'hark') rakeLine(a, b);
@@ -263,6 +268,9 @@ export function createZand() {
     for (let i = 1; i <= n; i++) T.dig(tray, a.x + (dx * i) / n, a.y + (dy * i) / n, g.r, depth, g.rim, dx, dy);
   }
 
+  /** How many raked circles fit round a stone. */
+  const ringsOf = (so) => Math.max(1, Math.floor((so.zone - Math.max(so.rx, so.ry) * 1.15) / RIDGE - 0.3));
+
   /** A switch press: one slow half circle round the stone, each press the next one, further out. */
   function act(i, motion) {
     const k = i % stones.length;
@@ -279,7 +287,7 @@ export function createZand() {
     const j = nextArc.get(k) || 0;
     nextArc.set(k, j + 1);
     const inner = Math.max(so.rx, so.ry) * 1.15;
-    const rings = Math.max(1, Math.floor((so.zone - inner) / RIDGE - 0.3));
+    const rings = ringsOf(so);
     const r = inner + RIDGE * (0.5 + (Math.floor(j / 2) % rings));
     const a0 = -Math.PI / 2 + (j % 2) * Math.PI;
     const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, tool, dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
@@ -335,7 +343,7 @@ export function createZand() {
       // it grows from a fingertip's dent to a bowl about two fingers wide, its sand in a soft raised rim round it
       // (deep enough that the damper sand under the raking shows: a shallow wide bowl alone has no slope to see)
       const r = (h.big ? 4 : 3) + (still ? 2.5 : h.pressed * 0.38);
-      T.dig(tray, c.x, c.y, r, (faint ? 0.006 : 0.046) * (still ? 4 : 1), 2.4);
+      T.dig(tray, c.x, c.y, r, (faint ? 0.006 : 0.046) * (still ? 6 : 1), 2.4);
       moved = true;
       presses++;
     }

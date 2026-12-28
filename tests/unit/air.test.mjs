@@ -2,7 +2,7 @@
 // the breeze (core/grass.js), and in the pond the pads, the fish that come up and slip away, and the reeds (core/pond.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createAir, airStep, airGust, airBrush, leafFrom, callFly, LEAVES, LEAF_MAX, FLY_MAX, CALL, VISIT_GAP } from '../../web/js/core/air.js';
+import { createAir, airStep, airGust, airBrush, leafFrom, callFly, LEAVES, LEAF_MAX, FLY_MAX, CALL, VISIT_GAP, CALL_GAP } from '../../web/js/core/air.js';
 import { createGrass, grassStep, gust, swell, tipOf, maxBend, AIR_MAX } from '../../web/js/core/grass.js';
 import { handPace, REST_RADIUS } from '../../web/js/touch.js';
 import { createPond, pondStep, pondTouch, padTouch, createReeds, reedPush, reedsStep, PAD_SPIN, PAD_DRIFT, LIT_UP, FISH_MAX, REED_MAX, MAX_BLIPS } from '../../web/js/core/pond.js';
@@ -145,14 +145,16 @@ test('dragonfly: reduced motion: it never flies; beside a resting hand it slowly
   const at = [air.fly.x, air.fly.y];
   assert.ok(air.fly.op < 0.2, 'not there at once');
   let last = air.fly.op;
+  let gone = false;
   run((dt) => {
     airStep(air, dt, still, 0, [hand], env());
     assert.ok(Math.abs(air.fly.op - last) < 0.05, 'no flash');
     last = air.fly.op;
     if (air.fly.state === 'perched') assert.deepEqual([air.fly.x, air.fly.y], at);
     assert.ok(['perched', 'away'].includes(air.fly.state));
-  }, 12);
-  assert.equal(air.fly.state, 'away');
+    if (air.fly.state === 'away') gone = true;
+  }, 9.8);
+  assert.ok(gone, 'and it has faded again');
   // one in the air when motion is turned off fades out where it is
   const b = createAir(1280, 800, 'weinig', 520);
   run(() => b.fly.state !== 'hover' && airStep(b, 1 / 30, normal, 0.3, [hand], env()), 30);
@@ -420,7 +422,25 @@ test('a hand\'s rest and pace: a tremor is a resting hand with no pace; a swipe 
     }, 3, 1 / 60);
     assert.ok(q.rest > 2.8, `landed at phase ${phase.toFixed(2)}: rest ${q.rest.toFixed(2)}`);
     assert.ok(REST_RADIUS >= 40);
+    // and a large one (30 px each way, 4 Hz) just the same
+    const big = { x: 500 + 30 * Math.sin(phase), y: 400 };
+    run((dt, t) => {
+      big.y = 400 + 30 * Math.sin(phase + t * 2 * Math.PI * 4);
+      handPace(big, dt);
+    }, 3, 1 / 60);
+    assert.ok(big.rest > 2.8, `30 px, phase ${phase.toFixed(2)}: rest ${big.rest.toFixed(2)}`);
+    assert.ok(big.pace < 300);
   }
+  // a hand that draws very slowly (30 px a second) is drawing, not resting; when it stops it rests again within two seconds
+  const slowly = { x: 100, y: 400 };
+  let longest = 0;
+  run((dt, t) => {
+    slowly.x = 100 + Math.min(t, 6) * 30;
+    handPace(slowly, dt);
+    if (t > 2 && t < 6) longest = Math.max(longest, slowly.rest);
+  }, 8.2, 1 / 60);
+  assert.ok(longest < 0.1, `it does not rest while it draws: ${longest.toFixed(2)}`);
+  assert.ok(slowly.rest > 0.3, 'it rests once it has stopped');
 });
 
 test('a trembling hand still brings the fish up and the dragonfly down (and does not chase them off)', () => {
@@ -499,9 +519,9 @@ test('dragonfly: a switch press too soon after a visit is kept, and it comes as 
   run(() => air.fly.state !== 'away' && airStep(air, 1 / 30, normal, 0.3, [], env()), 15);
   assert.equal(air.fly.state, 'away');
   callFly(air, 300, 600); // right after it left
-  run((dt) => airStep(air, dt, normal, 0.3, [], env()), 3);
+  run((dt) => airStep(air, dt, normal, 0.3, [], env()), CALL_GAP - 0.5);
   assert.equal(air.fly.state, 'away', 'not yet');
-  run((dt) => airStep(air, dt, normal, 0.3, [], env()), VISIT_GAP);
+  run((dt) => airStep(air, dt, normal, 0.3, [], env()), 2);
   assert.notEqual(air.fly.state, 'away', 'the press was not lost');
   const b = createAir(1280, 800, 'weinig', 520);
   run((dt) => airStep(b, dt, still, 0, [], env()), 120);

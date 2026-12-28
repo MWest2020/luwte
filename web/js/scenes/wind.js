@@ -573,8 +573,8 @@ export function createWind() {
     hand.climb = Math.abs(hand.y - hand.from.y);
     dirty = true;
     const way = Math.abs(hand.walk) >= hand.climb * 0.5 ? Math.sign(hand.walk) : 0; // up and down: a gust both ways
-    const moved = Math.abs(hand.walk) + hand.climb;
-    if (moved > GUST_WALK && hand.t - (hand.gustAt || 0) > GUST_GAP) {
+    const moved = Math.hypot(hand.walk, hand.climb);
+    if (!resting && moved > GUST_WALK && hand.t - (hand.gustAt || 0) > GUST_GAP) {
       const s = clamp(moved / 240, 0.35, 1) * (faint ? 0.3 : 1);
       gust(grass, hand.x, into(hand.y), way, s);
       airGust(air, hand.x, into(hand.y), way, s);
@@ -590,8 +590,11 @@ export function createWind() {
 
   function act(i) {
     const z = zones[i % zones.length];
-    gust(grass, z.x, z.y, 0, faint ? 0.3 : 1);
-    airGust(air, z.x, z.y, 0, faint ? 0.2 : 0.5);
+    // (a press at the place where the dragonfly sits: a light gust, it stays)
+    const f = air.fly;
+    const sits = (f.state === 'perched' || f.state === 'landing') && f.home && Math.hypot(f.home.x - z.x, f.home.y - z.y) < 60;
+    gust(grass, z.x, z.y, 0, faint ? 0.3 : sits ? 0.35 : 1);
+    airGust(air, z.x, z.y, 0, faint ? 0.2 : sits ? 0.3 : 0.5);
     if (!faint) {
       // a switch press stirs a leaf up and asks the dragonfly to its place, as a hand that rests does
       if (!reduced && grass.t - leafAt > 2) {

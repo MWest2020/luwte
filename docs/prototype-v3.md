@@ -12,21 +12,25 @@ APK."
   the hand and fades out over 1.5 s when it lifts. It is 190 px across (300 for a palm), so it shows round a
   fingertip. The shortest tap still gets it at full strength (it stays on for at least 0.38 s); a tap where a light
   is still fading takes that light up again, so steady tapping makes one light that swells and ebbs, not a row of
-  lights blinking on. With many fingers tapping fast a new touch takes over the light that has been fading longest:
-  no touch is left without. A switch press gets one at its zone. Only its opacity changes, so it is there with Beweging
+  lights blinking on. With many fingers tapping fast (more than 24 lights alive) a new touch takes over the light
+  that has been fading longest, put out first and faded in anew: no touch is left without, and no light jumps. A switch press gets one at its zone. Only its opacity changes, so it is there with Beweging
   *Stil* too. After the session's end it is at a third of its strength. Warm on Licht and Wind, cool on Water; on
   light sand a lighter middle inside a soft shade (a pool of light alone does not show on sand); stronger with high
   contrast.
-- **A resting hand may tremble** (`web/js/touch.js` `handPace`). What waits for a still hand (fish coming up, the
-  dragonfly, Zand's deepening hollow) counts a hand as resting while it stays within 40 px of where it settled, the
-  same room the corner gives a held finger (measured from the slowly moving middle of where it has been, so it does
-  not matter where in its swing a trembling finger landed). What flees a fast hand looks at how far the hand really
-  got in a quarter of a second, not at how far it travelled, and counts all of the way it passed. What a moving hand
-  leaves along its way (Water's rings, Licht's motes, Wind's gusts) comes when the hand has got that far from the
-  last one, not after that much path. So a tremor of 20 px at 5 Hz is a resting hand: no shower of rings, no stream
-  of motes, no storm in the grass, and the fish and the dragonfly come to it.
-- **The default pace** (Beweging *Langzaam*, Drukte *Weinig*) does not keep a resting hand waiting: a fish is up
-  beside it within about eight seconds, the dragonfly seated within about ten (`tests/unit/air.test.mjs`).
+- **A resting hand may tremble** (`web/js/touch.js` `handPace`). A hand rests while it stays within 40 px of the
+  middle of where it has been in the last half second (the room the corner gives a held finger too) and that middle
+  itself does not wander (22 px in a second: more is drawing, however slowly). So it does not matter where in its
+  swing a trembling finger landed, and a tremor of 30 px each way rests as a still finger does. What flees a fast
+  hand looks at how far the hand really got in a quarter of a second, not at how far it travelled, and counts all of
+  the way it passed. What a moving hand leaves along its way (Water's rings, Licht's motes, Wind's gusts) comes when
+  the hand has got that far from the last one, not after that much path; a resting hand strokes the grass only
+  lightly and draws no groove in the sand. So a trembling hand gets no shower of rings, no stream of motes, no storm
+  in the grass and no ragged pit, and the fish and the dragonfly come to it.
+- **The default pace** (Beweging *Langzaam*, Drukte *Weinig*) is what the films show. Measured in the models at
+  that pace by the second reviewer (round 3): the first fish is up beside a hand resting in the middle of the pond
+  after 4 s (median; nine in ten within 9 s), anywhere on the screen including the banks after 9 s (nine in ten
+  within 18 s); the dragonfly sits after 9 s (median; nine in ten within 11 s when the hand came down early, 16 s at
+  any moment).
 - **Water** (`web/js/core/pond.js`, `web/js/scenes/water.js`):
   - *Lily pads.* A touched pad dips under the finger (it shrinks about 7 % and comes back in two seconds; under a
     finger that stays it stays down a little and softly lit), turns
@@ -53,15 +57,15 @@ APK."
   - *Leaves.* A few leaves drift across with the breeze (at most 3, Drukte *Meer* 6), turning over slowly. A touch
     stirs one up out of the grass (at most one in two seconds); a gust and a passing hand carry them along. Never
     faster than 130 px a second. A leaf keeps its own picture and tone all its life.
-  - *A dragonfly.* It visits by itself now and then (the first time after about nine seconds, then at least 14 s
+  - *A dragonfly.* It visits by itself now and then (the first time after about nine seconds, then at least 10 s
     apart). When a hand rests for 1.6 s it comes to it from the nearer side, hovers beside and above it (never under
     it), lands on a tall blade about a hand's breadth away, a little below its tip and along it, and sits there with
     still wings, swaying with the blade, for as long as the hand keeps it company (at most about half a minute). A
     hand faster than 480 px a second within 170 px, a
     strong gust beside it or a blade bent far over sends it off; it sets off from rest and never flies faster than
     150 px a second. In flight its wings are one soft pale blur: nothing flickers. A switch press calls it to the
-    ringed place (a press just after a visit is kept and it comes four seconds later; a press while it sits
-    somewhere else sends it over; a press where it sits keeps it there).
+    ringed place (a press just after a visit is kept and it comes a moment later; a press at another place than the
+    one it came for sends it over; a press at its own place keeps it there, with only a light gust).
 - **Licht** (`web/js/scenes/licht.js`): where a hand comes down a small mote of light rises slowly and fades (3.4 s);
   a hand that moves leaves one every 150 px along its way (never more than one in 0.3 s along moving hands, and touches landing within 0.22 s share one; past ten
   the oldest fades out in half a second); a touch on the water sends one slow flat ring over it; and the lights breathe
@@ -70,8 +74,10 @@ APK."
 - **Zand**: the light under the finger goes along with the groove. A finger that stays presses its hollow slowly
   deeper and wider, to a bowl about two fingers wide with its sand in a soft rim round it (ten small presses over
   about four seconds, longer with Beweging *Langzaam*, then it is done; with *Stil* one firmer press), where the hand
-  settled, so a trembling finger presses one bowl: a hand that cannot draw still shapes the sand. A touch on a stone
-  (where no sand can be pressed) draws one slow arc round that stone, as a switch press does, each touch the next.
+  settled, so a trembling finger presses one bowl and draws no groove until it sets off again: a hand that cannot
+  draw still shapes the sand. A touch on a stone (where no sand can be pressed) draws one slow arc round that stone,
+  as a switch press does: one arc at a time, each touch the next, and when the stone's circles are drawn they are
+  done (tapping on does not dig a trench).
 - **Reduced motion** (the device's setting or Beweging *Stil*) and the session's end: none of the above travels. A
   touched pad only catches the light; the fish, the reeds, the clouds and the grass stand still; no leaves (those in
   the air fade out where they are); the dragonfly does not fly but slowly appears, sitting, beside a hand that rests,
@@ -108,7 +114,7 @@ And the hold itself takes one small, still, lone touch and nothing else:
 | Any other contact within 250 px of the corner, already down, coming down or sliding there during the hold, ends it: on the scene, on the chooser, and for touches past Drukte's number (every contact is tracked, not only the scene's hands) | `downs`, `handNearCorner` |
 | All of that is checked once more when the time is up | `holdDone` |
 | A finger that wanders more than 40 px ends it (a drag is play); a tremor inside 40 px does not, a carer's hand may tremble too | the capturing `pointermove` |
-| When the time is up it waits one breath (40 ms) before opening, and a release is judged by its own time stamp: on a stalled page a tap that was let go in time never opens it | `holdStart`, `holdEnd` |
+| When the time is up it waits one breath (40 ms) before opening, and a release is judged by its own time stamp: on a stalled page a tap that was let go in time never opens it (the same for Escape) | `holdStart`, `holdEnd`, the `keyup` rule |
 | Lifting before the time is over ends it; the bracket shows the hold growing along both edges, full when it opens (also with reduced motion: it is the hold's clock) | `holdEnd`, `app.css` `#corner[data-step="1"]` |
 | The release of the hold never presses what is under the finger on the carer screen | `guardPointer`, `guardAt` |
 | On the player's chooser the pictures start below the corner, so a hand on a picture is never on the corner | `app.css` `#kiezen[data-mode="speler"]` |
@@ -121,6 +127,10 @@ takes away (`pointercancel`, the screen going off) never opens anything.
 Still open, for the playtest on a real tablet: whether one second is right as the default where nobody has set
 anything; and a palm that lands small and grows without moving at all (the browser reports a contact's size only
 with a move; a real palm shifts a little as it settles, which ends the hold, but that is to be seen on the tablet).
+Within the rules, and so also possible: a finger that drifts slowly but stays within 40 px; a palm resting further
+than 250 px away with one finger in the corner. The other way round: a contact of 60 px or more never opens it and
+gets no hint, so a carer's flat thumb may be refused: to be tried on the tablet. In Licht the moon stands on the left
+in portrait, clear of the corner.
 The first-run chooser (for the carer, with words) still has a picture under the corner on a few screen shapes
 (844x390, 600x960); the player's chooser does not. A keyboard
 or switch box that sends Escape by itself opens the carer screen after the hold's time (Escape cannot be a switch

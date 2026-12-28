@@ -204,7 +204,7 @@ export function createLicht() {
     ctx.fillRect(0, 0, w, shoreY + 2);
     haze(ctx, w * 0.32, shoreY, w * 0.6, w * 0.19, look.glow);
     // a thin new moon high on the right, low in contrast: one quiet real thing in the sky
-    const mx = w * (st.portrait ? 0.74 : 0.8);
+    const mx = w * (st.portrait ? 0.3 : 0.8); // (in portrait on the left: clear of the carer corner, top right)
     const my = shoreY * 0.24;
     const mr = 15 * clamp(st.s, 0.8, 1.4);
     haze(ctx, mx, my, mr * 5, mr * 5, look.moonGlow);
@@ -408,8 +408,8 @@ export function createLicht() {
     // its sprite: the lowest one free, kept all its life (a mote never changes picture or waits for one)
     let slot = 0;
     while (motes.some((m) => m.slot === slot)) slot++;
-    if (slot >= moteEls.length) return; // (cannot happen at this pace: MOTES live ones and the few still fading)
-    motes.push({ slot, x, y, age: 0, s: faint ? 0.5 : 1, ph: (motes.length * 2.4 + x) % 6.28, out: 1 });
+    // (no sprite free cannot happen at this pace: MOTES live ones and the few still fading; the ring comes anyway)
+    if (slot < moteEls.length) motes.push({ slot, x, y, age: 0, s: faint ? 0.5 : 1, ph: (motes.length * 2.4 + x) % 6.28, out: 1 });
     // more than there is room for: the oldest fades out quickly (never vanishes at once)
     const live = motes.filter((m) => !m.going);
     for (let i = 0; i < live.length - MOTES; i++) live[i].going = true;
@@ -419,7 +419,7 @@ export function createLicht() {
       for (let i = 0; i < rl.length - MAX_RIPPLES; i++) rl[i].going = true;
     }
   }
-  const CHORD = 0.22; // s: touches landing closer together than this share one mote (at most four or five a second)
+  const CHORD = 0.3; // s: touches landing closer together than this share one mote (at most three a second)
   let landAt = -Infinity;
   let clock = 0; // the scene's own real time (s)
   let breath = 0; // 0..1: how much the lights breathe now (it eases in and out, never stops at a step)
@@ -528,7 +528,7 @@ export function createLicht() {
       const m = motes.find((q) => q.slot === i);
       if (!m) return place(el, 0, 0, 1, 1, 0);
       const t = m.age / MOTE_LIFE;
-      const sc = 0.7 + 0.5 * t;
+      const sc = reducedNow ? 1 : 0.7 + 0.5 * t; // (with reduced motion it only fades in and out)
       place(el, m.x, m.y - el.hh, sc, sc, 0.9 * m.s * m.out * clamp(m.age / 0.3, 0, 1) * (1 - t) * (1 - t));
     });
     const reach = 40 * st.s; // over this height above the shore a light's streak is at full length

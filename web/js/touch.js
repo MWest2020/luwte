@@ -90,35 +90,58 @@ export function centre(points) {
   return { x: x / n, y: y / n };
 }
 
-/** CSS px a hand may tremble or drift and still be resting (the same room the carer corner gives a held finger). */
+/** CSS px a hand may tremble round the middle of where it is and still be resting (the room the carer corner gives too). */
 export const REST_RADIUS = 40;
+/** CSS px that middle may wander in a second and the hand still be resting (more: it is drawing, however slowly). */
+export const REST_DRIFT = 22;
 const PACE_SPAN = 0.25; // s: a hand's pace is how far it got in this time, not how far it travelled
+const MIDDLE_SPAN = 0.5; // s: the middle of where a hand is: the mean of where it was in this time
+const KEPT = 1.6; // s of the hand's way that are kept
 
 /**
- * A hand's rest and pace, once a frame (dt s): `hand.rest` is how long (s) it has stayed within REST_RADIUS of where it
- * settled (`hand.anchor`, the slowly moving middle of where it has been), `hand.pace` how fast (CSS px a second) it really goes: the straight distance it covered over the last quarter
- * second. A tremor goes back and forth and gets nowhere: it is a resting hand with no pace, so what waits for a still
- * hand (fish coming up, the dragonfly) comes to a trembling one too, and what flees a fast hand does not flee it.
+ * A hand's rest and pace, once a frame (dt s). `hand.anchor` is the middle of where it has been in the last half
+ * second; `hand.rest` how long (s) it has been resting: within REST_RADIUS of that middle, and the middle itself not
+ * wandering (it lies within REST_DRIFT of where it lay a good second ago); `hand.pace` how fast (CSS px a second) the
+ * hand really goes: the straight distance it covered over the last quarter second; `hand.was` where it was then.
+ * A tremor goes to and fro round one place and gets nowhere: it is a resting hand with no pace, wherever in its swing
+ * the finger landed, so what waits for a still hand (fish coming up, the dragonfly, Zand's hollow) comes to a
+ * trembling one too, and what flees a fast hand does not flee it. A hand that draws, however slowly, is not resting.
  */
 export function handPace(hand, dt) {
   hand.clock = (hand.clock || 0) + dt;
-  if (!hand.anchor || Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) > REST_RADIUS) {
-    hand.anchor = { x: hand.x, y: hand.y };
-    hand.rest = 0;
-  } else {
-    hand.rest = (hand.rest || 0) + dt;
-    // the place it rests at is the middle of where it has been (a finger that lands at the far end of a tremor's
-    // swing is resting all the same)
-    const k = Math.min(1, dt * 1.2); // slowly: a hand that draws, however slowly, leaves it behind
-    hand.anchor.x += (hand.x - hand.anchor.x) * k;
-    hand.anchor.y += (hand.y - hand.anchor.y) * k;
-  }
+  const now = hand.clock;
   const trail = hand.trail || (hand.trail = []);
-  trail.push({ t: hand.clock, x: hand.x, y: hand.y });
-  while (trail.length > 2 && hand.clock - trail[1].t >= PACE_SPAN) trail.shift();
-  const from = trail[0];
+  trail.push({ t: now, x: hand.x, y: hand.y });
+  while (trail.length > 2 && now - trail[1].t >= KEPT) trail.shift();
+  // the middle now, and the middle a good second ago (if the hand has been down that long)
+  let mx = 0;
+  let my = 0;
+  let mn = 0;
+  let ox = 0;
+  let oy = 0;
+  let on = 0;
+  let from = trail[trail.length - 1];
+  for (let k = trail.length - 1; k >= 0; k--) {
+    const q = trail[k];
+    const age = now - q.t;
+    if (age <= PACE_SPAN) from = q;
+    if (age <= MIDDLE_SPAN) {
+      mx += q.x;
+      my += q.y;
+      mn++;
+    } else if (age >= KEPT - MIDDLE_SPAN) {
+      ox += q.x;
+      oy += q.y;
+      on++;
+    }
+  }
+  hand.anchor = { x: mx / mn, y: my / mn };
+  const jumped = Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) > REST_RADIUS;
+  // (the wandering is judged once the hand has been down long enough for both middles to be whole)
+  const wandered = on > 0 && now >= KEPT && Math.hypot(hand.anchor.x - ox / on, hand.anchor.y - oy / on) > REST_DRIFT;
+  hand.rest = jumped || wandered ? 0 : (hand.rest || 0) + dt;
   hand.was = { x: from.x, y: from.y }; // where it was a quarter of a second ago (a fast hand has passed all between)
-  const span = hand.clock - from.t;
+  const span = now - from.t;
   hand.pace = span > 0.05 ? Math.hypot(hand.x - from.x, hand.y - from.y) / Math.max(span, PACE_SPAN) : 0;
   return hand;
 }

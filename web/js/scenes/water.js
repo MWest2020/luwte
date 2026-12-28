@@ -467,7 +467,9 @@ export function createWater() {
   function move(hand, dx, dy) {
     const far = Math.hypot(dx, dy);
     // a finger drawn onto a lily pad: the pad answers as it arrives (not again while it stays on it)
-    const on = padAt(hand.x, hand.y);
+    // (it has left a pad only when it is well off it: a finger trembling on a pad's edge does not keep arriving)
+    const still_ = hand.onPad && Math.hypot(hand.x - hand.onPad.x, hand.y - hand.onPad.y) <= hand.onPad.r * 1.35;
+    const on = still_ ? hand.onPad : padAt(hand.x, hand.y);
     if (on !== hand.onPad) {
       hand.onPad = on;
       if (on && padTouch(pond, hand.x, hand.y, faint ? 0.3 : 0.7)) padTouches++;

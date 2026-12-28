@@ -376,3 +376,44 @@ test('water: a switch press makes the lily pad nearest its place answer, and the
   expect(Math.max(...s.padsAt.map((q) => q.dip))).toBeGreaterThan(0.05);
   await page.waitForFunction(() => Math.max(...window.__luwte.state().scene_.rise) > 0.9, null, { timeout: 30000 });
 });
+
+// ---------- round 4: Zand under tapping and trembling hands ----------
+
+test('zand: taps on a stone draw its arcs one at a time and stop when its circles are done; dragged off the stone, the finger presses a bowl again', async ({ page }) => {
+  await open(page, { scene: 'zand', motion: 'normaal' });
+  const z = (await state(page)).zones[1]; // a zone lies round its stone
+  let most = 0;
+  for (let i = 0; i < 14; i++) {
+    await page.touchscreen.tap(z.x, z.y);
+    await page.waitForTimeout(250);
+    most = Math.max(most, (await scene(page)).arcs);
+  }
+  expect(most).toBe(1);
+  await page.waitForFunction(() => window.__luwte.state().scene_.arcs === 0, null, { timeout: 15000 });
+  // a finger that lands on the stone, is drawn off it and stays
+  await touch(page, 'touchStart', [[z.x, z.y]]);
+  await page.waitForTimeout(200);
+  for (let i = 1; i <= 8; i++) {
+    await touch(page, 'touchMove', [[z.x + i * 22, z.y + i * 14]]);
+    await page.waitForTimeout(30);
+  }
+  const before = (await scene(page)).presses;
+  await page.waitForTimeout(4500);
+  expect((await scene(page)).presses).toBeGreaterThan(before);
+  await touch(page, 'touchEnd', []);
+});
+
+test('zand: a trembling finger presses its bowl and draws no ragged grooves over it', async ({ page }) => {
+  await open(page, { scene: 'zand', motion: 'normaal' });
+  await touch(page, 'touchStart', [[640, 420]]);
+  await page.waitForTimeout(900);
+  const s0 = (await scene(page)).strokes;
+  for (let i = 0; i < 40; i++) {
+    await touch(page, 'touchMove', [[640 + (i % 2 ? 14 : -14), 420 + (i % 3) * 4]]);
+    await page.waitForTimeout(100);
+  }
+  const s = await scene(page);
+  expect(s.strokes - s0).toBeLessThanOrEqual(3); // (a move or two before the rule sees that it rests again)
+  expect(s.presses).toBeGreaterThanOrEqual(5);
+  await touch(page, 'touchEnd', []);
+});

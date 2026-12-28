@@ -100,7 +100,8 @@ function motion() {
   if (m.reduced) return m;
   // the gentle end: everything slows with the fade, and is still once it has ended
   if (sessionLevel(session, now()).phase === 'ended' && shown < 0.02) return { reduced: true, speed: 0 };
-  return { reduced: false, speed: m.speed * Math.max(0.1, shown) };
+  // (`fade`: how much of that is the session's end, for what must not crawl at the carer's Langzaam but must slow at the end)
+  return { reduced: false, speed: m.speed * Math.max(0.1, shown), fade: Math.max(0.1, shown) };
 }
 
 function applyLook() {
@@ -251,7 +252,7 @@ function letGo() {
 // the hand, and fades out slowly once the hand lifts; a switch press gets one at its zone. It is larger than a
 // fingertip, so it shows round the finger. Only opacity changes (the compositor's work): it is there with reduced
 // motion too, and much fainter after the session's end.
-const HALO = { finger: 190, palm: 300, max: 16, on: 380, near: 48 };
+const HALO = { finger: 190, palm: 300, max: 24, on: 380, near: 26 };
 const halos = []; // { el, hand (id or null), t (when it came), off (when it was let go), x, y }
 function haloSize(h, big) {
   const d = (big ? HALO.palm : HALO.finger) * Math.max(0.8, Math.min(1.3, Math.min(size.w, size.h) / 800));
@@ -283,8 +284,13 @@ function haloFor(x, y, big, id, strength = 1) {
   h.t = now();
   haloMove(h, x, y);
   if (!again) {
+    // on an element used before, somewhere else: the fade-in starts from nothing (also when that light was still
+    // fading: it is put out without a transition first, it never jumps lit to a new place)
+    h.el.style.transition = 'none';
     h.el.classList.remove('on');
-    void h.el.offsetWidth; // the fade-in starts from nothing on an element used before, somewhere else
+    void h.el.offsetWidth;
+    h.el.style.transition = '';
+    void h.el.offsetWidth;
   }
   h.el.style.setProperty('--halo', String(strength));
   h.el.classList.add('on');
@@ -329,7 +335,7 @@ function haloFollow(hand) {
   haloMove(h, hand.x, hand.y);
 }
 const haloOf = (hand) => halos.find((q) => q.hand === hand.id);
-const haloStrength = () => (ended() ? 0.35 : 1);
+const haloStrength = () => (ended() ? 0.55 : 1); // (under the dusk veil of the end it is fainter still)
 
 stage.addEventListener('pointerdown', (e) => handDown(e));
 
@@ -552,6 +558,7 @@ function switchMove(d) {
 
 let escAt = 0;
 let escTimer = 0;
+let escOpen = 0;
 const accepting = new Map(); // key code -> timer: a press counts once held for the carer's acceptance time
 /** Drop switch presses still waiting for their acceptance time (the ring they held moves on again). */
 function dropPresses() {
@@ -561,6 +568,7 @@ function dropPresses() {
 }
 window.addEventListener('blur', () => {
   clearTimeout(escTimer);
+  clearTimeout(escOpen);
   dropPresses();
 });
 window.addEventListener('keydown', (e) => {
@@ -574,9 +582,11 @@ window.addEventListener('keydown', (e) => {
     // the carer's way in from a keyboard: hold Escape for a second (never leaves full screen)
     e.preventDefault();
     if (!e.repeat) {
-      escAt = now();
+      escAt = e.timeStamp;
       clearTimeout(escTimer);
-      escTimer = setTimeout(openLock, holdMs());
+      clearTimeout(escOpen);
+      // (one breath before it opens, and the release judged by its own time: as the corner, for a stalled page)
+      escTimer = setTimeout(() => (escOpen = setTimeout(openLock, 40)), holdMs());
     }
     return;
   }
@@ -618,7 +628,10 @@ window.addEventListener('keydown', (e) => {
   );
 });
 window.addEventListener('keyup', (e) => {
-  if (e.key === 'Escape' && now() - escAt < holdMs()) clearTimeout(escTimer);
+  if (e.key === 'Escape' && e.timeStamp - escAt < holdMs()) {
+    clearTimeout(escTimer);
+    clearTimeout(escOpen);
+  }
   // let go before the acceptance time: not a press
   const t = accepting.get(e.code || e.key);
   if (t) {
@@ -671,6 +684,7 @@ for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type,
 const forget = () => {
   downs.clear(); // (a tablet that sleeps or switches apps may never say that a finger lifted)
   if (holding !== null) holdReset();
+  letGo(); // no hand stays down in the scene, no light stays on
 };
 window.addEventListener('blur', forget);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && forget());

@@ -15,8 +15,8 @@ export const LEAF_MAX = 130; // CSS px a second
 export const LEAF_IN = 1.2; // s a leaf takes to fade in, and out
 export const FLY_MAX = 150; // CSS px a second: slower than a real one, on purpose
 export const FLY_IN = 0.7; // opacity per second
-export const VISIT_GAP = 14; // s at least between two visits
-export const CALL_GAP = 4; // s, when a switch asked for it (a press is a switch user's only way to ask)
+export const VISIT_GAP = 10; // s at least between two visits
+export const CALL_GAP = 1.5; // s, when a switch asked for it (a press is a switch user's only way to ask)
 export const CALL = 1.6; // s a hand rests before the dragonfly comes to it
 export const FLUSH_SPEED = 480; // CSS px a second (real travel, touch.js handPace): a hand this fast, close by, sends it off
 export const FLUSH_REACH = 170; // CSS px
@@ -166,6 +166,7 @@ function come(air, x, y) {
   f.t = 0;
   f.visits++;
   f.target = { x, y };
+  f.home = { x, y }; // the place it comes for (a switch press there again keeps it; one elsewhere sends it over)
   // from the nearer side (it is there soon), a little above where it is going; over a wide field from above
   const left = x < air.w / 2;
   const side = Math.min(x, air.w - x);
@@ -183,13 +184,15 @@ function come(air, x, y) {
 export function callFly(air, x, y) {
   air.last = { x, y };
   const f = air.fly;
+  const here = f.home && Math.hypot(f.home.x - x, f.home.y - y) < 60; // the place it came for
   if (f.state === 'coming' || f.state === 'hover') f.target = { x, y }; // on its way: it goes to the new place
   else if (f.state === 'away' || f.state === 'leaving') air.called = true; // kept until it may come
-  else if (Math.hypot(f.x - x, f.y - y) > 330) {
-    // it sits somewhere else: it goes, and comes to the new place a few seconds later
+  else if (!here) {
+    // it sits at another place: it goes, and comes to the new one a moment later
     air.called = true;
     leave(air);
-  } else f.t = 0; // it sits here already: it stays its time again
+  } else f.t = 0; // it sits at this place already: it stays its time again
+  if (f.state === 'coming' || f.state === 'hover') f.home = { x, y };
 }
 
 /** Steer: ease the speed towards `want` px a second in the direction of (tx, ty), with a slow weave across the way. */
@@ -239,7 +242,10 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
   const resting = hands.filter((q) => (q.still ?? 0) > CALL).sort((a, b) => b.still - a.still)[0] || null;
   for (const q of hands) air.last = { x: q.x, y: q.y };
   const step = dt * sp;
-  const fsp = reduced ? 1 : Math.max(0.8, sp); // its flight slows less than the rest with Langzaam (it would take too long to arrive)
+  // its flight slows less than the rest with the carer's Langzaam (it would take too long to arrive), but with the
+  // session's end (motion.fade) it slows as everything does
+  const fade = motion.fade ?? 1;
+  const fsp = reduced ? 1 : Math.max(0.2, Math.max(0.8, sp / fade) * fade);
   // a fast hand close by: off it goes
   if (f.state !== 'away' && f.state !== 'leaving' && !reduced && hands.some((q) => (q.speed || 0) > FLUSH_SPEED && passed(q, f) < FLUSH_REACH)) leave(air);
   const tipOf = (id) => (id === null || id === undefined || !env.tip ? null : env.tip(id));
@@ -260,6 +266,7 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
         const id = env.perch ? env.perch(at.x, at.y) : null;
         const p = tipOf(id);
         if (p) {
+          f.home = { x: at.x, y: at.y };
           Object.assign(f, { state: 'perched', t: 0, perch: id, x: p.x, y: p.y, a: p.dir ?? -Math.PI / 2 + (p.a || 0), vx: 0, vy: 0, wing: 0, op: 0, stay: 7, visits: f.visits + 1 });
           f.since = 0;
         }
