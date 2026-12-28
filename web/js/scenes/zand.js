@@ -333,8 +333,9 @@ export function createZand() {
       // half wide, deep enough to stay readable when the light under the finger has gone
       const c = toCell(h.anchor.x, h.anchor.y);
       // it grows from a fingertip's dent to a bowl about two fingers wide, its sand in a soft raised rim round it
-      const r = (h.big ? 4 : 3) + (still ? 3 : h.pressed * 0.5);
-      T.dig(tray, c.x, c.y, r, (faint ? 0.005 : 0.02) * (still ? 3.5 : 1), 2.6);
+      // (deep enough that the damper sand under the raking shows: a shallow wide bowl alone has no slope to see)
+      const r = (h.big ? 4 : 3) + (still ? 2.5 : h.pressed * 0.38);
+      T.dig(tray, c.x, c.y, r, (faint ? 0.006 : 0.046) * (still ? 4 : 1), 2.4);
       moved = true;
       presses++;
     }

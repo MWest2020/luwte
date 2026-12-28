@@ -138,10 +138,10 @@ if (want('zand')) {
   // a finger draws its groove, the light under it going along; a touch that stays; three fingers
   const pg = await page(W, H, { scene: 'zand' }, 'zand');
   const three = (u) => [0, 1, 2].map((i) => [260 + u * 600 + (i === 1 ? 12 : 0), 520 + 30 * Math.sin(u * 6) + i * 80, 8]);
-  await film(pg, 'zand', 12, [
+  await film(pg, 'zand', 16, [
     [0.6, 3.6, line([200, 420], [760, 360])],
-    [4.6, 7.0, [[980, 420]]],
-    [7.4, 10.4, three],
+    [4.6, 10.6, [[1000, 400]]],
+    [11.4, 14.4, three],
   ]);
 }
 
