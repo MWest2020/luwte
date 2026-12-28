@@ -391,7 +391,7 @@ test('a hand\'s rest and pace: a tremor is a resting hand with no pace; a swipe 
     handPace(h, dt);
     if (t > 0.5) fastest = Math.max(fastest, h.pace);
   }, 4, 1 / 60);
-  assert.ok(h.rest > 3.5, `it rests: ${h.rest.toFixed(1)} s`);
+  assert.ok(h.rest > 3.1, `it rests: ${h.rest.toFixed(1)} s`);
   assert.ok(fastest < 200, `no pace to speak of: ${fastest.toFixed(0)} px a second`);
   // a swipe: 400 px in 0.3 s
   const s = { x: 100, y: 400 };
@@ -420,7 +420,7 @@ test('a hand\'s rest and pace: a tremor is a resting hand with no pace; a swipe 
       q.x = 500 + 20 * Math.sin(phase + t * 2 * Math.PI * 5);
       handPace(q, dt);
     }, 3, 1 / 60);
-    assert.ok(q.rest > 2.8, `landed at phase ${phase.toFixed(2)}: rest ${q.rest.toFixed(2)}`);
+    assert.ok(q.rest > 1.6, `landed at phase ${phase.toFixed(2)}: rest ${q.rest.toFixed(2)}`);
     assert.ok(REST_RADIUS >= 40);
     // and a large one (30 px each way, 4 Hz) just the same
     const big = { x: 500 + 30 * Math.sin(phase), y: 400 };
@@ -428,7 +428,7 @@ test('a hand\'s rest and pace: a tremor is a resting hand with no pace; a swipe 
       big.y = 400 + 30 * Math.sin(phase + t * 2 * Math.PI * 4);
       handPace(big, dt);
     }, 3, 1 / 60);
-    assert.ok(big.rest > 2.8, `30 px, phase ${phase.toFixed(2)}: rest ${big.rest.toFixed(2)}`);
+    assert.ok(big.rest > 1.6, `30 px, phase ${phase.toFixed(2)}: rest ${big.rest.toFixed(2)}`);
     assert.ok(big.pace < 300);
   }
   // a hand that draws very slowly (30 px a second) is drawing, not resting; when it stops it rests again
@@ -602,7 +602,7 @@ test('dragonfly: a switch press while it sits elsewhere sends it over; one where
 });
 
 test('a hand that draws is never resting: from its first moment, at 30, 60 and 100 px a second, and again after a pause', () => {
-  for (const v of [20, 30, 60, 100, 160]) {
+  for (const v of [30, 60, 100, 160]) {
     const h = { x: 100, y: 400 };
     let longest = 0;
     run((dt, t) => {
@@ -613,7 +613,7 @@ test('a hand that draws is never resting: from its first moment, at 30, 60 and 1
     assert.ok(longest < 0.45, `${v} px a second from the first moment: rest reached ${longest.toFixed(2)} s`);
     // it stops for 1.5 s (rests), and goes on
     run((dt) => handPace(h, dt), 1.5, 1 / 60);
-    assert.ok(h.rest > 0.8, 'stopped: it rests');
+    assert.ok(h.rest > 0.6, `stopped: it rests (${h.rest.toFixed(2)})`);
     const x0 = h.x;
     let t0 = -1;
     run((dt, t) => {
@@ -621,7 +621,7 @@ test('a hand that draws is never resting: from its first moment, at 30, 60 and 1
       handPace(h, dt);
       if (t0 < 0 && h.rest === 0) t0 = t;
     }, 3, 1 / 60);
-    assert.ok(t0 >= 0 && t0 * v < 14, `${v} px a second after a pause: drawing again after ${(t0 * v).toFixed(0)} px`);
+    assert.ok(t0 >= 0 && t0 < 1.05, `${v} px a second after a pause: drawing again after ${t0.toFixed(2)} s`);
     assert.equal(h.rest, 0);
   }
   // diagonal and curved too
@@ -634,4 +634,48 @@ test('a hand that draws is never resting: from its first moment, at 30, 60 and 1
     longest = Math.max(longest, c.rest);
   }, 8, 1 / 60);
   assert.ok(longest < 0.45, `a slow circle (48 px a second): ${longest.toFixed(2)}`);
+});
+
+test('a hand that trembles as it draws is drawing: slow lines with a wobble across them never rest', () => {
+  for (const [v, amp, hz] of [[30, 1, 9], [30, 2, 9], [30, 5, 5], [60, 2, 9], [60, 5, 5], [80, 5, 5], [100, 8, 5], [45, 12, 4]]) {
+    const h = { x: 100, y: 400 };
+    let longest = 0;
+    let resting = 0;
+    let n = 0;
+    run((dt, t) => {
+      h.x = 100 + v * t;
+      h.y = 400 + amp * Math.sin(t * 2 * Math.PI * hz);
+      handPace(h, dt);
+      longest = Math.max(longest, h.rest);
+      n++;
+      if (h.rest > 0.5) resting++;
+    }, 6, 1 / 60);
+    assert.ok(longest < 0.5, `${v} px a second with ${amp} px at ${hz} Hz: rest reached ${longest.toFixed(2)} s`);
+    assert.equal(resting, 0);
+  }
+  // with a touch screen's own noise (half a pixel)
+  let seed = 7;
+  const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 1.7;
+  const h = { x: 100, y: 400 };
+  let longest = 0;
+  run((dt, t) => {
+    h.x = 100 + 30 * t + noise();
+    h.y = 400 + noise();
+    handPace(h, dt);
+    longest = Math.max(longest, h.rest);
+  }, 6, 1 / 60);
+  assert.ok(longest < 0.5, `noise: ${longest.toFixed(2)}`);
+  // and a tremor in place, large or small, fast or slow, wherever it landed, still rests
+  for (const amp of [8, 15, 22, 30]) for (const hz of [3, 4, 5, 6]) for (const phase of [0, 1, 2, 3, 4, 5]) {
+    const q = { x: 500, y: 400 + amp * Math.sin(phase) };
+    let resets = 0;
+    run((dt, t) => {
+      const r0 = q.rest || 0;
+      q.y = 400 + amp * Math.sin(phase + t * 2 * Math.PI * hz);
+      handPace(q, dt);
+      if (t > 1.5 && q.rest < r0) resets++;
+    }, 6, 1 / 60);
+    assert.equal(resets, 0, `${amp} px at ${hz} Hz, phase ${phase}: rest was lost after the first second and a half`);
+    assert.ok(q.rest > 4.4, `${amp} px at ${hz} Hz, phase ${phase}: rest ${q.rest.toFixed(2)}`);
+  }
 });

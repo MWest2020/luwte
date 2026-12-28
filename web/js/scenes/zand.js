@@ -225,15 +225,15 @@ export function createZand() {
     if (hand.onStone && stoneAt(hand.x, hand.y) < 0) hand.onStone = false; // off the stone: it is on the sand now
     // The pen: where this hand's line was last drawn to. A line is always drawn on from there, so whatever is held
     // back below leaves no gap when the hand goes on.
-    if (!hand.pen) hand.pen = { x: hand.x - dx, y: hand.y - dy };
+    const prev = { x: hand.x - dx, y: hand.y - dy };
+    // (the hand's middle jumped without a move: fingers joined it or left it, it became a palm: no line across that)
+    if (!hand.pen || Math.hypot(hand.pen.x - prev.x, hand.pen.y - prev.y) > 56) hand.pen = prev;
     // a touch that has not yet got anywhere (a tap, the first swing of a tremor) draws nothing yet
     if (!hand.setOff && Math.hypot(hand.x - hand.pen.x, hand.y - hand.pen.y) < 16) return null;
     hand.setOff = true;
-    // a hand that rests (and trembles) presses its bowl (press): it draws no groove until it sets off again
-    if ((hand.rest || 0) > 0.5 && hand.anchor && Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) < 30) {
-      hand.pen = { x: hand.anchor.x, y: hand.anchor.y }; // (and then from the middle of its bowl)
-      return null;
-    }
+    // a hand that rests (and trembles) presses its bowl (press): it draws no groove until it sets off again, and
+    // then from where its line was last drawn to
+    if ((hand.rest || 0) > 0.6) return null;
     const a = toCell(hand.pen.x, hand.pen.y);
     hand.pen = { x: hand.x, y: hand.y };
     const b = toCell(hand.x, hand.y);
@@ -268,11 +268,11 @@ export function createZand() {
   }
 
   /** One finger's groove from cell a to cell b: a round brush every `g.step` cells, the sand pushed to its banks. */
-  function grooveLine(a, b, g) {
+  function grooveLine(a, b, g, soft = 1) {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / g.step));
-    const depth = g.depth * (faint ? FAINT : 1);
+    const depth = g.depth * (faint ? FAINT : 1) * soft;
     for (let i = 1; i <= n; i++) T.dig(tray, a.x + (dx * i) / n, a.y + (dy * i) / n, g.r, depth, g.rim, dx, dy);
   }
 
@@ -291,9 +291,8 @@ export function createZand() {
       strokes++;
       return null;
     }
-    // one arc at a time round a stone, and each circle is drawn at most twice over: after that the stone's circles are
-    // done and a touch or a press gets the note and the light only (pressing on never digs a trench)
-    if (arcs.some((arc) => arc.k === k) || (nextArc.get(k) || 0) >= 4 * ringsOf(so)) return { note: 2 + (k % 3), vol: 0.3 };
+    // one arc at a time round a stone (a touch or a press while one is drawn gets the note and the light)
+    if (arcs.some((arc) => arc.k === k)) return { note: 2 + (k % 3), vol: 0.3 };
     // press j: the j-th half circle; two halves make a ring, the rings step outwards and stay inside the stone's zone
     const j = nextArc.get(k) || 0;
     nextArc.set(k, j + 1);
@@ -301,7 +300,10 @@ export function createZand() {
     const rings = ringsOf(so);
     const r = inner + RIDGE * (0.5 + (Math.floor(j / 2) % rings));
     const a0 = -Math.PI / 2 + (j % 2) * Math.PI;
-    const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, tool, dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
+    // each time round all of a stone's circles the arcs are drawn more lightly (a quarter, a ninth ...): the sand
+    // keeps answering however often a stone is touched or pressed, and no circle is ever dug into a trench
+    const pass = Math.floor(j / (2 * rings));
+    const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, tool, soft: 1 / ((1 + pass) * (1 + pass)), dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
     arcs.push(arc);
     strokes++;
     if (motion.reduced) stepArc(arc, 1);
@@ -316,8 +318,9 @@ export function createZand() {
       const a = arc.a0 + ((arc.a1 - arc.a0) * arc.j) / ARC_STEPS;
       const p = st.to(so.x + Math.cos(a) * arc.r, so.y + Math.sin(a) * arc.r);
       const c = toCell(p.x, p.y);
-      if (arc.tool === 'hark') T.rake(tray, c.x, c.y, -Math.sin(a), Math.cos(a)); // the tines across the arc
-      else if (arc.last) grooveLine(arc.last, c, FINGER); // one groove, as a finger draws it
+      if (arc.tool === 'hark' && arc.soft === 1) T.rake(tray, c.x, c.y, -Math.sin(a), Math.cos(a)); // the tines across the arc
+      else if (arc.tool === 'hark') T.dig(tray, c.x, c.y, 1.1, 0.03 * arc.soft, 1.1, -Math.sin(a), Math.cos(a));
+      else if (arc.last) grooveLine(arc.last, c, FINGER, arc.soft); // one groove, as a finger draws it
       arc.last = c;
       arc.j++;
     }
@@ -337,7 +340,7 @@ export function createZand() {
     for (const h of hands) {
       handPace(h, dt);
       if (h.onStone || stoneAt(h.anchor.x, h.anchor.y) >= 0) continue; // (a finger on a stone presses no sand)
-      if (h.rest < 0.5 || h.rest < (h.pressRest || 0)) {
+      if (h.rest < 0.7 || h.rest < (h.pressRest || 0)) {
         // it moved on (or came to rest again somewhere else): a new hollow may grow there
         h.pressed = 0;
         h.pressAt = 0;

@@ -17,16 +17,19 @@ APK."
   *Stil* too. After the session's end it is at about half its strength (under the dusk of the end). Warm on Licht and Wind, cool on Water; on
   light sand a lighter middle inside a soft shade (a pool of light alone does not show on sand); stronger with high
   contrast.
-- **A resting hand may tremble** (`web/js/touch.js` `handPace`). A hand rests while it stays within 40 px of the
-  middle of where it has been in the last half second (the room the corner gives a held finger too) and is not
-  drawing. Drawing is going one way: in the last half second the hand got somewhere (8 px or more) and nearly all of
-  its way led there; a tremor comes back. So a hand that draws is not resting from its first moment, down to 16 px a
-  second (slower than that counts as resting), and a tremor of 30 px each way rests as a still finger does, wherever
-  in its swing it landed. What flees a fast hand looks at how far the hand really got in a quarter of a second, not
-  at how far it travelled, and counts all of the way it passed. What a moving hand leaves along its way (Water's
-  rings, Licht's motes, Wind's gusts) comes when the hand has got that far from the last one, not after that much
-  path; a resting hand strokes the grass only lightly. So a trembling hand gets no shower of rings, no stream of
-  motes and no storm in the grass, and the fish and the dragonfly come to it.
+- **A resting hand may tremble, and a drawing hand too** (`web/js/touch.js` `handPace`). A hand rests while it stays
+  within 40 px of the middle of where it has been in the last half second (the room the corner gives a held finger
+  too) and that middle does not move on. Drawing or trembling is told by the middle, not by the finger: of the hand's
+  last second, the middle of the newer half against the middle of the older half. A tremor's middle stays where it
+  is, wherever in its swing the finger landed (measured: 8 to 30 px each way at 3 to 6 Hz all rest, after at most a
+  second and a half of settling for the largest and slowest); a hand that draws moves its middle on, also slowly (24 px
+  a second and more; slower than that counts as resting) and also when it trembles as it draws (measured: lines at
+  30 to 100 px a second with 1 to 12 px of wobble never rest). What flees a fast hand looks at how far the hand
+  really got in a quarter of a second, not at how far it travelled, and counts all of the way it passed. What a
+  moving hand leaves along its way (Water's rings, Licht's motes, Wind's gusts) comes when the hand has got that far
+  from the last one, not after that much path; a resting hand strokes the grass only lightly. So a hand trembling in
+  place gets no shower of rings, no stream of motes and no storm in the grass, and the fish and the dragonfly come to
+  it. Not told apart: scribbling in small fast circles (under about 30 px across) counts as trembling in place.
 - **The default pace** (Beweging *Langzaam*, Drukte *Weinig*) is what the films show. Measured in the models at
   that pace by the second reviewer (rounds 3 and 4): the first fish is up beside a hand resting in the middle of the
   pond after 4 s (median; nine in ten within 7 to 9 s), anywhere on the screen including the banks after 9 s (nine in
@@ -75,13 +78,16 @@ APK."
 - **Zand**: the light under the finger goes along with the groove. A finger that stays presses its hollow slowly
   deeper and wider, to a bowl about two fingers wide with its sand in a soft rim round it (ten small presses over
   about four seconds, longer with Beweging *Langzaam*, then it is done; with *Stil* one firmer press), where the hand
-  settled. A line starts once the finger has got 16 px from where it landed (a tap, or the first swing of a tremor,
-  draws nothing) and is then drawn from where it landed; while the hand rests no groove is drawn, and when it goes on
-  the line goes on from the bowl: a slow line has no gap (`tests/e2e/v3.spec.mjs`). A tremor of up to about 22 px each
-  way leaves one bowl; a larger one still scratches a short groove before it counts as resting. A touch on a stone
-  (where no sand can be pressed) draws one slow arc round that stone, as a switch press does: one arc at a time, each
-  touch or press the next, every circle at most twice over; then the stone's circles are done and it answers with its
-  note and its light only (tapping or pressing on does not dig a trench).
+  settled. A line starts once the finger has got 16 px from where it landed (a tap draws nothing) and is then drawn
+  from where it landed; while the hand rests no groove is drawn, and when it goes on the line goes on from where it
+  was last drawn to. So a slow line has no gap, from its first moment, after a pause, and from a hand that trembles as
+  it draws (`tests/e2e/v3.spec.mjs`, fingers and Hark); what a slow start or a pause costs is that the line appears a
+  moment later (up to 0.7 s at 30 px a second). A hand trembling in place leaves its bowl; in its first second, before
+  it counts as resting, a large tremor also scratches a short groove there. When fingers join or leave a hand (its
+  middle jumps) no line is drawn across the jump. A touch on a stone (where no sand can be pressed) draws one slow arc
+  round that stone, as a switch press does: one arc at a time, each touch or press the next; each time round all of a
+  stone's circles the arcs are drawn more lightly (a quarter, a ninth, ...), so the sand keeps answering however
+  often a stone is touched or pressed and no circle is dug into a trench.
 - **Reduced motion** (the device's setting or Beweging *Stil*) and the session's end: none of the above travels. A
   touched pad only catches the light; the fish, the reeds, the clouds and the grass stand still; no leaves (those in
   the air fade out where they are); the dragonfly does not fly but slowly appears, sitting, beside a hand that rests,

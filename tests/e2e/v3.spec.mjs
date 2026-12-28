@@ -420,8 +420,8 @@ test('zand: a trembling finger presses its bowl and draws no ragged grooves over
 
 // ---------- round 5: a slow line is a whole line ----------
 
-for (const tool of ['vingers', 'hark']) {
-  test(`zand (${tool}): a line drawn slowly has no gap, from its first moment and after a pause`, async ({ page }) => {
+for (const [tool, wobble] of [['vingers', 0], ['hark', 0], ['vingers', 5], ['hark', 4]]) {
+  test(`zand (${tool}${wobble ? `, a hand that trembles ${wobble} px as it draws` : ''}): a line drawn slowly has no gap, from its first moment and after a pause`, async ({ page }) => {
     await open(page, { scene: 'zand', motion: 'normaal', zandTool: tool });
     // the sand's surface along the line's way, read from the picture: a drawn stretch differs from the raked start
     const row = () =>
@@ -438,7 +438,7 @@ for (const tool of ['vingers', 'hark']) {
         return out;
       });
     const before = await row();
-    const at = (x) => [[x, 300]];
+    const at = (x) => [[x, 300 + wobble * Math.sin((Date.now() / 1000) * 2 * Math.PI * 5)]];
     // 60 px a second for 3.5 s, a pause of 1.5 s, and on for 2.5 s (the page's own clock paces it)
     await touch(page, 'touchStart', at(300));
     const t0 = Date.now();

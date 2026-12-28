@@ -287,7 +287,7 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
   } else if (f.state === 'hover') {
     f.wing = 1;
     f.op = Math.min(1, f.op + FLY_IN * dt);
-    if (resting) f.target = { x: resting.x, y: resting.y };
+    if (resting) f.target = f.home = { x: resting.x, y: resting.y };
     const hx = clamp(f.target.x + f.side * 70 + Math.sin(f.t * 0.9) * 14, 30, air.w - 30);
     const hy = clamp(f.target.y - 90 + Math.sin(f.t * 1.3) * 9, 30, air.h - 30);
     steer(f, hx, hy, Math.min(60, Math.hypot(hx - f.x, hy - f.y) * 1.6) * fsp, dt);
