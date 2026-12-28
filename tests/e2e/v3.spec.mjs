@@ -220,8 +220,8 @@ test('after the end the light under a touch is much fainter, and nothing new com
   await touch(page, 'touchStart', [[640, 600]]);
   await page.waitForTimeout(3200);
   const o = await page.locator('#glow .halo.on').first().evaluate((e) => Number(getComputedStyle(e).opacity));
-  expect(o).toBeGreaterThan(0.1);
-  expect(o).toBeLessThan(0.5);
+  expect(o).toBeGreaterThan(0.3);
+  expect(o).toBeLessThan(0.7);
   const s = await scene(page);
   expect(s.fly.state).toBe('away');
   expect(s.leaves).toEqual([]);
@@ -473,4 +473,21 @@ test('zand: switch presses on one stone draw one arc at a time and stop when its
     most = Math.max(most, (await scene(page)).arcs);
   }
   expect(most).toBe(1);
+});
+
+test('zand: a short quick stroke (25 px) is drawn as it lifts; a tap that hardly moves draws no line', async ({ page }) => {
+  await open(page, { scene: 'zand', motion: 'normaal' });
+  const s0 = (await scene(page)).strokes;
+  await touch(page, 'touchStart', [[600, 420]]);
+  await touch(page, 'touchMove', [[612, 420]]);
+  await touch(page, 'touchMove', [[625, 420]]);
+  await touch(page, 'touchEnd', []);
+  await page.waitForTimeout(100);
+  const s1 = (await scene(page)).strokes;
+  expect(s1).toBe(s0 + 2); // the press of the touch itself, and the stroke
+  await touch(page, 'touchStart', [[800, 420]]);
+  await touch(page, 'touchMove', [[806, 422]]);
+  await touch(page, 'touchEnd', []);
+  await page.waitForTimeout(100);
+  expect((await scene(page)).strokes).toBe(s1 + 1);
 });

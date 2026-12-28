@@ -392,7 +392,6 @@ function handDown(e) {
     pointerHand.set(e.pointerId, h.id);
     for (const [k, v] of Object.entries(back.hand)) if (!(k in h)) h[k] = v;
     scene.resume?.(h);
-    scene.shifted?.(h); // (it came back a little beside where it lifted)
     haloFor(h.x, h.y, h.big, h.id, haloStrength());
     h.bounced = true; // its own lift starts no new window: steady tapping always answers
     schedule();

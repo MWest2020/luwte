@@ -404,14 +404,29 @@ export function createZand() {
     resize,
     down,
     move,
-    up: () => null,
+    /** A short quick stroke that was lifted before its line had started (under 45 px) is drawn now, whole. */
+    up: (hand) => {
+      if (!hand.setOff && hand.pen && !hand.onStone && Math.hypot(hand.x - hand.pen.x, hand.y - hand.pen.y) >= 16 && (hand.rest || 0) < 0.3) {
+        const a = toCell(hand.pen.x, hand.pen.y);
+        const b = toCell(hand.x, hand.y);
+        if (tool === 'hark') rakeLine(a, b);
+        else grooveLine(a, b, hand.big ? PALM_GROOVE : FINGER);
+        moved = true;
+        strokes++;
+      }
+      return null;
+    },
     act,
     step,
     draw,
     zones: () => zones,
     quiet: (v) => (faint = !!v),
     /** The hand's middle moved without a move of its own: its line goes on from where the hand is now. */
-    shifted: (hand) => (hand.pen = null),
+    shifted: (hand) => {
+      hand.pen = null;
+      hand.trail = null; // (and its rest is judged anew from there: the jump is not the hand moving off)
+      hand.anchor = null;
+    },
     /** The carer's settings that change how the sand answers, not what it looks like (no new sand). */
     configure: (c) => (tool = c.zandTool === 'hark' ? 'hark' : 'vingers'),
     state: () => ({ presses, cols: tray.cols, rows: tray.rows, arcs: arcs.length, strokes, lines, tool, sum: T.totals(tray).sand }),

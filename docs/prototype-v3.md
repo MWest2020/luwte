@@ -25,8 +25,9 @@ APK."
   second and a half of settling for the largest and slowest, at 30 to 120 frames a second and with uneven frames); a
   hand that draws moves its middle on, also slowly and also when it trembles as it draws (measured: lines at 24 to
   160 px a second with 1 to 12 px of wobble never rest). A very slow line is caught by its creep (the middle of its
-  last 1.3 s creeping 10 px ends a rest): from about 18 px a second a line is drawn whole, with a short wait and
-  perhaps one small bowl at its start; slower than about 16 px a second a hand counts as resting most of the time. What flees a fast hand looks at how far the hand
+  last 1.3 s creeping 10 px ends a rest): from about 18 px a second a line is drawn whole, with a wait of about a second and
+  perhaps a small bowl at its start; slower than that the hand rests part of the time (a fifth of it at 14 px a
+  second, two fifths at 10) and its line gets bowls along it. What flees a fast hand looks at how far the hand
   really got in a quarter of a second, not at how far it travelled, and counts all of the way it passed. What a
   moving hand leaves along its way (Water's rings, Licht's motes, Wind's gusts) comes when the hand has got that far
   from the last one, not after that much path; a resting hand strokes the grass only lightly. So a hand trembling in
@@ -85,9 +86,11 @@ APK."
   from where it landed; while the hand rests no groove is drawn, and when it goes on the line goes on from where it
   was last drawn to. So a slow line has no gap, from its first moment, after a pause, and from a hand that trembles as
   it draws (`tests/e2e/v3.spec.mjs`, fingers and Hark); what a slow start or a pause costs is that the line appears a
-  moment later. A line starts when the finger is 45 px from where it landed, or when the middle of where it has been
-  has moved 14 px from there (a slow start): a hand trembling in place leaves its bowl, and a large tremor that
-  landed at the end of its swing may scratch a short groove there in its first second. When fingers join or leave a
+  moment later (after a pause 0.65 s at 50 px a second, 0.9 s at 30, 1.2 s at 18). A line starts when the finger is
+  45 px from where it landed, or when the middle of where it has been has moved 14 px from there (a slow start); a
+  short quick stroke lifted before that is drawn whole as it lifts. A hand trembling in place leaves its bowl; a
+  tremor of 8 to 10 px each way draws nothing else, a larger one (12 px and more) may still scratch grooves there in
+  its first second, before it counts as resting. When fingers join or leave a
   hand, or it becomes a palm (its middle jumps), the line goes on from where the hand then is: no stroke across the
   jump. With Hark a hand that trembles as it draws leaves a scuffed band rather than four clean furrows (the rake
   turns with every small move, as it did in v1). A touch on a stone (where no sand can be pressed) draws one slow arc
