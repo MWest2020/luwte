@@ -154,3 +154,59 @@ The first-run chooser (for the carer, with words) still has a picture under the 
 (844x390, 600x960); the player's chooser does not. A keyboard
 or switch box that sends Escape by itself opens the carer screen after the hold's time (Escape cannot be a switch
 key).
+
+## Checks
+
+- Unit tests (`npm test`): 80. New in `tests/unit/air.test.mjs`: the leaves and the dragonfly (caps, fades, the
+  visit's steps, a resting hand, a fast hand, switch calls, reduced motion, after the end), the breeze, the pads, the
+  fish (coming up, slipping away, keeping apart, the default pace), the reeds, and `handPace`: tremors in place of 8
+  to 30 px at 3 to 6 Hz at 30 to 120 frames a second and with uneven frames, lines at 18 to 160 px a second smooth,
+  with a wobble and with noise, from the first moment and after a pause.
+- Playwright e2e (`LUWTE_PORT=8094 npx playwright test`): 163, all green on the agent host. New in
+  `tests/e2e/v3.spec.mjs`: the light under a touch in every scene and with *Stil*, the shortest tap, steady tapping,
+  a switch press; pads, fish, reeds; breeze, clouds, leaves, the dragonfly (hand, fast hand, switch, *Stil*); motes
+  and the ring; Zand's bowl, stones, slow lines without a gap (fingers and Hark, smooth and trembling), a short quick
+  stroke; nothing of one scene over the next; after the end. In `carer.spec.mjs` and `v3.spec.mjs`: the one-second
+  hold, what the corner refuses (a palm, a contact that grows, a second finger, a hand that lands or slides beside
+  it, a hand on the chooser, a finger that wanders), the three-second setting and its words.
+- Films and GIFs at the settings a new device has: `tools/shoot-v3.mjs` (the browser's own video, real time),
+  `tools/gifs-v3.sh` (in `~/.local/state/experiments/luwte-v3/final/` on the agent host, with the sheets the
+  reviewers saw; the earlier rounds beside it).
+
+## Scores and numbers
+
+**Reviews.** Seven rounds on 28 and 29 Dec: agy (Gemini, read-only, from the code and the films' frames) and a fresh
+Opus reviewer each round (a Claude reviewer who had not seen the earlier rounds; it also drove the running app and
+ran the models in node). Scores are calm / responsiveness / beauty / accessibility out of 10. The aim is 8 from both;
+it is a goal, not a gate.
+
+| Round | Water agy | Water Opus | Zand agy | Zand Opus | Licht agy | Licht Opus | Wind agy | Wind Opus | Main changes after it |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7/8/8/6 | 8/7/7/6 | 9/5/7/5 | 9/6/8/6 | 8/7/8/6 | 8/7/8/7 | 7/7/8/6 | 7/7/7/5 | Reeds or the dragonfly stayed over the next scene; the corner opened for a growing palm, two fingers, a sliding hand, a hand on the chooser; a quick tap got almost no light; a 3 s hold setting; held pads, fish apart, switch answers in Water; leaves kept their tone |
+| 2 | 8/8/8/7 | 7/8/7/7 | 9/6/7/7 | 9/6/8/7 | 7/8/8/7 | 8/8/8/7 | 8/8/8/7 | 7/7/8/6 | One rule for a trembling hand (rings, motes, gusts by how far the hand got); the default pace; no touch without its light; Zand's bowl and stones; a cancelled touch opens nothing |
+| 3 | 8/8/8/8 | 8/8/7/7 | 8/7/7/6 | 7/7/7/6 | 8/8/8/7 | 8/8/8/7 | 7/7/8/7 | 8/7/8/6 | A light taken over never jumps; Zand: no grooves from a resting hand, arcs one at a time; rest by the middle of where a hand has been; the dragonfly and switches; Licht's moon out of the corner |
+| 4 | 8/8/8/8 | 8/8/7/7 | 8/6/7/7 | 7/5/6/5 | 8/8/8/8 | 8/8/8/7 | 8/6/8/7 | 8/7/8/6 | Round 3's rest rule made a slow line count as resting for its first 1.6 s (a hole in Zand's line): drawing told from trembling anew; Zand draws on from its pen |
+| 5 | 8/8/8/8 | 8/8/7/7 | 8/7/7/7 | 7/4/6/4 | 8/8/8/8 | 8/8/8/7 | 8/8/8/8 | 8/7/8/6 | Round 4's rule took a hand that trembles as it draws for a resting one (ribs instead of a line): told by the hand's middle moving on; no stroke across a jump; arcs never capped |
+| 6 | 8/8/8/8 | 8/8/7/7 | 8/7/7/7 | 7/6/7/6 | 8/8/8/8 | 8/8/8/7 | 8/8/8/8 | 8/8/8/7 | Very slow lines (creep); a large slow tremor at any frame rate; the pen reset from the play screen; arcs that stay visible |
+| 7 (agy only) | 8/8/8/8 | | 8/7/7/7 | | 8/8/8/8 | | 8/8/8/8 | | A short quick stroke is drawn as it lifts; a bounce keeps the line whole (not reviewed again) |
+
+Where it stands: agy has Water, Licht and Wind at 8 on every score since round 5 and Zand at 8/7/7/7. The Opus
+reviewers stayed at 7 for Water's beauty and accessibility (flat pads, dim fish, low contrast of the fish),
+Licht's and Wind's accessibility (small faint motes and rings; thin leaves, the wait for the dragonfly), and Zand
+(7/6/7/6 in round 6: lines slower than about 18 px a second, a tremor's scratches before it counts as resting, Hark
+with a trembling hand). No reviewer found a HIGH bug in the last two rounds; the round-6 MEDIUM findings were fixed
+after it and those fixes were seen by agy only. The last Opus verdict on handing it to Mark: "yes, with caveats"
+(Zand for a very slow or trembling hand; palm sizes and the corner need a real tablet).
+
+**What a real tablet has to show** (nothing here was run on one): a palm's size as the tablet reports it and a
+carer's flat thumb on the corner; whether one second is right; frames per second.
+
+**Frames per second.** `tools/luwte-fps.py` at 4x CPU slowing could not give a usable number: the agent host was
+shared with other agents' builds all evening (load average 12 to 35 on four cores). At load 12 to 18 the calibrated
+run gave Water 14 to 21 frames a second on the tablet profile for v3 and 20 to 24 for `main` measured minutes later
+(v2 measured 48 to 50 on a quieter host): the host starved both. What the run does show is the script's own work per
+frame, which is what v3 adds: 1.0 to 2.3 ms on average in every moment of every scene (Wind's sweep 4.4 ms), of the
+16.7 ms a frame has, with what moves by itself measured too (idle: Water 1.4, Licht 1.1, Wind 1.6 ms). v3 adds
+compositor layers (ten reed sprites, a shade and a sheen per pad, a second picture per fish, the lights under
+touches); whether a cheap tablet's GPU carries them at 58 to 60 frames a second is not shown. To do on a quiet host
+or the tablet itself: `uv run --with playwright python tools/luwte-fps.py --calibrate`.
