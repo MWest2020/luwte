@@ -211,8 +211,6 @@ export function createZand() {
     const k = stoneAt(hand.x, hand.y);
     if (k >= 0) {
       hand.onStone = true;
-      // one arc at a time round a stone, and when its circles are drawn they are done (tapping on does not dig a trench)
-      if (arcs.some((arc) => arc.k === k) || (nextArc.get(k) || 0) >= 2 * ringsOf(stones[k])) return { note: 2 + (k % 3), vol: 0.3 };
       return act(k, motionNow);
     }
     const c = toCell(hand.x, hand.y);
@@ -225,9 +223,19 @@ export function createZand() {
 
   function move(hand, dx, dy) {
     if (hand.onStone && stoneAt(hand.x, hand.y) < 0) hand.onStone = false; // off the stone: it is on the sand now
+    // The pen: where this hand's line was last drawn to. A line is always drawn on from there, so whatever is held
+    // back below leaves no gap when the hand goes on.
+    if (!hand.pen) hand.pen = { x: hand.x - dx, y: hand.y - dy };
+    // a touch that has not yet got anywhere (a tap, the first swing of a tremor) draws nothing yet
+    if (!hand.setOff && Math.hypot(hand.x - hand.pen.x, hand.y - hand.pen.y) < 16) return null;
+    hand.setOff = true;
     // a hand that rests (and trembles) presses its bowl (press): it draws no groove until it sets off again
-    if ((hand.rest || 0) > 0.5 && hand.anchor && Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) < 30) return null;
-    const a = toCell(hand.x - dx, hand.y - dy);
+    if ((hand.rest || 0) > 0.5 && hand.anchor && Math.hypot(hand.x - hand.anchor.x, hand.y - hand.anchor.y) < 30) {
+      hand.pen = { x: hand.anchor.x, y: hand.anchor.y }; // (and then from the middle of its bowl)
+      return null;
+    }
+    const a = toCell(hand.pen.x, hand.pen.y);
+    hand.pen = { x: hand.x, y: hand.y };
     const b = toCell(hand.x, hand.y);
     if (tool === 'hark') rakeLine(a, b);
     else {
@@ -283,6 +291,9 @@ export function createZand() {
       strokes++;
       return null;
     }
+    // one arc at a time round a stone, and each circle is drawn at most twice over: after that the stone's circles are
+    // done and a touch or a press gets the note and the light only (pressing on never digs a trench)
+    if (arcs.some((arc) => arc.k === k) || (nextArc.get(k) || 0) >= 4 * ringsOf(so)) return { note: 2 + (k % 3), vol: 0.3 };
     // press j: the j-th half circle; two halves make a ring, the rings step outwards and stay inside the stone's zone
     const j = nextArc.get(k) || 0;
     nextArc.set(k, j + 1);
@@ -325,7 +336,7 @@ export function createZand() {
     const every = PRESS_EVERY / Math.max(0.4, motion?.speed || 1);
     for (const h of hands) {
       handPace(h, dt);
-      if (h.onStone) continue; // (a finger on a stone presses no sand)
+      if (h.onStone || stoneAt(h.anchor.x, h.anchor.y) >= 0) continue; // (a finger on a stone presses no sand)
       if (h.rest < 0.5 || h.rest < (h.pressRest || 0)) {
         // it moved on (or came to rest again somewhere else): a new hollow may grow there
         h.pressed = 0;

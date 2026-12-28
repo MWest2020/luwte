@@ -628,7 +628,7 @@ window.addEventListener('keydown', (e) => {
   );
 });
 window.addEventListener('keyup', (e) => {
-  if (e.key === 'Escape' && e.timeStamp - escAt < holdMs()) {
+  if ((e.key === 'Escape' || e.code === 'Escape') && e.timeStamp - escAt < holdMs()) {
     clearTimeout(escTimer);
     clearTimeout(escOpen);
   }

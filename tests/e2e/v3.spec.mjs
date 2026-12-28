@@ -417,3 +417,60 @@ test('zand: a trembling finger presses its bowl and draws no ragged grooves over
   expect(s.presses).toBeGreaterThanOrEqual(5);
   await touch(page, 'touchEnd', []);
 });
+
+// ---------- round 5: a slow line is a whole line ----------
+
+for (const tool of ['vingers', 'hark']) {
+  test(`zand (${tool}): a line drawn slowly has no gap, from its first moment and after a pause`, async ({ page }) => {
+    await open(page, { scene: 'zand', motion: 'normaal', zandTool: tool });
+    // the sand's surface along the line's way, read from the picture: a drawn stretch differs from the raked start
+    const row = () =>
+      page.evaluate(() => {
+        const c = document.querySelector('#fx');
+        const y = Math.round((300 / innerHeight) * c.height);
+        const d = c.getContext('2d').getImageData(0, y - 2, c.width, 5).data;
+        const out = [];
+        for (let x = 0; x < c.width; x++) {
+          let v = 0;
+          for (let r = 0; r < 5; r++) v += d[(r * c.width + x) * 4];
+          out.push(v);
+        }
+        return out;
+      });
+    const before = await row();
+    const at = (x) => [[x, 300]];
+    // 60 px a second for 3.5 s, a pause of 1.5 s, and on for 2.5 s (the page's own clock paces it)
+    await touch(page, 'touchStart', at(300));
+    const t0 = Date.now();
+    for (;;) {
+      const t = (Date.now() - t0) / 1000;
+      if (t > 7.5) break;
+      const x = t < 3.5 ? 300 + 60 * t : t < 5 ? 510 : 510 + 60 * (t - 5);
+      await touch(page, 'touchMove', at(x));
+      await page.waitForTimeout(30);
+    }
+    await touch(page, 'touchEnd', []);
+    await page.waitForTimeout(300);
+    const after = await row();
+    const k = after.length / 1280;
+    // every stretch of 24 px between the line's start and its end has changed sand in it
+    const gaps = [];
+    for (let x = 310; x < 640; x += 24) {
+      let changed = 0;
+      for (let i = Math.round(x * k); i < Math.round((x + 24) * k); i++) if (Math.abs(after[i] - before[i]) > 6) changed++;
+      if (!changed) gaps.push(x);
+    }
+    expect(gaps).toEqual([]);
+  });
+}
+
+test('zand: switch presses on one stone draw one arc at a time and stop when its circles are drawn twice', async ({ page }) => {
+  await open(page, { scene: 'zand', motion: 'normaal', access: 'toetsenbord' });
+  let most = 0;
+  for (let i = 0; i < 16; i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(200);
+    most = Math.max(most, (await scene(page)).arcs);
+  }
+  expect(most).toBe(1);
+});

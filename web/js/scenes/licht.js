@@ -204,7 +204,7 @@ export function createLicht() {
     ctx.fillRect(0, 0, w, shoreY + 2);
     haze(ctx, w * 0.32, shoreY, w * 0.6, w * 0.19, look.glow);
     // a thin new moon high on the right, low in contrast: one quiet real thing in the sky
-    const mx = w * (st.portrait ? 0.3 : 0.8); // (in portrait on the left: clear of the carer corner, top right)
+    const mx = st.portrait ? w * 0.3 : Math.min(w * 0.8, w - 170); // (in portrait on the left: clear of the carer corner, top right)
     const my = shoreY * 0.24;
     const mr = 15 * clamp(st.s, 0.8, 1.4);
     haze(ctx, mx, my, mr * 5, mr * 5, look.moonGlow);

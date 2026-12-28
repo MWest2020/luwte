@@ -411,7 +411,7 @@ test('a hand\'s rest and pace: a tremor is a resting hand with no pace; a swipe 
   run((dt, t) => {
     d.x = 100 + t * 60;
     handPace(d, dt);
-    assert.ok(d.rest < 1.6, `${d.rest}`);
+    assert.ok(d.rest < 0.45, `${d.rest}`);
   }, 8, 1 / 60);
   // a tremor of 20 px at 5 Hz rests wherever in its swing the finger landed
   for (const phase of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
@@ -431,7 +431,7 @@ test('a hand\'s rest and pace: a tremor is a resting hand with no pace; a swipe 
     assert.ok(big.rest > 2.8, `30 px, phase ${phase.toFixed(2)}: rest ${big.rest.toFixed(2)}`);
     assert.ok(big.pace < 300);
   }
-  // a hand that draws very slowly (30 px a second) is drawing, not resting; when it stops it rests again within two seconds
+  // a hand that draws very slowly (30 px a second) is drawing, not resting; when it stops it rests again
   const slowly = { x: 100, y: 400 };
   let longest = 0;
   run((dt, t) => {
@@ -599,4 +599,39 @@ test('dragonfly: a switch press while it sits elsewhere sends it over; one where
   let t = 0;
   for (; t < 40 && !(air.fly.state === 'perched' && Math.abs(air.fly.x - 1000) < 220); t += 1 / 30) airStep(air, 1 / 30, normal, 0.3, [], env());
   assert.ok(t < 25, `it sits at the new place after ${t.toFixed(1)} s`);
+});
+
+test('a hand that draws is never resting: from its first moment, at 30, 60 and 100 px a second, and again after a pause', () => {
+  for (const v of [20, 30, 60, 100, 160]) {
+    const h = { x: 100, y: 400 };
+    let longest = 0;
+    run((dt, t) => {
+      h.x = 100 + v * t;
+      handPace(h, dt);
+      longest = Math.max(longest, h.rest);
+    }, 5, 1 / 60);
+    assert.ok(longest < 0.45, `${v} px a second from the first moment: rest reached ${longest.toFixed(2)} s`);
+    // it stops for 1.5 s (rests), and goes on
+    run((dt) => handPace(h, dt), 1.5, 1 / 60);
+    assert.ok(h.rest > 0.8, 'stopped: it rests');
+    const x0 = h.x;
+    let t0 = -1;
+    run((dt, t) => {
+      h.x = x0 + v * t;
+      handPace(h, dt);
+      if (t0 < 0 && h.rest === 0) t0 = t;
+    }, 3, 1 / 60);
+    assert.ok(t0 >= 0 && t0 * v < 14, `${v} px a second after a pause: drawing again after ${(t0 * v).toFixed(0)} px`);
+    assert.equal(h.rest, 0);
+  }
+  // diagonal and curved too
+  const c = { x: 400, y: 400 };
+  let longest = 0;
+  run((dt, t) => {
+    c.x = 400 + 120 * Math.cos(t * 0.4);
+    c.y = 400 + 120 * Math.sin(t * 0.4);
+    handPace(c, dt);
+    longest = Math.max(longest, c.rest);
+  }, 8, 1 / 60);
+  assert.ok(longest < 0.45, `a slow circle (48 px a second): ${longest.toFixed(2)}`);
 });

@@ -275,7 +275,7 @@ export function airStep(air, dt, motion = { reduced: false, speed: 1 }, wind = 0
   } else if (f.state === 'coming') {
     f.op = Math.min(1, f.op + FLY_IN * dt);
     f.wing = 1;
-    if (resting) f.target = { x: resting.x, y: resting.y };
+    if (resting) f.target = f.home = { x: resting.x, y: resting.y };
     // to a place beside and above the hand, never under it
     const hx = clamp(f.target.x + f.side * 70, 30, air.w - 30);
     const hy = clamp(f.target.y - 90, 30, air.h - 30);

@@ -468,13 +468,13 @@ export function createWater() {
     const far = Math.hypot(dx, dy);
     // a finger drawn onto a lily pad: the pad answers as it arrives (not again while it stays on it)
     // (it has left a pad only when it is well off it: a finger trembling on a pad's edge does not keep arriving)
-    const still_ = hand.onPad && Math.hypot(hand.x - hand.onPad.x, hand.y - hand.onPad.y) <= hand.onPad.r * 1.35;
+    const still_ = hand.onPad && Math.hypot(hand.x - hand.onPad.x, hand.y - hand.onPad.y) <= Math.max(hand.onPad.r * 1.35, hand.onPad.r + 32);
     const on = still_ ? hand.onPad : padAt(hand.x, hand.y);
     if (on !== hand.onPad) {
       hand.onPad = on;
       if (on && padTouch(pond, hand.x, hand.y, faint ? 0.3 : 0.7)) padTouches++;
     }
-    if (!motionNow.reduced) reedPush(reeds, hand.x, hand.y, 110 * st.s, clamp(far / 40, 0, 1) * (faint ? 0.1 : 0.35));
+    if (!motionNow.reduced && !((hand.rest || 0) > 0.4)) reedPush(reeds, hand.x, hand.y, 110 * st.s, clamp(far / 40, 0, 1) * (faint ? 0.1 : 0.35));
     // the next ring when the hand has got 140 px away from its last one (not after 140 px of path: a tremor goes
     // to and fro and gets nowhere, it makes no shower of rings)
     const got = hand.ringAt ? Math.hypot(hand.x - hand.ringAt.x, hand.y - hand.ringAt.y) : 0;

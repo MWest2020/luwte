@@ -14,23 +14,24 @@ APK."
   is still fading takes that light up again, so steady tapping makes one light that swells and ebbs, not a row of
   lights blinking on. With many fingers tapping fast (more than 24 lights alive) a new touch takes over the light
   that has been fading longest, put out first and faded in anew: no touch is left without, and no light jumps. A switch press gets one at its zone. Only its opacity changes, so it is there with Beweging
-  *Stil* too. After the session's end it is at a third of its strength. Warm on Licht and Wind, cool on Water; on
+  *Stil* too. After the session's end it is at about half its strength (under the dusk of the end). Warm on Licht and Wind, cool on Water; on
   light sand a lighter middle inside a soft shade (a pool of light alone does not show on sand); stronger with high
   contrast.
 - **A resting hand may tremble** (`web/js/touch.js` `handPace`). A hand rests while it stays within 40 px of the
-  middle of where it has been in the last half second (the room the corner gives a held finger too) and that middle
-  itself does not wander (22 px in a second: more is drawing, however slowly). So it does not matter where in its
-  swing a trembling finger landed, and a tremor of 30 px each way rests as a still finger does. What flees a fast
-  hand looks at how far the hand really got in a quarter of a second, not at how far it travelled, and counts all of
-  the way it passed. What a moving hand leaves along its way (Water's rings, Licht's motes, Wind's gusts) comes when
-  the hand has got that far from the last one, not after that much path; a resting hand strokes the grass only
-  lightly and draws no groove in the sand. So a trembling hand gets no shower of rings, no stream of motes, no storm
-  in the grass and no ragged pit, and the fish and the dragonfly come to it.
+  middle of where it has been in the last half second (the room the corner gives a held finger too) and is not
+  drawing. Drawing is going one way: in the last half second the hand got somewhere (8 px or more) and nearly all of
+  its way led there; a tremor comes back. So a hand that draws is not resting from its first moment, down to 16 px a
+  second (slower than that counts as resting), and a tremor of 30 px each way rests as a still finger does, wherever
+  in its swing it landed. What flees a fast hand looks at how far the hand really got in a quarter of a second, not
+  at how far it travelled, and counts all of the way it passed. What a moving hand leaves along its way (Water's
+  rings, Licht's motes, Wind's gusts) comes when the hand has got that far from the last one, not after that much
+  path; a resting hand strokes the grass only lightly. So a trembling hand gets no shower of rings, no stream of
+  motes and no storm in the grass, and the fish and the dragonfly come to it.
 - **The default pace** (Beweging *Langzaam*, Drukte *Weinig*) is what the films show. Measured in the models at
-  that pace by the second reviewer (round 3): the first fish is up beside a hand resting in the middle of the pond
-  after 4 s (median; nine in ten within 9 s), anywhere on the screen including the banks after 9 s (nine in ten
-  within 18 s); the dragonfly sits after 9 s (median; nine in ten within 11 s when the hand came down early, 16 s at
-  any moment).
+  that pace by the second reviewer (rounds 3 and 4): the first fish is up beside a hand resting in the middle of the
+  pond after 4 s (median; nine in ten within 7 to 9 s), anywhere on the screen including the banks after 9 s (nine in
+  ten within 17 to 18 s); the dragonfly sits 9 s after a hand came to rest (median; nine in ten within 11 s when the
+  hand came down early in the scene, within 23 s at any moment: after a visit it stays away for at least 10 s).
 - **Water** (`web/js/core/pond.js`, `web/js/scenes/water.js`):
   - *Lily pads.* A touched pad dips under the finger (it shrinks about 7 % and comes back in two seconds; under a
     finger that stays it stays down a little and softly lit), turns
@@ -67,17 +68,20 @@ APK."
     ringed place (a press just after a visit is kept and it comes a moment later; a press at another place than the
     one it came for sends it over; a press at its own place keeps it there, with only a light gust).
 - **Licht** (`web/js/scenes/licht.js`): where a hand comes down a small mote of light rises slowly and fades (3.4 s);
-  a hand that moves leaves one every 150 px along its way (never more than one in 0.3 s along moving hands, and touches landing within 0.22 s share one; past ten
+  a hand that moves leaves one every 150 px along its way (never more than one in 0.3 s along moving hands, and touches landing within 0.3 s share one; past ten
   the oldest fades out in half a second); a touch on the water sends one slow flat ring over it; and the lights breathe
   a little all the time, each in its own rhythm of six to nine seconds (the breathing eases in and out, and slows with
   Beweging *Langzaam* and with the session's end).
 - **Zand**: the light under the finger goes along with the groove. A finger that stays presses its hollow slowly
   deeper and wider, to a bowl about two fingers wide with its sand in a soft rim round it (ten small presses over
   about four seconds, longer with Beweging *Langzaam*, then it is done; with *Stil* one firmer press), where the hand
-  settled, so a trembling finger presses one bowl and draws no groove until it sets off again: a hand that cannot
-  draw still shapes the sand. A touch on a stone (where no sand can be pressed) draws one slow arc round that stone,
-  as a switch press does: one arc at a time, each touch the next, and when the stone's circles are drawn they are
-  done (tapping on does not dig a trench).
+  settled. A line starts once the finger has got 16 px from where it landed (a tap, or the first swing of a tremor,
+  draws nothing) and is then drawn from where it landed; while the hand rests no groove is drawn, and when it goes on
+  the line goes on from the bowl: a slow line has no gap (`tests/e2e/v3.spec.mjs`). A tremor of up to about 22 px each
+  way leaves one bowl; a larger one still scratches a short groove before it counts as resting. A touch on a stone
+  (where no sand can be pressed) draws one slow arc round that stone, as a switch press does: one arc at a time, each
+  touch or press the next, every circle at most twice over; then the stone's circles are done and it answers with its
+  note and its light only (tapping or pressing on does not dig a trench).
 - **Reduced motion** (the device's setting or Beweging *Stil*) and the session's end: none of the above travels. A
   touched pad only catches the light; the fish, the reeds, the clouds and the grass stand still; no leaves (those in
   the air fade out where they are); the dragonfly does not fly but slowly appears, sitting, beside a hand that rests,
