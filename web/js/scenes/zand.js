@@ -11,6 +11,7 @@
 // (the stones and a still layer of fine grain, drawn once).
 import * as T from '../core/tray.js';
 import { stageFor, onScreen, stone } from './stage.js';
+import { handPace } from '../touch.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -197,7 +198,21 @@ export function createZand() {
   // ---------- input ----------
 
   let faint = false; // after the session's end: the sand still answers, only very lightly
+  /** The stone under (x, y) (screen px), by its index, or -1. */
+  function stoneAt(x, y) {
+    const p = st.from(x, y);
+    return stones.findIndex((s) => Math.hypot(p.x - s.x, p.y - s.y) <= Math.max(s.rx, s.ry) * 1.05);
+  }
+
+  let motionNow = { reduced: false, speed: 1 };
   function down(hand) {
+    // a touch on a stone: the sand cannot be pressed there, so the stone answers: one slow arc is drawn round it, as
+    // for a switch press (each touch the next one)
+    const k = stoneAt(hand.x, hand.y);
+    if (k >= 0) {
+      hand.onStone = true;
+      return act(k, motionNow);
+    }
     const c = toCell(hand.x, hand.y);
     T.dig(tray, c.x, c.y, hand.big ? 2.6 : 1.8, faint ? 0.015 : 0.05, 1.4);
     hand.shh = hand.t;
@@ -207,7 +222,25 @@ export function createZand() {
   }
 
   function move(hand, dx, dy) {
-    const a = toCell(hand.x - dx, hand.y - dy);
+    if (hand.onStone && stoneAt(hand.x, hand.y) < 0) hand.onStone = false; // off the stone: it is on the sand now
+    // The pen: where this hand's line was last drawn to. A line is always drawn on from there, so whatever is held
+    // back below leaves no gap when the hand goes on.
+    // (after the hand's middle jumped without a move, `shifted`: on from where the hand is now, no line across)
+    if (!hand.pen) hand.pen = { x: hand.x - dx, y: hand.y - dy };
+    // A touch that has not yet got anywhere draws nothing yet (a tap; a tremor's swings): the line starts when the
+    // finger is well away from where it landed, or when the middle of where it has been has moved off from there
+    // (a slow start). It is then drawn from where it landed.
+    if (!hand.setOff) {
+      const far = Math.hypot(hand.x - hand.pen.x, hand.y - hand.pen.y);
+      const mid = hand.anchor ? Math.hypot(hand.anchor.x - hand.pen.x, hand.anchor.y - hand.pen.y) : 0;
+      if (far < 45 && mid < 14) return null;
+      hand.setOff = true;
+    }
+    // a hand that rests (and trembles) presses its bowl (press): it draws no groove until it sets off again, and
+    // then from where its line was last drawn to
+    if ((hand.rest || 0) > 0.6) return null;
+    const a = toCell(hand.pen.x, hand.pen.y);
+    hand.pen = { x: hand.x, y: hand.y };
     const b = toCell(hand.x, hand.y);
     if (tool === 'hark') rakeLine(a, b);
     else {
@@ -240,13 +273,16 @@ export function createZand() {
   }
 
   /** One finger's groove from cell a to cell b: a round brush every `g.step` cells, the sand pushed to its banks. */
-  function grooveLine(a, b, g) {
+  function grooveLine(a, b, g, soft = 1) {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / g.step));
-    const depth = g.depth * (faint ? FAINT : 1);
+    const depth = g.depth * (faint ? FAINT : 1) * soft;
     for (let i = 1; i <= n; i++) T.dig(tray, a.x + (dx * i) / n, a.y + (dy * i) / n, g.r, depth, g.rim, dx, dy);
   }
+
+  /** How many raked circles fit round a stone. */
+  const ringsOf = (so) => Math.max(1, Math.floor((so.zone - Math.max(so.rx, so.ry) * 1.15) / RIDGE - 0.3));
 
   /** A switch press: one slow half circle round the stone, each press the next one, further out. */
   function act(i, motion) {
@@ -260,14 +296,19 @@ export function createZand() {
       strokes++;
       return null;
     }
+    // one arc at a time round a stone (a touch or a press while one is drawn gets the note and the light)
+    if (arcs.some((arc) => arc.k === k)) return { note: 2 + (k % 3), vol: 0.3 };
     // press j: the j-th half circle; two halves make a ring, the rings step outwards and stay inside the stone's zone
     const j = nextArc.get(k) || 0;
     nextArc.set(k, j + 1);
     const inner = Math.max(so.rx, so.ry) * 1.15;
-    const rings = Math.max(1, Math.floor((so.zone - inner) / RIDGE - 0.3));
+    const rings = ringsOf(so);
     const r = inner + RIDGE * (0.5 + (Math.floor(j / 2) % rings));
     const a0 = -Math.PI / 2 + (j % 2) * Math.PI;
-    const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, tool, dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
+    // once all of a stone's circles are drawn, further arcs are drawn lightly over them (three tenths as deep): the
+    // sand keeps answering, visibly, however often a stone is touched or pressed, and no circle soon becomes a trench
+    const pass = Math.floor(j / (2 * rings));
+    const arc = { k, r, a0, a1: a0 + Math.PI, t: 0, tool, soft: pass ? 0.3 : 1, dur: motion.reduced ? 0 : 2.4 / Math.max(0.5, motion.speed) };
     arcs.push(arc);
     strokes++;
     if (motion.reduced) stepArc(arc, 1);
@@ -282,8 +323,14 @@ export function createZand() {
       const a = arc.a0 + ((arc.a1 - arc.a0) * arc.j) / ARC_STEPS;
       const p = st.to(so.x + Math.cos(a) * arc.r, so.y + Math.sin(a) * arc.r);
       const c = toCell(p.x, p.y);
-      if (arc.tool === 'hark') T.rake(tray, c.x, c.y, -Math.sin(a), Math.cos(a)); // the tines across the arc
-      else if (arc.last) grooveLine(arc.last, c, FINGER); // one groove, as a finger draws it
+      if (arc.tool === 'hark' && arc.soft === 1) T.rake(tray, c.x, c.y, -Math.sin(a), Math.cos(a)); // the tines across the arc
+      else if (arc.tool === 'hark') {
+        // the rake's four tines, lightly (T.rake's own places, a part of its depth)
+        const rx = Math.cos(a) * 4.2;
+        const ry = Math.sin(a) * 4.2;
+        for (let n = 0; n < 4; n++) T.dig(tray, c.x + rx * (n - 1.5), c.y + ry * (n - 1.5), 1.1, 0.05 * arc.soft, 1.1, -Math.sin(a), Math.cos(a));
+      }
+      else if (arc.last) grooveLine(arc.last, c, FINGER, arc.soft); // one groove, as a finger draws it
       arc.last = c;
       arc.j++;
     }
@@ -292,7 +339,44 @@ export function createZand() {
 
   // ---------- the loop ----------
 
-  function step(dt) {
+  // A finger that stays: its hollow slowly grows deeper and wider, for a few seconds (v3: a hand that cannot draw
+  // still shapes the sand; the first press is `down`). The sand it presses away rises round it, as everywhere.
+  // With reduced motion the hollow does not grow: one firmer press, once the finger has stayed.
+  const PRESS_EVERY = 0.35; // s at speed 1
+  const PRESS_TIMES = 10;
+  function press(dt, hands, motion) {
+    const still = !!motion?.reduced;
+    const every = PRESS_EVERY / Math.max(0.4, motion?.speed || 1);
+    for (const h of hands) {
+      handPace(h, dt);
+      if (h.onStone || stoneAt(h.anchor.x, h.anchor.y) >= 0) continue; // (a finger on a stone presses no sand)
+      if (h.rest < 0.7 || h.rest < (h.pressRest || 0)) {
+        // it moved on (or came to rest again somewhere else): a new hollow may grow there
+        h.pressed = 0;
+        h.pressAt = 0;
+        h.pressRest = h.rest;
+        continue;
+      }
+      h.pressRest = h.rest;
+      if ((h.pressed || 0) >= (still ? 1 : PRESS_TIMES) || h.rest - (h.pressAt || 0) < every) continue;
+      h.pressAt = h.rest;
+      h.pressed = (h.pressed || 0) + 1;
+      // where the hand settled (a trembling finger presses one hollow, not a smear): a bowl about a fingertip and a
+      // half wide, deep enough to stay readable when the light under the finger has gone
+      const c = toCell(h.anchor.x, h.anchor.y);
+      // it grows from a fingertip's dent to a bowl about two fingers wide, its sand in a soft raised rim round it
+      // (deep enough that the damper sand under the raking shows: a shallow wide bowl alone has no slope to see)
+      const r = (h.big ? 4 : 3) + (still ? 2.5 : h.pressed * 0.38);
+      T.dig(tray, c.x, c.y, r, (faint ? 0.006 : 0.046) * (still ? 6 : 1), 2.4);
+      moved = true;
+      presses++;
+    }
+  }
+  let presses = 0; // (tests)
+
+  function step(dt, hands = [], motion = null) {
+    if (motion) motionNow = motion;
+    press(dt, hands, motion);
     for (const arc of arcs) {
       if (arc.done >= 1) continue;
       arc.t += dt;
@@ -320,14 +404,31 @@ export function createZand() {
     resize,
     down,
     move,
-    up: () => null,
+    /** A short quick stroke that was lifted before its line had started (under 45 px) is drawn now, whole. */
+    up: (hand) => {
+      if (!hand.setOff && hand.pen && !hand.onStone && Math.hypot(hand.x - hand.pen.x, hand.y - hand.pen.y) >= 16 && (hand.rest || 0) < 0.3) {
+        const a = toCell(hand.pen.x, hand.pen.y);
+        const b = toCell(hand.x, hand.y);
+        if (tool === 'hark') rakeLine(a, b);
+        else grooveLine(a, b, hand.big ? PALM_GROOVE : FINGER);
+        moved = true;
+        strokes++;
+      }
+      return null;
+    },
     act,
     step,
     draw,
     zones: () => zones,
     quiet: (v) => (faint = !!v),
+    /** The hand's middle moved without a move of its own: its line goes on from where the hand is now. */
+    shifted: (hand) => {
+      hand.pen = null;
+      hand.trail = null; // (and its rest is judged anew from there: the jump is not the hand moving off)
+      hand.anchor = null;
+    },
     /** The carer's settings that change how the sand answers, not what it looks like (no new sand). */
     configure: (c) => (tool = c.zandTool === 'hark' ? 'hark' : 'vingers'),
-    state: () => ({ cols: tray.cols, rows: tray.rows, arcs: arcs.length, strokes, lines, tool, sum: T.totals(tray).sand }),
+    state: () => ({ presses, cols: tray.cols, rows: tray.rows, arcs: arcs.length, strokes, lines, tool, sum: T.totals(tray).sand }),
   };
 }

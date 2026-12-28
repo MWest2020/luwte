@@ -2,16 +2,23 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { open, state, holdCorner, touch } from './helpers.mjs';
 
-test('a short tap on the corner does nothing; three seconds held opens the carer screen', async ({ page }) => {
+test('a short tap on the corner does nothing; one second held opens the carer screen', async ({ page }) => {
   await open(page);
-  await holdCorner(page, 400);
-  await page.waitForTimeout(3000);
+  await holdCorner(page, 300);
+  await page.waitForTimeout(1500);
   expect((await state(page)).carer).toBe(false);
   await expect(page.locator('#corner')).toHaveAttribute('data-step', '0');
   await touch(page, 'touchStart', [[1240, 40]]);
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(500);
+  // held: the bracket grows along both edges, and nothing has opened yet
   await expect(page.locator('#corner')).toHaveAttribute('data-step', '1');
-  await page.waitForTimeout(2300);
+  const grown = await page.locator('#corner .grow').first().evaluate((e) => parseFloat(getComputedStyle(e).strokeDasharray));
+  expect(grown).toBeGreaterThan(0.2);
+  expect(grown).toBeLessThan(0.8);
+  expect((await state(page)).carer).toBe(false);
+  // it opens by itself when the second is over, the finger still down
+  await page.waitForTimeout(700);
+  await expect(page.locator('#carer')).toBeVisible();
   await touch(page, 'touchEnd', []);
   await expect(page.locator('#carer')).toBeVisible();
   await expect(page.locator('#carer-title')).toBeFocused();
@@ -19,11 +26,44 @@ test('a short tap on the corner does nothing; three seconds held opens the carer
 
 test('letting go early stops the hold; a touch on the corner still answers the scene', async ({ page }) => {
   await open(page);
-  await holdCorner(page, 2500);
+  await holdCorner(page, 750);
   await page.waitForTimeout(800);
   const s = await state(page);
   expect(s.carer).toBe(false);
   expect(s.scene_.rings).toBe(1);
+  await expect(page.locator('#corner')).toHaveAttribute('data-step', '0');
+});
+
+test('the corner is not for a resting hand: a palm, a hand that lands beside the touch, and a finger that wanders never open it', async ({ page }) => {
+  await open(page);
+  // a palm on the corner
+  await touch(page, 'touchStart', [[1240, 40, 40]]);
+  await page.waitForTimeout(1500);
+  await touch(page, 'touchEnd', []);
+  expect((await state(page)).carer).toBe(false);
+  // a hand already resting near the corner, then a finger in it
+  await touch(page, 'touchStart', [[1100, 150]]);
+  await touch(page, 'touchStart', [[1100, 150], [1240, 40]]);
+  await page.waitForTimeout(1500);
+  await touch(page, 'touchEnd', []);
+  expect((await state(page)).carer).toBe(false);
+  // a finger in the corner, and a hand that comes down beside it during the hold
+  await page.waitForTimeout(400);
+  await touch(page, 'touchStart', [[1240, 40]]);
+  await page.waitForTimeout(400);
+  await touch(page, 'touchStart', [[1240, 40], [1120, 160]]);
+  await page.waitForTimeout(1200);
+  await touch(page, 'touchEnd', []);
+  expect((await state(page)).carer).toBe(false);
+  // a trembling finger that stays in place still opens it (a carer's hand may tremble too)
+  await page.waitForTimeout(400);
+  await touch(page, 'touchStart', [[1240, 40]]);
+  for (let i = 0; i < 12; i++) {
+    await touch(page, 'touchMove', [[1240 + (i % 2 ? 9 : -9), 40 + (i % 3) * 5]]);
+    await page.waitForTimeout(100);
+  }
+  await touch(page, 'touchEnd', []);
+  await expect(page.locator('#carer')).toBeVisible();
 });
 
 test('a drag that starts in the corner is play, not a hold; a hand far away does not stop a hold', async ({ page }) => {
@@ -33,12 +73,12 @@ test('a drag that starts in the corner is play, not a hold; a hand far away does
     await touch(page, 'touchMove', [[1240 - i * 30, 40 + i * 20]]);
     await page.waitForTimeout(50);
   }
-  await page.waitForTimeout(3200);
+  await page.waitForTimeout(1300);
   await touch(page, 'touchEnd', []);
   expect((await state(page)).carer).toBe(false);
   // a player's hand resting far away, the carer holds the corner
   await touch(page, 'touchStart', [[300, 600], [1240, 40]]);
-  await page.waitForTimeout(3600);
+  await page.waitForTimeout(1300);
   await touch(page, 'touchEnd', []);
   await page.waitForTimeout(500);
   await expect(page.locator('#carer')).toBeVisible();
@@ -46,7 +86,7 @@ test('a drag that starts in the corner is play, not a hold; a hand far away does
 
 test('the pincode is a device setting: wrong code stays locked, the right one opens', async ({ page }) => {
   await open(page, {}, { pin: '2468' });
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await expect(page.locator('#lock')).toBeVisible();
   for (const d of '1111') await page.locator(`#lock [data-d="${d}"]`).click();
   await expect(page.locator('#lock-note')).toContainText('Niet juist');
@@ -55,20 +95,25 @@ test('the pincode is a device setting: wrong code stays locked, the right one op
   await expect(page.locator('#carer')).toBeVisible();
   // switching the profile keeps the pincode
   await page.locator('[data-profile="golf"]').click();
-  expect((await state(page)).device).toEqual({ profile: 'golf', pin: '2468', started: true, hinted: true });
+  expect((await state(page)).device).toEqual({ profile: 'golf', pin: '2468', started: true, hinted: true, hold: 1 });
 });
 
-test('Escape held for three seconds opens it from a keyboard', async ({ page }) => {
+test('Escape held for a second opens it from a keyboard (a short press does not)', async ({ page }) => {
   await open(page);
   await page.keyboard.down('Escape');
-  await page.waitForTimeout(3300);
+  await page.waitForTimeout(500);
+  await page.keyboard.up('Escape');
+  await page.waitForTimeout(900);
+  expect((await state(page)).carer).toBe(false);
+  await page.keyboard.down('Escape');
+  await page.waitForTimeout(1300);
   await page.keyboard.up('Escape');
   await expect(page.locator('#carer')).toBeVisible();
 });
 
 test('settings are saved on the device and apply to the play screen', async ({ page }) => {
   await open(page);
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await page.locator('label:has(input[name=contrast][value=hoog])').click();
   await page.locator('label:has(input[name=scene][value=zand])').click();
   await page.locator('label:has(input[name=access][value=schakelaar])').click();
@@ -87,7 +132,7 @@ test('settings are saved on the device and apply to the play screen', async ({ p
 
 test('Alles stil turns sound and motion off, and back', async ({ page }) => {
   await open(page);
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await page.locator('#all-still').click();
   await expect(page.locator('#all-still')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#sound')).toHaveAttribute('aria-checked', 'false');
@@ -101,7 +146,7 @@ test('the device back button does not leave the play screen', async ({ page }) =
   await page.touchscreen.tap(500, 400); // the guard entry needs a user gesture first
   await page.goBack();
   await page.waitForTimeout(300);
-  expect(new URL(page.url()).host).toBe('127.0.0.1:8091');
+  expect(new URL(page.url()).host).toBe(`127.0.0.1:${process.env.LUWTE_PORT || 8091}`);
   expect((await state(page)).scene).toBe('water');
 });
 
@@ -111,7 +156,7 @@ for (const [name, w, h] of [['tablet', 1280, 800], ['phone', 390, 844]]) {
     await open(page, { access: 'twee' }, { pin: '' });
     await page.evaluate(() => window.__luwte && null);
     await page.keyboard.down('Escape');
-    await page.waitForTimeout(3300);
+    await page.waitForTimeout(1300);
     await page.keyboard.up('Escape');
     await expect(page.locator('#carer')).toBeVisible();
     const r = await new AxeBuilder({ page }).include('#carer').analyze();
@@ -121,7 +166,7 @@ for (const [name, w, h] of [['tablet', 1280, 800], ['phone', 390, 844]]) {
 
 test('axe: no violations on the pincode screen', async ({ page }) => {
   await open(page, {}, { pin: '1357' });
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await expect(page.locator('#lock')).toBeVisible();
   const r = await new AxeBuilder({ page }).include('#lock').analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
@@ -129,7 +174,7 @@ test('axe: no violations on the pincode screen', async ({ page }) => {
 
 test('carer screen targets are at least 44 px', async ({ page }) => {
   await open(page, { access: 'twee' });
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   const small = await page.evaluate(() =>
     [...document.querySelectorAll('#carer button, #carer .seg label, #carer .opts label, #carer input[type=range]')]
       .filter((e) => e.offsetParent)
@@ -145,7 +190,7 @@ test('the release of the hold does not press the button now under the finger', a
   await page.touchscreen.tap(10, 10); // a first touch elsewhere, so the page is awake
   const { touch } = await import('./helpers.mjs');
   await touch(page, 'touchStart', [[1210, 50]]);
-  await page.waitForTimeout(3600);
+  await page.waitForTimeout(1150);
   await touch(page, 'touchEnd', []);
   await page.waitForTimeout(200);
   await expect(page.locator('#carer')).toBeVisible();
@@ -165,7 +210,7 @@ test('a carer visit that changes nothing of the scene keeps the player\'s sand',
   });
   const before = await hash();
   await page.keyboard.down('Escape'); // (a hold on the corner would also touch the sand)
-  await page.waitForTimeout(3300);
+  await page.waitForTimeout(1300);
   await page.keyboard.up('Escape');
   await page.locator('#volume').fill('0.7');
   await page.locator('#resume').click();
@@ -176,7 +221,7 @@ test('a carer visit that changes nothing of the scene keeps the player\'s sand',
 test('holding Escape with a pincode: the lock opens and stays open (key repeat does not close it)', async ({ page }) => {
   await open(page, {}, { pin: '2468' });
   await page.keyboard.down('Escape');
-  await page.waitForTimeout(3300);
+  await page.waitForTimeout(1300);
   // a real keyboard repeats while held
   await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', repeat: true, bubbles: true })));
   await page.keyboard.up('Escape');
@@ -185,7 +230,7 @@ test('holding Escape with a pincode: the lock opens and stays open (key repeat d
 
 test('the pincode switch is on only when a code is saved', async ({ page }) => {
   await open(page);
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await page.locator('#pin-on').click();
   await expect(page.locator('#pin-on')).toHaveAttribute('aria-checked', 'false');
   await page.locator('#pin-input').fill('1357');
@@ -204,7 +249,12 @@ test('the carer header fits a 360 px phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await open(page);
   await page.keyboard.down('Escape');
-  await page.waitForTimeout(3300);
+  await page.waitForTimeout(500);
+  await page.keyboard.up('Escape');
+  await page.waitForTimeout(900);
+  expect((await state(page)).carer).toBe(false);
+  await page.keyboard.down('Escape');
+  await page.waitForTimeout(1300);
   await page.keyboard.up('Escape');
   await expect(page.locator('#carer')).toBeVisible();
   const over = await page.evaluate(() => document.querySelector('#carer').scrollWidth - document.querySelector('#carer').clientWidth);
@@ -213,7 +263,7 @@ test('the carer header fits a 360 px phone', async ({ page }) => {
 
 test('Escape closes the carer screen', async ({ page }) => {
   await open(page);
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await expect(page.locator('#carer')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#carer')).toBeHidden();

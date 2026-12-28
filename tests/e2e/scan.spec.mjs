@@ -62,7 +62,7 @@ test('keyboard: arrows move between the zones, Enter acts', async ({ page }) => 
 
 test('the switch key is a real control: learn another key on the carer screen', async ({ page }) => {
   await open(page, { access: 'schakelaar', scanSeconds: 5 });
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await expect(page.locator('#carer')).toBeVisible();
   await page.locator('#key1-learn').click();
   await page.keyboard.press('Escape');
@@ -81,7 +81,7 @@ test('the switch key is a real control: learn another key on the carer screen', 
 
 test('two switches cannot be given the same key', async ({ page }) => {
   await open(page, { access: 'twee' });
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await page.locator('#key2-learn').click();
   await page.keyboard.press('Space');
   await expect(page.locator('#learn-note')).toContainText('al schakelaar 1');

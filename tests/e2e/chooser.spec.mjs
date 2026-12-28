@@ -18,7 +18,7 @@ test('a new device opens on the chooser, for the carer: four large tiles, a titl
   await expect(page.locator('#kiezen')).toBeVisible();
   await expect(page.locator('#kiezen')).toHaveAttribute('data-mode', 'eerst');
   await expect(page.locator('#kiezen-title')).toBeVisible();
-  await expect(page.locator('.k-hint')).toContainText('hoek rechtsboven 3 seconden');
+  await expect(page.locator('.k-hint')).toContainText('hoek rechtsboven 1 seconde');
   const tiles = page.locator('.k-tile');
   await expect(tiles).toHaveCount(4);
   for (let i = 0; i < 4; i++) {
@@ -70,7 +70,7 @@ test('the carer corner works over the chooser; Verder spelen starts play; the pi
   // the corner over the chooser: a short touch does nothing to the hidden scene
   await holdCorner(page, 300);
   expect((await state(page)).scene_.rings).toBe(0);
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await expect(page.locator('#carer')).toBeVisible();
   await page.locator('label:has(input[name=scene][value=wind])').click();
   await page.locator('#resume').click();
@@ -88,7 +88,7 @@ test('from the pincode, Terug returns to the chooser (nothing was chosen)', asyn
     }
   });
   await fresh(page);
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await expect(page.locator('#lock')).toBeVisible();
   await page.locator('#lock-cancel').click();
   await expect(page.locator('#kiezen')).toBeVisible();
@@ -155,7 +155,7 @@ test('two switches and the keyboard on the chooser: one moves, the other picks; 
 
 test('Nu laten kiezen on the carer screen hands the tablet over on the chooser', async ({ page }) => {
   await open(page, { scene: 'water' });
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await expect(page.locator('#carer')).toBeVisible();
   await page.locator('#choose-now').click();
   await expect(page.locator('#carer')).toBeHidden();
@@ -168,12 +168,12 @@ test('Nu laten kiezen on the carer screen hands the tablet over on the chooser',
 test('the carer picks any of the four scenes and the setting for the start', async ({ page }) => {
   await open(page);
   for (const name of ['licht', 'wind', 'zand', 'water']) {
-    await holdCorner(page, 3600);
+    await holdCorner(page, 1300);
     await page.locator(`label:has(input[name=scene][value=${name}])`).click();
     await page.locator('#resume').click();
     expect((await state(page)).scene).toBe(name);
   }
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await page.locator('label:has(input[name=start][value=kiezen])').click();
   await page.locator('#resume').click();
   expect((await state(page)).settings.start).toBe('kiezen');
@@ -255,7 +255,7 @@ test('a touch shows the ring on its tile at once, before it lifts', async ({ pag
 
 test('Nu afronden on the carer screen over the chooser is kept: the gentle end comes, not a new session', async ({ page }) => {
   await open(page, { start: 'kiezen' });
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await page.locator('#finish').click();
   const s = await state(page);
   expect(s.chooser).toBe(false);

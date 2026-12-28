@@ -23,7 +23,7 @@ test('the session ends with a slow fade to a still picture; touches then answer 
   expect((await state(page)).scene_.rings).toBe(1);
   expect(Number(await page.locator('#veil').evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.62, 2);
   // the carer screen: the fade cannot be switched off (there is no 0 choice); ten more minutes
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await expect(page.locator('input[name=fade]')).toHaveCount(3);
   await expect(page.locator('#session-out')).toContainText('afgelopen');
   await page.locator('#more10').click();
@@ -37,7 +37,7 @@ test('the session ends with a slow fade to a still picture; touches then answer 
 
 test('Nu afronden starts the fade at once (never a cut)', async ({ page }) => {
   await open(page, { session: 0 });
-  await holdCorner(page, 3600);
+  await holdCorner(page, 1300);
   await page.locator('#finish').click();
   await expect(page.locator('#carer')).toBeHidden();
   await page.waitForTimeout(300);

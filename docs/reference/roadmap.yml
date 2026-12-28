@@ -12,7 +12,7 @@ items:
     status: done
     evidence: "docs/design/mockups-v0/, commit d6be4e7"
   - id: prototype
-    title: First playable prototype (web, private): Water and Zand, whole-hand touch, single-switch scanning, keyboard, carer corner and screen, gentle end
+    title: "First playable prototype (web, private): Water and Zand, whole-hand touch, single-switch scanning, keyboard, carer corner and screen, gentle end"
     status: done
     evidence: "PR #1 (docs/prototype-v0.md): 47 Playwright e2e + 24 unit tests green on the agent host (CI blocked by the Actions budget, issue #2); reviews round 3 agy 9/8.5/8.5, Opus 8.5/8/8; 57-60 fps at 4x CPU slowing; scan ring contrast >= 3.3:1 measured"
   - id: preview
@@ -31,6 +31,10 @@ items:
     title: "v2 on Mark's feedback (25 Dec): every finger answers on its own in every scene (a palm stays one touch, Zand's rake an option), settings for every scene with a scene's own values, Andere scène kiezen in the carer bar and a one-time hint on the way back"
     status: done
     evidence: "docs/prototype-v2.md (PR #6): 125 Playwright e2e (several touch points at once through CDP) + 48 unit tests green on the agent host; agy and Opus at 8 or more on calm, accessibility and look for Zand, Water/Licht/Wind and the way back (round 3) and the carer screen (round 4); Zand and Licht 58-60, phone 58-60 fps at 4x slowing; preview luwte-dwc.pages.dev"
+  - id: feel-v3
+    title: "v3 on Mark's feedback (28 Dec): a light under every touch, lily pads, fish and reeds that answer, a Wind scene that changes by itself (breeze, leaves, a dragonfly), the corner held for one second (3 s as a device setting)"
+    status: done
+    evidence: "docs/prototype-v3.md (PR #8): 163 Playwright e2e + 80 unit tests green on the agent host; seven review rounds (agy, Opus): agy 8 on every score for Water, Licht and Wind, Zand 8/7/7/7; Opus 7 to 8 (Zand 7/6/7/6), no HIGH finding in the last two rounds; frames per second not measured (host too busy), to do on the tablet; preview luwte-dwc.pages.dev"
   - id: switch-user
     title: A real switch user tries the scanning (scenes and chooser)
     status: todo

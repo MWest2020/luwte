@@ -27,6 +27,21 @@ html[data-boot="failed"] .boot-note { animation-delay: 0s; }
 #play[data-scene="zand"] #fx { image-rendering: auto; }
 #stage .layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 #stage .sprite { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 50%; }
+/* The light under a touch (main.js): a soft pool, larger than a fingertip; it only fades in and out. */
+#glow .halo { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: 0; will-change: transform, opacity; transition: opacity 1.5s ease-out;
+  background: radial-gradient(closest-side, var(--halo-c, rgba(226, 238, 236, 0.3)) 0%, var(--halo-m, rgba(226, 238, 236, 0.14)) 45%, rgba(226, 238, 236, 0) 100%); }
+#glow .halo.on { opacity: var(--halo, 1); transition: opacity 0.35s ease-out; }
+/* on light sand a pool of light alone does not show: a lighter middle inside a soft shade, as a hollow pressed in sand
+   (the middle only a little lighter: the bowl a resting finger presses must show through it) */
+#play[data-scene="zand"] #glow .halo { background: radial-gradient(closest-side, rgba(255, 251, 236, 0.34) 0%, rgba(255, 250, 232, 0.3) 34%, rgba(112, 88, 48, 0.2) 62%, rgba(112, 88, 48, 0.09) 80%, rgba(112, 88, 48, 0) 100%); }
+#play[data-scene="licht"] #glow .halo { --halo-c: rgba(244, 220, 168, 0.36); --halo-m: rgba(240, 214, 160, 0.16); }
+#play[data-scene="wind"] #glow .halo { --halo-c: rgba(248, 226, 176, 0.46); --halo-m: rgba(244, 218, 164, 0.22); }
+#play[data-scene="water"] #glow .halo { --halo-c: rgba(226, 238, 236, 0.36); --halo-m: rgba(226, 238, 236, 0.17); }
+/* high contrast: the same light, half as strong again */
+body.hc #play[data-scene="water"] #glow .halo { --halo-c: rgba(236, 246, 244, 0.54); --halo-m: rgba(232, 242, 240, 0.26); }
+body.hc #play[data-scene="licht"] #glow .halo { --halo-c: rgba(250, 230, 184, 0.54); --halo-m: rgba(246, 224, 174, 0.24); }
+body.hc #play[data-scene="wind"] #glow .halo { --halo-c: rgba(252, 236, 196, 0.66); --halo-m: rgba(248, 228, 180, 0.32); }
+body.hc #play[data-scene="zand"] #glow .halo { background: radial-gradient(closest-side, rgba(255, 252, 240, 0.44) 0%, rgba(255, 250, 232, 0.38) 34%, rgba(84, 62, 28, 0.32) 62%, rgba(84, 62, 28, 0.14) 80%, rgba(84, 62, 28, 0) 100%); }
 #dim { position: absolute; inset: 0; background: #0b1216; opacity: 0; pointer-events: none; }
 /* The end: dusk falls over the picture (opacity from main.js, at most 0.62). A deep dusk blue, not grey: the light things
    (stones, sand) sink into it too. Sand is light, so its veil is a more saturated blue to still read as dusk. */
@@ -101,13 +116,12 @@ body.hc #play:not([data-scene="zand"]) #scan {
 #corner .arm { stroke-width: 2.4; opacity: 0.36; transition: opacity 0.4s; }
 #play[data-scene="zand"] #corner .arm { opacity: 0.46; }
 body.hc #corner .arm { opacity: 0.8; stroke-width: 3; }
-#corner .grow { stroke-width: 3; stroke-dasharray: 0 1; opacity: 0; transition: stroke-dasharray 0.6s cubic-bezier(.3, 0, .2, 1), opacity 0.4s; }
+#corner .grow { stroke-width: 3; stroke-dasharray: 0 1; opacity: 0; transition: stroke-dasharray 0.25s ease-out, opacity 0.3s; }
 #corner:not([data-step="0"]) .grow { opacity: 0.72; }
 #corner:not([data-step="0"]) .arm { opacity: 0.72; }
 body.hc #corner:not([data-step="0"]) .grow, body.hc #corner:not([data-step="0"]) .arm { opacity: 0.95; }
-#corner[data-step="1"] .grow { stroke-dasharray: 0.4 1; }
-#corner[data-step="2"] .grow { stroke-dasharray: 0.7 1; }
-#corner[data-step="3"] .grow { stroke-dasharray: 1 1; }
+/* held: the bracket grows along both edges in one even glide, full when the hold's second is over (main.js HOLD_MS) */
+#corner[data-step="1"] .grow { stroke-dasharray: 1 1; transition: stroke-dasharray var(--hold, 950ms) linear, opacity 0.15s; }
 
 /* The picture chooser: four large tiles on the dusk, one per scene (mockup 03-kiezen). For the carer on a new device
    ("eerst") a title, a name under each picture and one line on the corner; for the player ("speler") pictures only.
@@ -135,17 +149,20 @@ body.still #kiezen, body.still .k-pic { transition: none; }
 #play:has(#kiezen.leaving) #scan { opacity: 0 !important; }
 .k-tile:active .k-pic img { filter: brightness(calc(1.05 - var(--dim))); }
 .k-hint { margin: 0; max-width: 640px; text-align: center; font-size: 15.5px; line-height: 1.35; color: #CFC7B8; }
-#kiezen[data-mode="speler"] { grid-template-rows: 1fr; }
+/* for the player the pictures stay clear of the carer corner (112 px, top right): a hand resting on a picture is never
+   a hold on the corner */
+#kiezen[data-mode="speler"] { grid-template-rows: 1fr; padding-top: 118px; }
 #kiezen[data-mode="speler"] .k-head, #kiezen[data-mode="speler"] .k-hint, #kiezen[data-mode="speler"] .k-name { display: none; }
 #kiezen[data-mode="speler"] .k-tiles { width: min(100%, 1240px); gap: 32px; }
-#kiezen[data-mode="speler"] .k-pic img { max-height: calc(100vh - 80px); }
+#kiezen[data-mode="speler"] .k-pic img { max-height: calc(100vh - 160px); }
 @media (orientation: portrait) {
   #kiezen { padding: 22px 20px 20px; }
   .k-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; width: min(100%, 560px); }
   .k-tile { gap: 6px; }
   .k-pic { border-radius: 20px; }
   .k-pic img { max-height: calc((100vh - 260px) / 2); }
-  #kiezen[data-mode="speler"] .k-pic img { max-height: calc((100vh - 80px) / 2); }
+  #kiezen[data-mode="speler"] { padding-top: 118px; }
+  #kiezen[data-mode="speler"] .k-pic img { max-height: calc((100vh - 176px) / 2); }
   .k-name { font-size: 16px; }
   .k-hint { font-size: 14.5px; }
 }
@@ -366,7 +383,7 @@ input[type="range"]:disabled::-moz-range-thumb { border-color: var(--mute); back
 @media (prefers-reduced-motion: reduce) {
   #scan { transition: none; }
   #kiezen, .k-pic { transition: none; }
-  #corner .grow, #corner .arm { transition: none; }
+  /* (the corner's bracket still grows while it is held: it is the hold's clock, a few millimetres of line) */
   .sw em, .sw em::after, .sw em::before { transition: none; }
   .sheet::after { display: none; }
   .lock-box.wrong .dots { animation: none; }
