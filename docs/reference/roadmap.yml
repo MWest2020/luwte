@@ -43,3 +43,13 @@ items:
     title: Android tablet build (Capacitor), private test track or direct APK
     status: in-progress
     evidence: "docs/how-to/android.md (branch android-apk, 28 Dec 2026): a Capacitor 8.6.0 wrapper (work.westerweel.luwte, no permissions) and tools/build-apk.sh; a debug APK, a release APK and an AAB signed with the upload key, built on the agent host and checked as files (apksigner: the upload certificate; aapt: package, version, minSdk 24, targetSdk 36, no permission; the web bundle byte for byte) in ~/luwte-builds/; the Play plan and listing texts written, nothing sent to Google. NOT run on Android yet (no emulator or tablet on the host). Done: the nine points of 'What the first tablet test must show' seen on a tablet; a Play internal track only with Mark's OK"
+  - id: research-gielsbos
+    title: "Research: a day centre's mail (Het Gielsbos, 29 Dec), the app it named (very probably Ready to Print), related tools, Bazibo games that suit, distribution to facilities"
+    status: done
+    evidence: "docs/research/2026-12-gielsbos-and-start-to-print.md; fact-checked by agy"
+  - id: carer-tools-v4
+    title: "v4: a sequence of up to five steps with visible remaining steps and time per step, touch sensitivity per profile, low-stimulus and stimulus-seeking presets with a neutral palette, eight profiles"
+    status: todo
+  - id: bazibo-activities
+    title: "First Bazibo games as Luwte activities in Luwte's adult style (Mark, 29 Dec): Klank, Strooien, Geluiden, Kleur vloeit, Samen"
+    status: todo
