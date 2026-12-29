@@ -105,21 +105,63 @@ slider says it does not work on an iPad.
 
 ## Checks
 
-- Unit tests (`npm test`): TBD. New in `tests/unit/v4.test.mjs`: the settings (defaults unchanged, damaged values,
-  the slider's steps, presets and `presetOf`, a palette for one scene, language, a sequence skipping "Eerst kiezen"),
-  the touch gate (large, waiting, slid, repeats, the test pad's verdicts), the run (steps, the shrinking area, pause
-  and hold, +5 min, skip, a long gap), and the words (every key in both languages, index.html's Dutch is the
-  dictionary's, every key used exists, no translated word in the play area).
-- Playwright e2e: TBD. New in `tests/e2e/v4.spec.mjs`.
+- Unit tests (`npm test`): 103, all green. New in `tests/unit/v4.test.mjs` (23): the settings (defaults unchanged,
+  damaged values, the slider's steps and the palm switch apart, presets and `presetOf`, a palette for one scene,
+  language, a sequence skipping "Eerst kiezen"), the touch gate (large, waiting, a swipe that lasts, repeats, the test
+  pad's verdicts and its size detection), the run (steps, the shrinking area, pause and hold, a pause ending with its
+  step, +5 min, skip, a long gap, steps changed while it plays), and the words (every key in both languages,
+  index.html's Dutch is the dictionary's, every key used exists, no translated word in the play area).
+- Playwright e2e: 180 (163 before, 17 new in `tests/e2e/v4.spec.mjs`), green on the agent host and on GitHub Actions
+  (PR #10): the strip and the change between steps, a hand held through a change, the carer's pause, skip, +5 min and
+  restart, setting a sequence up, edits and profile switches that keep the run, the same start every time, touch time
+  (a quick tap, a brush, a palm left out, a swipe that answers, the faint light while waiting), repeats, the chooser
+  with a touch time, the slider and the test pad, presets and palettes, reduced motion, the setup (also on a phone),
+  English, and axe on the carer screen with a sequence, the touch card and every step of the setup. Older tests
+  changed only where v4 changed what they test: the device's new fields (`lang`, `setup`), and the first carer visit
+  on a new device now opening the setup (skipped in those tests).
+- Films and GIFs: `tools/shoot-v4.mjs` (the sequence's change in landscape and portrait, the test pad, the presets,
+  the setup), made into GIFs with `tools/gifs-v3.sh`; on the agent host in `~/.local/state/experiments/luwte-v4/r1`,
+  `r2`, `r3` (the last is the final code), with the contact sheets the reviewers saw.
 
 ## Scores
 
-TBD
+Three rounds on 29 Dec 2026, from both stakeholders' views. Opus: two independent reviewers, one for the player
+(calm, safety, responsiveness, accessibility, NAH fit) and one for the carer (words, speed, layout, correctness,
+accessibility); both drove the app in a memory-capped browser and verified their findings by running them. agy
+(Gemini, read-only, from the code, the screenshots and the films' frames) scored both views. Target 8, a goal, not a
+gate.
+
+| Round | Opus player (calm / safety / response / access / NAH) | Opus carer (words / speed / layout / correct / access) | agy player (calm / safety / response / access) | agy carer (words / speed / layout / correct) | Main changes after it |
+|---|---|---|---|---|---|
+| 1 | 7 / 7 / 5 / 7 / 7 | 7 / 6 / 7 / 7 / 8 | 7 / 7 / 7 / 8 | 8 / 7 / 6 / 6 | A touch time silenced swipes (Wind, Zand): a waiting touch now counts where it is, with a faint light meanwhile; a hand held through a change went dead; touches and switches during a change; the strip over the scan ring and undimmed; the run's controls below the fold; a pause carried into the next step; a profile switch reset the run; Prikkelarm said more than it did; layout overflow in portrait |
+| 2 | 8 / 7 / 8 / 8 / 8 | 8 / 8 / 8 / 9 / 8 | 9 / 8 / 9 / 8 | 8 / 9 / 7 / 8 | A palm left out came back after a change; the strip dropped abruptly under the ring; the palm switch hidden in the fold; restart without a second tap; the bar's buttons apart in portrait; five-choice rows; a finished run on a profile's return |
+| 3 (agy) | | | 9 / 9 / 9 / 9 | 8 / 9 / 8 / 9 | The palm switch under the test pad; the pad lets a palm wait as play does |
+
+No HIGH finding was left open after round 2. The round-2 findings of the two Opus reviewers were fixed after their
+round and checked by agy in round 3 (from the code and screenshots), not by them again.
+
+## Frame rate
+
+`tools/luwte-fps.py` (now with `--palette` and `--strip`) on GitHub Actions' clean runner (`.github/workflows/fps.yml`,
+4x CPU slowing, headless Chromium with a software compositor), tablet 1180x820:
+
+| | Water | Zand | Licht | Wind |
+|---|---|---|---|---|
+| Colour (the default: no filter), no sequence | 46 to 59 fps | 60 | 60 | 59 to 60 |
+| Grey palette and the strip | 33 to 40 | 60 | 54 to 60 | 40 to 55 |
+
+On the phone size every case stays at 59 to 60. The script's own work per frame is 1 to 2 ms in every case. **The
+grey (and muted, rich) palette costs frames** where the scene has many moving layers (Water's reeds, pads and fish;
+Wind's grass): the colour filter over the stage makes the compositor draw the whole stage once more each frame. A
+quick comparison on the (busy) agent host put that on the filter, not the strip. A software compositor exaggerates
+it; a tablet's GPU does a colour matrix cheaply, but that is not shown. To measure on the tablet. If it costs there
+too: draw the grey palette into the scenes' own colours instead of a filter (the still layers are drawn once).
 
 ## Not done here
+## Not done here
 
-- Eight profiles (roadmap `carer-tools-v4` named it): the bar has room for four symbols at tablet width; to come with
-  a profile row of its own.
+- Eight profiles (roadmap `carer-tools-v4` named it; now its own item `profiles-8`): the bar has room for four symbols
+  at tablet width; to come with a profile row of its own.
 - Bazibo activities (roadmap `bazibo-activities`), choosing within a sequence ("kies je volgende"), the active layer
   that cannot fail, stories: next.
 - Nothing tried with a carer, a resident or a real tablet yet.
