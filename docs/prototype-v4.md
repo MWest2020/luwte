@@ -105,7 +105,7 @@ slider says it does not work on an iPad.
 
 ## Checks
 
-- Unit tests (`npm test`): 103, all green. New in `tests/unit/v4.test.mjs` (23): the settings (defaults unchanged,
+- Unit tests (`npm test`): 103, all green. New in `tests/unit/v4.test.mjs` (14): the settings (defaults unchanged,
   damaged values, the slider's steps and the palm switch apart, presets and `presetOf`, a palette for one scene,
   language, a sequence skipping "Eerst kiezen"), the touch gate (large, waiting, a swipe that lasts, repeats, the test
   pad's verdicts and its size detection), the run (steps, the shrinking area, pause and hold, a pause ending with its
