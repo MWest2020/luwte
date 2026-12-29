@@ -14,7 +14,9 @@ import { LENGTHS, FADES } from './session.js';
 
 export const KEY = 'luwte.v1';
 export const PROFILES = Object.freeze(['maan', 'blad', 'golf', 'steen']);
-export const SCENES = Object.freeze(['water', 'zand', 'licht', 'wind']);
+export const SCENES = Object.freeze(['water', 'zand', 'licht', 'wind', 'klank']);
+/** The scenes that are activities (from Bazibo's games, in Luwte's style): Klank, tone bars to play. */
+export const ACTIVITIES = Object.freeze(['klank']);
 /** What the app opens with: straight into the profile's scene, or the picture chooser first (the player picks). */
 export const STARTS = Object.freeze(['scene', 'kiezen']);
 export const ACCESS = Object.freeze(['geen', 'schakelaar', 'twee', 'toetsenbord']);

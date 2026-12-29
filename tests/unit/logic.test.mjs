@@ -247,8 +247,9 @@ test('settings: the two switches never share a key; Android space and enter matc
   assert.equal(S.current(S.update(st, { accept: 5 })).accept, 0);
 });
 
-test('settings: four scenes; what the app opens with; a new device opens on the chooser until a scene is chosen', () => {
-  assert.deepEqual([...S.SCENES], ['water', 'zand', 'licht', 'wind']);
+test('settings: four scenes and Klank; what the app opens with; a new device opens on the chooser until a scene is chosen', () => {
+  assert.deepEqual([...S.SCENES], ['water', 'zand', 'licht', 'wind', 'klank']);
+  assert.deepEqual([...S.ACTIVITIES], ['klank']);
   const fresh = S.cleanState({});
   assert.equal(fresh.device.started, false);
   assert.equal(S.opensChooser(fresh), true, 'a new device: the chooser, so every scene is seen');

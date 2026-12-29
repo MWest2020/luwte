@@ -39,6 +39,7 @@
       <button type="button" class="k-tile" data-scene="zand" aria-label="Zand" data-t-label="s.zand"><span class="k-pic"><img src="img/zand.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.zand">Zand</span></button>
       <button type="button" class="k-tile" data-scene="licht" aria-label="Licht" data-t-label="s.licht"><span class="k-pic"><img src="img/licht.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.licht">Licht</span></button>
       <button type="button" class="k-tile" data-scene="wind" aria-label="Wind" data-t-label="s.wind"><span class="k-pic"><img src="img/wind.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.wind">Wind</span></button>
+      <button type="button" class="k-tile" data-scene="klank" aria-label="Klank" data-t-label="s.klank"><span class="k-pic"><img src="img/klank.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.klank">Klank</span></button>
     </div>
     <p class="k-hint">Later een andere scène of andere instellingen: houd de hoek rechtsboven 1 seconde vast.</p>
   </div>
@@ -124,7 +125,7 @@
       <div class="presets" role="group" aria-labelledby="h-quick">
         <button type="button" class="preset arm" data-preset="arm" aria-pressed="false"><b data-t="q.arm">Prikkelarm</b><small data-t="q.arm.sub">grijs, heel zacht, gedimd, niets beweegt vanzelf</small></button>
         <button type="button" class="preset gewoon" data-preset="gewoon" aria-pressed="false"><b data-t="q.gewoon">Gewoon</b><small data-t="q.gewoon.sub">zoals Luwte begint</small></button>
-        <button type="button" class="preset rijk" data-preset="rijk" aria-pressed="false"><b data-t="q.rijk">Prikkelrijk</b><small data-t="q.rijk.sub">meer kleur, klank en beweging; nooit flitsen</small></button>
+        <button type="button" class="preset rijk" data-preset="rijk" aria-pressed="false"><b data-t="q.rijk">Prikkelrijk</b><small data-t="q.rijk.sub">meer kleur, geluid en beweging; nooit flitsen</small></button>
       </div>
       <button type="button" class="pill" id="wiz-open" data-t="q.wizard">Instellen in 3 stappen</button>
     </section>
@@ -273,7 +274,9 @@
             <label><input type="radio" name="scene" value="zand"><span><img class="pic" src="img/zand.jpg" alt="" width="300" height="400"><i data-t="s.zand">Zand</i></span></label>
             <label><input type="radio" name="scene" value="licht"><span><img class="pic" src="img/licht.jpg" alt="" width="300" height="400"><i data-t="s.licht">Licht</i></span></label>
             <label><input type="radio" name="scene" value="wind"><span><img class="pic" src="img/wind.jpg" alt="" width="300" height="400"><i data-t="s.wind">Wind</i></span></label>
+            <label><input type="radio" name="scene" value="klank"><span><img class="pic" src="img/klank.jpg" alt="" width="300" height="400"><i data-t="s.klank">Klank</i><small class="kind" data-t="s.activity">activiteit</small></span></label>
           </div>
+          <p class="note" id="klank-note" data-t="s.klank.note">Klank: klankstaven over het hele scherm, elke aanraking een zachte toon; alle tonen passen bij elkaar. Prikkelarm: een zachtere toon, minder licht, geen kringen. Prikkelrijk: tot zeven staven en een vollere toon.</p>
         </fieldset>
         <fieldset class="plain" id="start-pick">
           <legend class="lab" data-t="s.open">Bij het openen van Luwte</legend>

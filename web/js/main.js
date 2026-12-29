@@ -10,6 +10,7 @@ import { createWater } from './scenes/water.js';
 import { createZand } from './scenes/zand.js';
 import { createLicht } from './scenes/licht.js';
 import { createWind } from './scenes/wind.js';
+import { createKlank } from './scenes/klank.js';
 import { createCarer, sceneName as nameOf } from './carer.js';
 import { createChooser } from './chooser.js';
 import { t, setLang, applyDom } from './i18n.js';
@@ -59,7 +60,7 @@ const dim = $('#dim');
 const veil = $('#veil');
 const corner = $('#corner');
 
-const scenes = { water: createWater(), zand: createZand(), licht: createLicht(), wind: createWind() };
+const scenes = { water: createWater(), zand: createZand(), licht: createLicht(), wind: createWind(), klank: createKlank() };
 const label = (sc) => t(`aria.${S.SCENES.includes(sc) ? sc : 'water'}`);
 let scene = null;
 // eslint-disable-next-line prefer-const
@@ -236,6 +237,8 @@ function placeScan(jump = false) {
 
 function sound(ev) {
   if (!ev) return;
+  // Klank: a tone bar, its own voice (every finger its own note: no gap between two, a cap on the voices, audio.js)
+  if (ev.klank) return void audio.klankNote(ev.klank.f, ev.klank);
   // the sand's breath (or the wind's) first, the note a moment later (two sounds at the same instant: the calm limiter
   // drops one)
   if (ev.shh) audio.shh(ev.shh);
@@ -1575,6 +1578,7 @@ if (TEST) {
       strip: !strip.hidden,
       palette: document.body.dataset.palette,
       waiting: waiting.size,
+      audio: audio.stats(),
     }),
     skip: (ms) => {
       clockSkip += ms;

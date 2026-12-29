@@ -12,7 +12,7 @@ Luwte: rustig aanraakspel
 
 ## Short description (80)
 
-Rustig spelen met water, zand, licht en wind. Elke aanraking krijgt antwoord.
+Rustig spelen met water, zand, licht, wind en klank. Niets kan fout gaan.
 
 ## Description (4000)
 
@@ -20,11 +20,12 @@ Luwte is rustig spel zonder woorden, voor volwassenen en jongeren met niet-aange
 
 Elke aanraking krijgt een zacht antwoord. Er valt niets te winnen en er kan niets fout gaan. Er is geen tijdsdruk, er zijn geen punten en geen opdrachten.
 
-VIER SCÈNES
+VIER SCÈNES EN EEN ACTIVITEIT
 • Water: een vijver in de avond. Een aanraking maakt kringen in het water.
 • Zand: teken lijnen in het zand, met elke vinger of met een hark.
 • Licht: zachte lichtjes boven het water komen naar de hand.
 • Wind: lang gras in de schemer buigt mee met de hand.
+• Klank: klankstaven over het hele scherm. Elke vinger speelt een eigen zachte toon, met twee handen tegelijk ook; alle tonen klinken goed samen.
 
 Elke vinger krijgt een eigen antwoord. Een hele hand telt als één aanraking.
 
@@ -36,7 +37,10 @@ OOK ZONDER AANRAKEN
 
 DE BEGELEIDER STELT IN
 Houd de hoek rechtsboven één seconde vast voor het scherm van de begeleider (drie seconden als u dat instelt). Een pincode van vier cijfers kan, en hoeft niet.
-• Prikkels: geluid en hoogste volume, helderheid, contrast, beweging en drukte. Luwte begint aan de rustige kant.
+• Prikkels: geluid en hoogste volume, helderheid, contrast, kleuren (ook grijs), beweging en drukte. Luwte begint aan de rustige kant.
+• Prikkelarm, Gewoon of Prikkelrijk in één tik.
+• Aanraken per profiel: hoe lang een aanraking moet duren voordat die telt, dubbel tikken negeren, met een proefvlak om het te proberen.
+• Een reeks van tot vijf stappen, elk een scène of Klank met een eigen duur; onderaan kleine plaatjes van wat nog komt.
 • Alles stil: geluid en beweging in één keer uit.
 • Voor alle scènes, of voor één scène apart.
 • Sessie: 10, 20 of 30 minuten, of open. Het einde dooft zacht uit; de scène stopt niet plotseling.
@@ -49,4 +53,4 @@ PRIVACY
 • De instellingen blijven op de tablet.
 
 GOED OM TE WETEN
-Luwte is een vroege versie met vier scènes. Luwte is spel: geen behandeling en geen medisch hulpmiddel. De teksten voor de begeleider zijn in het Nederlands; het spel zelf heeft geen woorden.
+Luwte is een vroege versie met vier scènes en één activiteit. Luwte is spel: geen behandeling en geen medisch hulpmiddel. De teksten voor de begeleider zijn in het Nederlands en het Engels; het spel zelf heeft geen woorden.
