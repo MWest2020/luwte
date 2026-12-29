@@ -7,7 +7,7 @@
 // touch anywhere plays the bar of its area (nothing misses). Low to high from left to right (landscape) or from the
 // bottom up (portrait). One calm scale (C major pentatonic), so any notes together sound good. Nothing is scored and
 // nothing fails. Pure; tests/unit/klank.test.mjs.
-import { CALM_SCALE } from '../audio.js';
+import { CALM_SCALE } from './scale.js';
 
 /** The calm scale's steps the bars play: five (Drukte Weinig) or seven (Meer). */
 export const KLANK_STEPS = Object.freeze({ 5: Object.freeze([2, 3, 4, 5, 6]), 7: Object.freeze([1, 2, 3, 4, 5, 6, 7]) });
@@ -16,17 +16,64 @@ export const KLANK_MIN = 120;
 /** CSS px: a sliding finger plays the next bar once it is this far into that bar's area (no flutter on a border). */
 export const KLANK_EDGE = 14;
 
-/** How many bars: five, seven at Drukte Meer, fewer where the screen is too small for areas of KLANK_MIN px. */
+/**
+ * How many bars: five, seven at Drukte Meer where there is room for seven areas of KLANK_MIN px (else five), fewer
+ * than five only where there is no room for five. Never six: the bars' notes and tones are made for five and seven.
+ */
 export function barCount(w, h, busy = 'weinig') {
-  const want = busy === 'meer' ? 7 : 5;
-  const long = Math.max(w, h);
-  return Math.max(3, Math.min(want, Math.floor(long / KLANK_MIN)));
+  const room = Math.floor(Math.max(w, h) / KLANK_MIN);
+  if (busy === 'meer' && room >= 7) return 7;
+  return Math.max(3, Math.min(5, room));
 }
 
-/** The notes (Hz) of n bars, low to high (n of 5 or 7: those; fewer: the lowest of the five). */
+/** The notes (Hz) of n bars, low to high (5 or 7: those; fewer: the lowest of the five; six: the lowest of the seven). */
 export function notesOf(n) {
-  const steps = n >= 7 ? KLANK_STEPS[7] : KLANK_STEPS[5].slice(0, n);
+  const steps = n >= 6 ? KLANK_STEPS[7].slice(0, n) : KLANK_STEPS[5].slice(0, n);
   return steps.map((k) => CALM_SCALE[k]);
+}
+
+// ---------- the bars' colours ----------
+// Clay, ochre, sage, slate blue, heather (seven: with sand and a grey teal between), each made as light as it must be
+// for its place: the bars get lighter with the pitch in what the eye sees (luminance, not HSL lightness), and in grey
+// too (Kleuren: Grijs is a grayscale filter, which weighs the sRGB values: GREY below), each a clear step from the next.
+const HUES = { 5: [14, 40, 96, 206, 276], 7: [14, 32, 48, 96, 170, 210, 276] };
+const SATS = { 5: [30, 32, 24, 30, 26], 7: [30, 32, 30, 24, 22, 30, 26] };
+/** The grey value (0..1, luminance) of the lowest and the highest bar: normal contrast, and high contrast. */
+export const BAR_Y = Object.freeze({ normaal: Object.freeze([0.14, 0.5]), hoog: Object.freeze([0.16, 0.64]) });
+
+const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+/** [r, g, b] 0..255 of hsl(h, s%, l%). */
+export function hslRgb(h, s, l) {
+  const S = s / 100;
+  const L = l / 100;
+  const a = S * Math.min(L, 1 - L);
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    return L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [f(0), f(8), f(4)].map((v) => Math.round(v * 255));
+}
+/** The luminance of a colour once Grijs (CSS grayscale(1)) has made it grey. */
+export const GREY = ([r, g, b]) => lin((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255);
+
+/** The bars' colours: [{ h, s, l }] (HSL, l in %), low to high, for n bars in contrast 'normaal' or 'hoog'. */
+export function barColours(n, contrast = 'normaal') {
+  const hues = n >= 6 ? HUES[7].slice(0, n) : HUES[5].slice(0, n);
+  const sats = n >= 6 ? SATS[7].slice(0, n) : SATS[5].slice(0, n);
+  const [y0, y1] = BAR_Y[contrast === 'hoog' ? 'hoog' : 'normaal'];
+  return hues.map((h, i) => {
+    const t = n > 1 ? i / (n - 1) : 0;
+    // evenly spaced in contrast ratio: each bar the same step lighter than the one before
+    const want = (y0 + 0.05) * ((y1 + 0.05) / (y0 + 0.05)) ** t - 0.05;
+    let lo = 0;
+    let hi = 100;
+    for (let k = 0; k < 30; k++) {
+      const mid = (lo + hi) / 2;
+      if (GREY(hslRgb(h, sats[i], mid)) < want) lo = mid;
+      else hi = mid;
+    }
+    return { h, s: sats[i], l: Math.round(((lo + hi) / 2) * 10) / 10 };
+  });
 }
 
 /**
@@ -123,8 +170,8 @@ export const KLANK_VOICES = 8;
  * The loudest a single strike may be (the voice's peak gain before the master level, all its partials together: they
  * share it), and all voices together at the worst moment (KLANK_VOICES struck at once, at full strength).
  */
-export const KLANK_PEAK = 0.1; // (Water's and Licht's notes peak at about 0.06: a bar is a little louder, it is the activity)
-export const KLANK_SUM = 0.45;
+export const KLANK_PEAK = 0.07; // (a Water note peaks at about 0.08, a Licht note at 0.05: a bar is no louder than Water)
+export const KLANK_SUM = 0.32;
 
 /**
  * The peak of a new strike while `ringing` others still sound: softer the more there are, so ten fingers together are
@@ -147,6 +194,35 @@ export function planVoice(voices, bar, now, cap = KLANK_VOICES) {
   const rest = live.filter((v) => v.bar !== bar);
   while (rest.length >= cap) choke.push(rest.shift().k);
   return { choke, ringing: rest.length };
+}
+
+// ---------- a hand sliding over the bars ----------
+
+/**
+ * A hand that slides (or trembles) over the bars: whether its move to (x, y) at t (s) plays a bar now. `h` is the
+ * hand's own state, changed in place: { bar, prev, at, ax, ay } (the bar it plays, the one it came from, when and where
+ * it last played). `slide` is the profile's touch slide (px, gate.js: how far a tremor goes). Rules:
+ * - the next bar plays once the hand is max(KLANK_EDGE, 0.6 x slide) px into its area;
+ * - not more than one bar in SLIDE_GAP s from one hand (a fast sweep plays the bars it rests on, not a burst);
+ * - back to the bar it just came from only after BACK_GAP s and once it moved far from where it last played: a
+ *   tremor over a border plays one note, never a trill; a real slide back plays. Further: 1.5 x slide px (a tremor
+ *   of the size the carer set, from one side to the other, stays one note).
+ * Returns the bar to play, or -1.
+ */
+export const SLIDE_GAP = 0.12;
+export const BACK_GAP = 0.35;
+export function slideStep(bars, h, x, y, t, slide = 40) {
+  const s = Math.max(40, Number(slide) || 40);
+  const j = slideTo(bars, h.bar ?? -1, x, y, Math.max(KLANK_EDGE, 0.6 * s));
+  if (j === h.bar || j < 0) return -1;
+  if (t - h.at < SLIDE_GAP) return -1;
+  if (j === h.prev && (t - h.at < BACK_GAP || Math.hypot(x - h.ax, y - h.ay) < 1.5 * s)) return -1;
+  h.prev = h.bar;
+  h.bar = j;
+  h.at = t;
+  h.ax = x;
+  h.ay = y;
+  return j;
 }
 
 /** How bright a struck bar is `age` s after the strike (0..1): it comes in over `rise` s and fades over two seconds. */

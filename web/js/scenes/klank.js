@@ -10,7 +10,7 @@
 //
 // Layers: `base` (the felt, the frame's rails and cords, the bars, drawn once per size), `over` (one light per bar: a
 // sprite drawn once, only faded), `fx` (the rings, drawn only while there are any), `top` (a soft vignette).
-import { layoutBars, barAt, slideTo, toneOf, TONES, glowAt } from '../core/klank.js';
+import { layoutBars, barAt, slideStep, toneOf, TONES, glowAt, barColours } from '../core/klank.js';
 import { onScreen } from './stage.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,14 +18,12 @@ const RING_LIFE = 1.9; // s
 const MAX_RINGS = 10;
 const HELD = 0.32; // how lit a bar stays under a resting hand (of its full light)
 
-// The bars' tones low to high: clay, ochre, sage, slate blue, heather (seven: with sand and a grey teal between).
-// Lightness rises with the pitch, so the bars stay apart in grey too (Kleuren: Grijs).
-const HUES = { 5: [14, 40, 96, 206, 276], 7: [14, 32, 48, 96, 170, 210, 276] };
-const SATS = { 5: [30, 30, 18, 20, 16], 7: [30, 30, 26, 18, 16, 20, 16] };
+const RING_GAP = 0.3; // s: one hand sends at most one ring in this time (a slide or a tremor is never a shower)
+const LET_GO = 0.6; // s: a bar's light under a hand that lifts fades over about this time (never off at once)
 
 const LOOK = {
-  normaal: { felt: ['#2B313A', '#1B2027', '#14181D'], rail: 'rgba(58,44,36,0.75)', cord: 'rgba(206,194,172,0.22)', peg: 'rgba(24,20,18,0.55)', L0: 40, L1: 68, edge: null, light: [255, 241, 210], vig: 0.42 },
-  hoog: { felt: ['#1C2128', '#12161B', '#0C0F13'], rail: 'rgba(50,38,30,0.9)', cord: 'rgba(220,210,190,0.3)', peg: 'rgba(12,10,8,0.7)', L0: 48, L1: 78, edge: 'rgba(255,248,232,0.85)', light: [255, 247, 226], vig: 0.3 },
+  normaal: { felt: ['#2B313A', '#1B2027', '#14181D'], rail: 'rgba(58,44,36,0.75)', cord: 'rgba(206,194,172,0.22)', peg: 'rgba(24,20,18,0.55)', edge: null, light: [255, 241, 210], vig: 0.42 },
+  hoog: { felt: ['#1C2128', '#12161B', '#0C0F13'], rail: 'rgba(50,38,30,0.9)', cord: 'rgba(220,210,190,0.3)', peg: 'rgba(12,10,8,0.7)', edge: 'rgba(255,248,232,0.85)', light: [255, 247, 226], vig: 0.3 },
 };
 
 export function createKlank() {
@@ -48,14 +46,14 @@ export function createKlank() {
   let strikes = 0; // how many tones the bars gave (tests)
   let last = -1; // the last bar struck (tests)
   let held = new Set(); // bars a hand rests on
+  const freed = []; // per bar: when the last hand on it lifted (its resting light fades from then)
   let reducedNow = false;
+  let slide = 40; // the profile's touch slide (px): how far a tremor goes (gate.js)
+  let cols = [];
 
   const colourOf = (i, n, dl = 0) => {
-    const t = n > 1 ? i / (n - 1) : 0;
-    const hues = HUES[n] || HUES[5].slice(0, n);
-    const sats = SATS[n] || SATS[5].slice(0, n);
-    const L = look.L0 + (look.L1 - look.L0) * t + dl;
-    return `hsl(${hues[i]} ${sats[i]}% ${clamp(L, 0, 100).toFixed(1)}%)`;
+    const c = cols[i] || { h: 0, s: 0, l: 50 };
+    return `hsl(${c.h} ${c.s}% ${clamp(c.l + dl, 0, 100).toFixed(1)}%)`;
   };
 
   function resize(w, h, opts) {
@@ -65,9 +63,14 @@ export function createKlank() {
     k = clamp(Math.min(w, h) / 800, 0.6, 1.4);
     look = LOOK[opts.contrast === 'hoog' ? 'hoog' : 'normaal'];
     bars = layoutBars(w, h, opts.busy);
+    cols = barColours(bars.length, opts.contrast);
     zones = bars.map((b) => onScreen({ x: b.cx, y: b.cy, r: Math.max(64, Math.min(130 * k, Math.min(b.area.w, b.area.h) * 0.46)) }, w, h));
     struck.length = 0;
-    for (let i = 0; i < bars.length; i++) struck.push(-Infinity);
+    freed.length = 0;
+    for (let i = 0; i < bars.length; i++) {
+      struck.push(-Infinity);
+      freed.push(-Infinity);
+    }
     rings.length = 0;
     held = new Set();
     for (const layer of [opts.under, opts.over]) layer.replaceChildren();
@@ -219,32 +222,46 @@ export function createKlank() {
   // ---------- input ----------
 
   /** Bar i struck at (x, y): its light and its ring now; the tone for main.js to play. */
-  function strike(i, x, y, vol) {
+  function strike(i, x, y, vol, hand = null) {
     const b = bars[i];
     if (!b) return null;
     struck[i] = clock;
     strikes++;
     last = i;
     const T = TONES[tone];
-    if (!faint && T.rings > 0) {
-      for (let n = 0; n < T.rings; n++) rings.push({ x, y, age: 0, bar: i, s: n ? 0.6 : 1, out: 1, delay: n * 0.24 });
+    if (!faint && T.rings > 0 && !(hand && clock - (hand.ringAt ?? -Infinity) < RING_GAP)) {
+      if (hand) hand.ringAt = clock;
+      // (with reduced motion one ring: a second would only lie on top of it)
+      const n_ = reducedNow ? 1 : T.rings;
+      for (let n = 0; n < n_; n++) rings.push({ x, y, age: 0, bar: i, s: n ? 0.6 : 1, out: 1, delay: n * 0.24 });
       const live = rings.filter((q) => !q.going);
       for (let n = 0; n < live.length - MAX_RINGS; n++) live[n].going = true;
     }
     return { klank: { f: b.f, bar: i, vol, tone } };
   }
 
-  function down(hand) {
+  /** A hand's sliding state (core/klank.js slideStep): where and when it last played, and the bar it came from. */
+  const startSlide = (hand) => {
     hand.bar = barAt(bars, hand.x, hand.y);
-    return strike(hand.bar, hand.x, hand.y, hand.big ? 0.75 : 1);
+    hand.prev = -1;
+    hand.at = clock;
+    hand.ax = hand.x;
+    hand.ay = hand.y;
+  };
+
+  function down(hand) {
+    startSlide(hand);
+    return strike(hand.bar, hand.x, hand.y, hand.big ? 0.75 : 1, hand);
   }
 
-  /** A hand moves: once it is well into the next bar's area, that bar sounds (sliding over the bars plays them). */
+  /**
+   * A hand moves: once it is well into the next bar's area, that bar sounds (sliding over the bars plays them); a
+   * tremor over a border plays one note, not a trill (slideStep: the profile's slide sets how far a tremor goes).
+   */
   function move(hand) {
-    const j = slideTo(bars, hand.bar ?? -1, hand.x, hand.y);
-    if (j === hand.bar) return null;
-    hand.bar = j;
-    return strike(j, hand.x, hand.y, hand.big ? 0.65 : 0.85);
+    const j = slideStep(bars, hand, hand.x, hand.y, clock, slide);
+    if (j < 0) return null;
+    return strike(j, hand.x, hand.y, hand.big ? 0.65 : 0.85, hand);
   }
 
   function up() {
@@ -252,7 +269,7 @@ export function createKlank() {
   }
 
   /** The same touch back on the glass (a tremor's bounce) or a hand's middle moved by its fingers: no new tone. */
-  const settle = (hand) => (hand.bar = barAt(bars, hand.x, hand.y));
+  const settle = (hand) => startSlide(hand);
 
   function act(i) {
     const b = bars[i % bars.length];
@@ -264,7 +281,9 @@ export function createKlank() {
   function step(dt, hands, motion) {
     clock += dt;
     reducedNow = !!motion.reduced;
-    held = new Set(hands.map((h) => h.bar).filter((i) => i >= 0));
+    const now = new Set(hands.map((h) => h.bar).filter((i) => i >= 0));
+    for (const i of held) if (!now.has(i)) freed[i] = clock;
+    held = now;
     const pace = motion.reduced ? 1 : Math.max(0.5, motion.speed || 0.6);
     for (const q of rings) {
       if (q.delay > 0) q.delay -= dt;
@@ -272,7 +291,7 @@ export function createKlank() {
       if (q.going) q.out = Math.max(0, q.out - dt / 0.4);
     }
     for (let i = rings.length - 1; i >= 0; i--) if (rings[i].age >= RING_LIFE || rings[i].out <= 0) rings.splice(i, 1);
-    const lit = struck.some((t) => clock - t < 5);
+    const lit = struck.some((t) => clock - t < 5) || freed.some((t) => clock - t < LET_GO * 6);
     return lit || rings.length > 0 || ringsOn || held.size > 0;
   }
 
@@ -280,7 +299,8 @@ export function createKlank() {
   function lightOf(i) {
     const T = TONES[tone];
     const g = glowAt(clock - struck[i], T.rise) * T.glow;
-    const h = held.has(i) ? HELD * T.glow : 0;
+    // a resting hand keeps its bar softly lit; when it lifts, that light fades (never off at once)
+    const h = HELD * T.glow * (held.has(i) ? 1 : Math.exp(-Math.max(0, clock - freed[i]) / (LET_GO / 3)));
     return Math.max(g, h) * (faint ? 0.35 : 1);
   }
 
@@ -321,7 +341,10 @@ export function createKlank() {
   return {
     name: 'klank',
     resize,
-    configure: (c) => (tone = toneOf(c)),
+    configure: (c) => {
+      tone = toneOf(c);
+      slide = Number(c.slide) || 40;
+    },
     down,
     move,
     up,

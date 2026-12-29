@@ -75,8 +75,8 @@ body.hc #play[data-scene="zand"] #glow .halo { background: radial-gradient(close
 /* resting (two idle rounds, until the next press): the same ring, its light and bloom at half; nothing moves */
 #scan.resting { --q: 0.6; --g: 0.5; animation: none; }
 /* on dark water (and the dark dusk of Licht and Wind) the light band carries the contrast by itself: a thinner band, a
-   small halo, no shadow edge to speak of */
-#play:not([data-scene="zand"]) #scan {
+   small halo, no shadow edge to speak of. Klank keeps the full ring with its dark edge: its bars are light. */
+#play:not([data-scene="zand"]):not([data-scene="klank"]) #scan {
   --band: 5px;
   border-color: rgba(255, 243, 214, calc(0.32 + 0.58 * var(--a)));
   background: none;
@@ -96,7 +96,7 @@ body.hc #scan {
     inset 0 0 0 var(--edge) #2A2011,
     inset 0 0 6px calc(var(--edge) + 1px) rgba(42, 32, 17, 0.4);
 }
-body.hc #play:not([data-scene="zand"]) #scan {
+body.hc #play:not([data-scene="zand"]):not([data-scene="klank"]) #scan {
   --band: 7px;
   border-color: rgba(255, 246, 224, calc(0.5 + 0.5 * var(--a)));
   box-shadow:
@@ -164,8 +164,9 @@ body.still #kiezen, body.still .k-pic { transition: none; }
   .k-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; width: min(100%, 560px); }
   .k-tile { gap: 6px; grid-column: span 2; }
   .k-tile:nth-child(5) { grid-column: 2 / span 2; }
-  .k-pic { border-radius: 20px; }
-  .k-pic img { max-height: calc((100vh - 290px) / 3); }
+  /* the picture keeps its 3:4 when the height is what limits it (never cut to a wide strip) */
+  .k-pic { border-radius: 20px; width: fit-content; max-width: 100%; margin: 0 auto; }
+  .k-pic img { width: auto; max-width: 100%; max-height: calc((100vh - 290px) / 3); }
   #kiezen[data-mode="speler"] { padding-top: 104px; }
   #kiezen[data-mode="speler"] .k-pic img { max-height: calc((100vh - 190px) / 3); }
   .k-name { font-size: 16px; }
@@ -289,6 +290,7 @@ fieldset.row > legend.rl { float: left; }
 .seg.pics { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 .seg.pics span { min-height: 104px; gap: 8px; padding: 10px 8px; align-content: center; }
 .seg.pics small.kind { margin-top: -6px; font-size: 13px; font-weight: 400; } /* Klank: an activity, not a scene */
+.seg.pics label:has(input[value="klank"]) { grid-column: 1 / -1; } /* the activity on a row of its own, under the scenes */
 /* the four scenes as small pictures, the same as on the chooser */
 .pic { display: block; width: 100px; height: 64px; object-fit: cover; border-radius: 9px; box-shadow: 0 0 0 1px rgba(31, 42, 48, 0.18); }
 .seg input:checked + span .pic { box-shadow: 0 0 0 2px rgba(246, 241, 230, 0.82); }

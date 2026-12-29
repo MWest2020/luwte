@@ -148,7 +148,7 @@ test('two switches and the keyboard on the chooser: one moves, the other picks; 
   const p2 = await page.context().newPage();
   await open(p2, { start: 'kiezen', scene: 'water', access: 'toetsenbord' });
   await p2.keyboard.press('ArrowLeft');
-  await expect(p2.locator('.k-tile.on')).toHaveAttribute('data-scene', 'wind');
+  await expect(p2.locator('.k-tile.on')).toHaveAttribute('data-scene', 'klank'); // (round to the last tile)
   await p2.keyboard.press('ArrowRight');
   await p2.keyboard.press('ArrowRight');
   await expect(p2.locator('.k-tile.on')).toHaveAttribute('data-scene', 'zand');

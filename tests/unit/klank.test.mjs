@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as K from '../../web/js/core/klank.js';
 import { CALM_SCALE } from '../../web/js/audio.js';
 import * as S from '../../web/js/settings.js';
+import { ratio, over } from '../../web/js/contrast.js';
 
 const SCREENS = [
   [1180, 820],
@@ -21,6 +22,14 @@ test('klank: five bars, seven at Drukte Meer; never an area under 120 px (fewer 
   assert.equal(K.barCount(1180, 820, 'meer'), 7);
   assert.equal(K.barCount(390, 844, 'meer'), 7);
   assert.equal(K.barCount(640, 360, 'meer'), 5);
+  // never six: a 7-inch tablet (768 wide) at Meer gets five
+  for (let long = 300; long <= 1400; long += 4) for (const busy of ['weinig', 'meer']) assert.notEqual(K.barCount(long, 300, busy), 6, `${long} ${busy}`);
+  assert.equal(K.barCount(768, 450, 'meer'), 5);
+  // every note and colour defined for any count
+  for (let n = 3; n <= 7; n++) {
+    assert.ok(K.notesOf(n).every((f) => f > 0));
+    assert.ok(K.barColours(n).every((c) => Number.isFinite(c.h + c.s + c.l)));
+  }
   for (const [w, h] of SCREENS) {
     for (const busy of ['weinig', 'meer']) {
       const bars = K.layoutBars(w, h, busy);
@@ -47,7 +56,7 @@ test('klank: the areas cover the whole screen without overlap; each bar lies ins
 });
 
 test('klank: every note is of the calm scale (pentatonic: any notes together sound good), none below 200 Hz', () => {
-  for (const n of [3, 4, 5, 7]) {
+  for (const n of [3, 4, 5, 6, 7]) {
     const notes = K.notesOf(n);
     assert.equal(notes.length, n);
     for (const f of notes) {
@@ -96,6 +105,58 @@ test('klank: a finger sliding over the bars plays each bar it comes to, but not 
   assert.equal(K.slideTo(port, 0, 200, 844 - ah - 4), 0);
   assert.equal(K.slideTo(port, 0, 200, 844 - ah - K.KLANK_EDGE), 1);
   assert.equal(K.slideTo(port, 1, 200, 844 - ah + 4), 1);
+});
+
+test('klank: the bars get lighter with the pitch in what the eye sees, in colour and in grey: a clear step each, and the lowest clear of the felt at Prikkelarm', () => {
+  const felt = [0x1b, 0x20, 0x27];
+  const dim = [0x0b, 0x12, 0x16]; // #dim (main.js): its opacity is 1 - brightness
+  for (const contrast of ['normaal', 'hoog']) {
+    for (const n of [5, 7]) {
+      const rgb = K.barColours(n, contrast).map((c) => K.hslRgb(c.h, c.s, c.l));
+      const grey = rgb.map((c) => {
+        const v = Math.round(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]);
+        return [v, v, v];
+      });
+      for (let i = 1; i < n; i++) {
+        assert.ok(ratio(grey[i], grey[i - 1]) >= (n === 5 ? 1.25 : 1.18), `${contrast} ${n}: grey ${i - 1}-${i} ${ratio(grey[i], grey[i - 1]).toFixed(2)}`);
+        assert.ok(ratio(rgb[i], rgb[i - 1]) >= (n === 5 ? 1.2 : 1.12), `${contrast} ${n}: colour ${i - 1}-${i}`);
+      }
+      // at Prikkelarm's brightness (0.7) and in grey: the lowest bar still 2:1 against the felt
+      const a = over(dim, grey[0], 0.3);
+      const b = over(dim, felt.map(() => Math.round(0.2126 * felt[0] + 0.7152 * felt[1] + 0.0722 * felt[2])), 0.3);
+      assert.ok(ratio(a, b) >= 2, `${contrast} ${n}: lowest bar on the felt ${ratio(a, b).toFixed(2)}`);
+    }
+  }
+});
+
+test('klank: a tremor over a border plays one note, never a trill; a real slide plays every bar, back again too', () => {
+  const bars = K.layoutBars(1180, 820); // areas 236 px wide, border at 236
+  const run = (slide, amp, hz, secs = 2) => {
+    const h = { bar: 0, prev: -1, at: 0, ax: 220, ay: 400 };
+    let n = 0;
+    for (let t = 0.02; t < secs; t += 0.016) if (K.slideStep(bars, h, 236 + amp * Math.sin(2 * Math.PI * hz * t), 400, t, slide) >= 0) n++;
+    return n;
+  };
+  assert.ok(run(40, 20, 5) <= 1, 'default slide, a 2 x 20 px tremor at 5 Hz: at most one note');
+  assert.ok(run(40, 10, 8) <= 1);
+  assert.ok(run(120, 55, 4) <= 1, 'the carer\'s widest slide, a 2 x 55 px tremor');
+  // a real slide from bar 0 to bar 4 in 0.6 s: every bar
+  const h = { bar: 0, prev: -1, at: 0, ax: 100, ay: 400 };
+  const got = [];
+  let t = 0.2;
+  for (let x = 100; x <= 1100; x += 20, t += 0.012) {
+    const j = K.slideStep(bars, h, x, 400, t, 40);
+    if (j >= 0) got.push(j);
+  }
+  assert.deepEqual(got, [1, 2, 3, 4]);
+  // and back, a moment later: every bar again
+  const back = [];
+  t += 0.4;
+  for (let x = 1100; x >= 100; x -= 20, t += 0.012) {
+    const j = K.slideStep(bars, h, x, 400, t, 40);
+    if (j >= 0) back.push(j);
+  }
+  assert.deepEqual(back, [3, 2, 1, 0]);
 });
 
 test('klank: the tone follows the presets (Prikkelarm soft, Gewoon, Prikkelrijk full), and a carer\'s own Beweging and Drukte', () => {
@@ -163,4 +224,12 @@ test('klank: Klank is an activity in the settings, in a sequence and as a profil
   const own = S.update(S.cleanState({}), { volume: 0.3 }, 'klank');
   assert.equal(S.effective(own, 'klank').volume, 0.3);
   assert.equal(S.effective(own, 'water').volume, S.DEFAULTS.volume);
+});
+
+test('klank: the carer screen marks exactly the activities as "activiteit" and says what Klank does', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+  const marked = [...html.matchAll(/value="(\w+)"><span><img class="pic"[^>]*><i[^>]*>[^<]*<\/i><small class="kind"/g)].map((m) => m[1]);
+  assert.deepEqual(marked, [...S.ACTIVITIES]);
+  assert.match(html, /id="klank-note"/);
 });

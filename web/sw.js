@@ -30,6 +30,7 @@ const FILES = [
   'js/core/grass.js',
   'js/core/air.js',
   'js/core/klank.js',
+  'js/core/scale.js',
   'js/scenes/stage.js',
   'js/scenes/water.js',
   'js/scenes/zand.js',

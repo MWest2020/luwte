@@ -97,8 +97,52 @@ test('klank: loudness stays capped: ten fingers again and again never ring more 
   const a = await heard(page);
   expect(a.klank).toBeGreaterThan(30);
   expect(a.most).toBeLessThanOrEqual(8);
-  expect(a.peak).toBeLessThanOrEqual(0.1);
+  expect(a.peak).toBeLessThanOrEqual(0.07);
   expect(a.choked).toBeGreaterThan(0); // the same bar again fades its own tail first
+});
+
+test('klank: what reaches the speaker, rendered offline: one bar no louder than a Water note, five together at most 6 dB louder (RMS), no click', async ({ page }) => {
+  await open(page, { scene: 'klank' });
+  const r = await page.evaluate(async () => {
+    const A = await import('./js/audio.js');
+    const K = await import('./js/core/klank.js');
+    const peakOf = async (play) => {
+      const ctx = new OfflineAudioContext(1, 44100 * 3, 44100);
+      play(ctx);
+      const d = (await ctx.startRendering()).getChannelData(0);
+      let m = 0;
+      let early = 0;
+      let sq = 0;
+      for (let i = 0; i < d.length; i++) {
+        m = Math.max(m, Math.abs(d[i]));
+        if (i < 44100 * 0.004) early = Math.max(early, Math.abs(d[i]));
+        if (i < 44100 * 0.6) sq += d[i] * d[i];
+      }
+      return { m, early, rms: Math.sqrt(sq / (44100 * 0.6)) };
+    };
+    const bars = (tone, n) => (ctx) => {
+      const path = A.klankPath(ctx, ctx.destination);
+      for (let i = 0; i < n; i++) A.klankVoice(ctx, path, A.CALM_SCALE[2 + i], K.TONES[tone], K.klankPeak(i, 1, tone), 0);
+    };
+    return {
+      water: await peakOf((ctx) => A.calmVoice(ctx, ctx.destination, A.CALM_SCALE[2], 0.6, 2, 0)),
+      one: await peakOf(bars('gewoon', 1)),
+      five: await peakOf(bars('gewoon', 5)),
+      fiveRich: await peakOf(bars('rijk', 5)),
+      soft: await peakOf(bars('zacht', 1)),
+    };
+  });
+  console.log(JSON.stringify(r));
+  // loudness (RMS over the first 0.6 s) and peak: one bar no louder than one Water note
+  expect(r.one.m).toBeLessThanOrEqual(r.water.m * 1.01);
+  expect(r.one.rms).toBeLessThanOrEqual(r.water.rms * 1.12); // (+1 dB: a bar's strike is quicker than Water's swell)
+  // five fingers at once: at most 6 dB louder than one (RMS), the peak never past 0.2 (before the carer's volume)
+  for (const x of [r.five, r.fiveRich]) {
+    expect(x.rms).toBeLessThanOrEqual(r.one.rms * 2);
+    expect(x.m).toBeLessThanOrEqual(0.2);
+  }
+  expect(r.soft.m).toBeLessThan(r.one.m);
+  expect(r.one.early).toBeLessThan(r.one.m * 0.5); // the rise takes its time: never a click
 });
 
 test('klank: Prikkelarm is a soft tone and less to see (no rings, less light); Prikkelrijk seven bars, a fuller tone, two rings', async ({ page }) => {
@@ -276,4 +320,41 @@ test('axe: the chooser with five tiles has no violations', async ({ page }) => {
   await open(page, { start: 'kiezen' });
   const r = await new AxeBuilder({ page }).include('#kiezen').analyze();
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
+});
+
+test('klank: a trembling hand on a border plays one note, not a trill', async ({ page }) => {
+  await open(page, { scene: 'klank' });
+  await touch(page, 'touchStart', [[256, 400]]);
+  await page.waitForTimeout(50);
+  for (let k = 0; k < 120; k++) {
+    await touch(page, 'touchMove', [[256 + 20 * Math.sin((2 * Math.PI * 5 * k) / 60), 400]]); // 2 x 20 px, 5 Hz
+    await page.waitForTimeout(16);
+  }
+  await touch(page, 'touchEnd', []);
+  expect((await K(page)).strikes).toBeLessThanOrEqual(2);
+});
+
+test('klank: with Aanraken at its calmest (slide 120 px), a 2 x 50 px tremor on a border plays one note', async ({ page }) => {
+  await open(page, { scene: 'klank', tapMin: 0.6, repeatGap: 1.5, slide: 120 });
+  await touch(page, 'touchStart', [[256, 400]]);
+  await page.waitForTimeout(700);
+  for (let k = 0; k < 120; k++) {
+    await touch(page, 'touchMove', [[256 + 50 * Math.sin((2 * Math.PI * 4 * k) / 60), 400]]);
+    await page.waitForTimeout(16);
+  }
+  await touch(page, 'touchEnd', []);
+  expect((await K(page)).strikes).toBeLessThanOrEqual(2);
+});
+
+test('the chooser upright on a tablet: five pictures, each still 3 x 4 (never cut to a strip)', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  for (const start of ['kiezen']) {
+    await open(page, { start });
+    for (const b of await page.locator('.k-tile img').all()) {
+      const r = await b.boundingBox();
+      expect(r.height / r.width).toBeGreaterThan(1.3);
+      expect(r.height / r.width).toBeLessThan(1.37);
+      expect(r.y + r.height).toBeLessThanOrEqual(1180);
+    }
+  }
 });
