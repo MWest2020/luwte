@@ -5,7 +5,7 @@ import { open, state, touch, drag, holdCorner } from './helpers.mjs';
 
 const scene = async (page) => (await state(page)).scene_;
 
-for (const name of ['water', 'zand', 'licht', 'wind']) {
+for (const name of ['water', 'zand', 'licht', 'wind', 'klank']) {
   for (const motion of ['normaal', 'stil']) {
     test(`${name} (${motion}): a light comes under every touch, follows it, and fades when it lifts`, async ({ page }) => {
       await open(page, { scene: name, motion });

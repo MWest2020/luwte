@@ -9,7 +9,7 @@ const port = process.argv[2] || '8090';
 const url = `http://127.0.0.1:${port}/index.html?test`;
 const W = 300;
 const H = 650;
-const TOP = { water: 0, zand: 92, licht: 140, wind: 230 }; // where the 300 x 400 window starts
+const TOP = { water: 0, zand: 92, licht: 140, wind: 230, klank: 125 }; // where the 300 x 400 window starts
 const browser = await chromium.launch();
 
 async function shot(scene, act) {
@@ -52,5 +52,12 @@ await shot('wind', async (pg, touch) => {
   }
   await touch('touchEnd', []);
   await pg.waitForTimeout(700);
+});
+await shot('klank', async (pg, touch) => {
+  // two hands on two bars, a moment after (each bar lit, a ring going out from each)
+  await touch('touchStart', [[150, 330], [150, 470]]);
+  await pg.waitForTimeout(350);
+  await touch('touchEnd', []);
+  await pg.waitForTimeout(250);
 });
 await browser.close();

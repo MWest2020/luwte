@@ -18,6 +18,7 @@ body {
 #play[data-scene="zand"] { background: #d6c8ab; }
 #play[data-scene="licht"] { background: linear-gradient(#1A2431, #2B3547 30%, #77625C 58%, #2A3242 59%, #18202B); }
 #play[data-scene="wind"] { background: linear-gradient(#1B2532, #544F5A 50%, #866F5F 58%, #2B342C 59%, #1F261F); }
+#play[data-scene="klank"] { background: radial-gradient(ellipse at 45% 36%, #2B313A, #1B2027 60%, #14181D); }
 /* Only if the app did not start within 4 s (or failed): a short note for the carer, top left, never in normal play. */
 .boot-note { position: fixed; left: 16px; top: 16px; right: 140px; z-index: 20; margin: 0; padding: 12px 16px; border-radius: 12px; background: #F4F0E7; color: #1F2A30; font: 16px/1.35 system-ui, sans-serif; opacity: 0; visibility: hidden; animation: bootNote 0.4s ease-out 4s forwards; }
 html[data-ready="1"] .boot-note { display: none; }
@@ -37,6 +38,8 @@ html[data-boot="failed"] .boot-note { animation-delay: 0s; }
 #play[data-scene="licht"] #glow .halo { --halo-c: rgba(244, 220, 168, 0.36); --halo-m: rgba(240, 214, 160, 0.16); }
 #play[data-scene="wind"] #glow .halo { --halo-c: rgba(248, 226, 176, 0.46); --halo-m: rgba(244, 218, 164, 0.22); }
 #play[data-scene="water"] #glow .halo { --halo-c: rgba(226, 238, 236, 0.36); --halo-m: rgba(226, 238, 236, 0.17); }
+#play[data-scene="klank"] #glow .halo { --halo-c: rgba(255, 238, 204, 0.36); --halo-m: rgba(250, 230, 192, 0.16); }
+body.hc #play[data-scene="klank"] #glow .halo { --halo-c: rgba(255, 244, 220, 0.54); --halo-m: rgba(252, 236, 204, 0.24); }
 /* high contrast: the same light, half as strong again */
 body.hc #play[data-scene="water"] #glow .halo { --halo-c: rgba(236, 246, 244, 0.54); --halo-m: rgba(232, 242, 240, 0.26); }
 body.hc #play[data-scene="licht"] #glow .halo { --halo-c: rgba(250, 230, 184, 0.54); --halo-m: rgba(246, 224, 174, 0.24); }
@@ -123,7 +126,7 @@ body.hc #corner:not([data-step="0"]) .grow, body.hc #corner:not([data-step="0"])
 /* held: the bracket grows along both edges in one even glide, full when the hold's second is over (main.js HOLD_MS) */
 #corner[data-step="1"] .grow { stroke-dasharray: 1 1; transition: stroke-dasharray var(--hold, 950ms) linear, opacity 0.15s; }
 
-/* The picture chooser: four large tiles on the dusk, one per scene (mockup 03-kiezen). For the carer on a new device
+/* The picture chooser: five large tiles (the four scenes and Klank) on the dusk, one per scene (mockup 03-kiezen). For the carer on a new device
    ("eerst") a title, a name under each picture and one line on the corner; for the player ("speler") pictures only.
    Its ring (a switch, a keyboard, or focus) is the scenes' ring of light round the picture, gliding in and out. It
    dims with the carer's brightness (--dim, from main.js) but its ring stays light; on a pick it fades out. */
@@ -133,7 +136,7 @@ body.hc #corner:not([data-step="0"]) .grow, body.hc #corner:not([data-step="0"])
 #kiezen .wordmark { color: #B9B2A4; text-align: center; }
 #kiezen h1 { margin: 6px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.005em; text-align: center; }
 #kiezen h1:focus { outline: none; }
-.k-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; width: min(100%, 1160px); }
+.k-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; width: min(100%, 1180px); }
 .k-tile { position: relative; display: grid; gap: 12px; justify-items: center; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; }
 .k-pic { display: block; width: 100%; border-radius: 26px; box-shadow: 0 0 0 1.5px rgba(255, 244, 220, .24), 0 10px 26px rgba(8, 12, 16, .35); transition: box-shadow 0.5s ease; }
 .k-pic img { display: block; width: 100%; height: auto; max-height: calc(100vh - 230px); aspect-ratio: 3 / 4; object-fit: cover; border-radius: inherit; filter: brightness(calc(1 - var(--dim))); }
@@ -153,16 +156,18 @@ body.still #kiezen, body.still .k-pic { transition: none; }
    a hold on the corner */
 #kiezen[data-mode="speler"] { grid-template-rows: 1fr; padding-top: 118px; }
 #kiezen[data-mode="speler"] .k-head, #kiezen[data-mode="speler"] .k-hint, #kiezen[data-mode="speler"] .k-name { display: none; }
-#kiezen[data-mode="speler"] .k-tiles { width: min(100%, 1240px); gap: 32px; }
+#kiezen[data-mode="speler"] .k-tiles { width: min(100%, 1240px); gap: 28px; }
 #kiezen[data-mode="speler"] .k-pic img { max-height: calc(100vh - 160px); }
 @media (orientation: portrait) {
   #kiezen { padding: 22px 20px 20px; }
-  .k-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; width: min(100%, 560px); }
-  .k-tile { gap: 6px; }
+  /* two by two, the fifth (Klank) in the middle below them: three rows */
+  .k-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; width: min(100%, 560px); }
+  .k-tile { gap: 6px; grid-column: span 2; }
+  .k-tile:nth-child(5) { grid-column: 2 / span 2; }
   .k-pic { border-radius: 20px; }
-  .k-pic img { max-height: calc((100vh - 260px) / 2); }
-  #kiezen[data-mode="speler"] { padding-top: 118px; }
-  #kiezen[data-mode="speler"] .k-pic img { max-height: calc((100vh - 176px) / 2); }
+  .k-pic img { max-height: calc((100vh - 290px) / 3); }
+  #kiezen[data-mode="speler"] { padding-top: 104px; }
+  #kiezen[data-mode="speler"] .k-pic img { max-height: calc((100vh - 190px) / 3); }
   .k-name { font-size: 16px; }
   .k-hint { font-size: 14.5px; }
 }
@@ -283,6 +288,7 @@ fieldset.row > legend.rl { float: left; }
 .keys fieldset .lab { width: 100%; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 .seg.pics { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 .seg.pics span { min-height: 104px; gap: 8px; padding: 10px 8px; align-content: center; }
+.seg.pics small.kind { margin-top: -6px; font-size: 13px; font-weight: 400; } /* Klank: an activity, not a scene */
 /* the four scenes as small pictures, the same as on the chooser */
 .pic { display: block; width: 100px; height: 64px; object-fit: cover; border-radius: 9px; box-shadow: 0 0 0 1px rgba(31, 42, 48, 0.18); }
 .seg input:checked + span .pic { box-shadow: 0 0 0 2px rgba(246, 241, 230, 0.82); }

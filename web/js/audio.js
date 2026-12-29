@@ -5,6 +5,12 @@
 //
 // One calm scale (C major pentatonic, low), so any order of notes sounds fine; a slow attack (never a click), a long soft
 // tail; at most CALM_VOICES at once and at least CALM_GAP between two, so many hands on one tablet stay a soft hum.
+//
+// Klank (`klankNote`) has its own path: every finger is its own note (no gap between two, so two hands together both
+// sound), one voice per bar (a new strike of a bar fades its tail first) and at most KLANK_VOICES at once, each new
+// one softer the more ring on (core/klank.js), through a limiter (a compressor with headroom) before the soft clipper.
+// The idea follows Bazibo's Drums (web/games/drums/sound.js, MIT, same maker); see NOTICE.
+import { TONES, KLANK_VOICES, planVoice, klankPeak } from './core/klank.js';
 
 let ac = null;
 let master = null;
@@ -47,6 +53,11 @@ export function unlock() {
 }
 
 const on = () => ac && level > 0.001;
+
+// what Klank played (the tests read it; nothing is kept about the player beyond this page's life)
+const heard = { klank: 0, peak: 0, most: 0, choked: 0 };
+/** Klank's count of notes, its loudest single peak and the most voices that rang at once (tests). */
+export const stats = () => ({ ...heard });
 
 /** tanh over the shaper's [-1, 1] input, which `pre` maps from [-3, 3]. */
 export function softClipCurve(n = 2048) {
@@ -124,6 +135,89 @@ export function calmNote(step = 0, vol = 1, dur = 2) {
   if (!room(t, dur)) return;
   tone('sine', f, t, dur, 0.12 * vol, 0.09);
   tone('sine', f * 2, t, dur * 0.35, 0.012 * vol, 0.08);
+}
+
+// ---------- Klank ----------
+
+let kbus = null; // the bars' voices -> limiter -> master; a send into a soft room for the fuller tone
+let kroom = null;
+const kvoices = []; // { bar, until, out, choked }
+
+function klankBus() {
+  if (kbus) return;
+  kbus = ac.createGain();
+  const lim = ac.createDynamicsCompressor();
+  lim.threshold.value = -20;
+  lim.knee.value = 6;
+  lim.ratio.value = 8;
+  lim.attack.value = 0.003;
+  lim.release.value = 0.25;
+  kbus.connect(lim).connect(master);
+  // the room: one soft echo a third of a second later, darker and fading (never a slap-back)
+  kroom = ac.createGain();
+  const d = ac.createDelay(1);
+  d.delayTime.value = 0.31;
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 1400;
+  const fb = ac.createGain();
+  fb.gain.value = 0.28;
+  kroom.connect(d).connect(lp).connect(fb).connect(d);
+  lp.connect(lim);
+}
+
+/**
+ * A tone bar struck: `f` Hz, `bar` its index, `vol` 0..1, `tone` 'zacht', 'gewoon' or 'rijk' (core/klank.js TONES).
+ * Returns whether it sounded.
+ */
+export function klankNote(f, { bar = 0, vol = 1, tone = 'gewoon' } = {}) {
+  if (!on() || !(f > 0)) return false;
+  klankBus();
+  const T = TONES[tone] || TONES.gewoon;
+  const t = ac.currentTime + 0.005;
+  const plan = planVoice(kvoices, bar, t, KLANK_VOICES);
+  for (const k of plan.choke) {
+    const v = kvoices[k];
+    v.choked = true;
+    v.out.gain.cancelScheduledValues(t);
+    v.out.gain.setValueAtTime(v.out.gain.value, t);
+    v.out.gain.setTargetAtTime(0.0001, t, 0.03); // about 0.1 s: a hand on the bar, never a click
+    heard.choked++;
+  }
+  for (let k = kvoices.length - 1; k >= 0; k--) if (kvoices[k].until <= t || kvoices[k].choked) kvoices.splice(k, 1);
+  const peak = klankPeak(plan.ringing, vol, tone);
+  const out = ac.createGain();
+  out.gain.value = 1;
+  out.connect(kbus);
+  if (T.room > 0) {
+    const send = ac.createGain();
+    send.gain.value = T.room;
+    out.connect(send).connect(kroom);
+  }
+  const share = T.partials.reduce((a, p) => a + p[1], 0); // the partials share the peak
+  let end = t;
+  for (const [ratio, lv, df] of T.partials) {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f * ratio, t);
+    const p = (peak * lv) / share;
+    const dec = T.decay * df;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, p), t + T.attack); // (linear: an even rise, never a click)
+    g.gain.setTargetAtTime(0.0001, t + T.attack, dec);
+    o.connect(g).connect(out);
+    o.start(t);
+    const stop = t + T.attack + dec * 7;
+    o.stop(stop);
+    end = Math.max(end, stop);
+  }
+  // it counts as ringing (for the cap and the next strike's level) while it is louder than about -26 dB
+  kvoices.push({ bar, until: Math.min(end, t + T.attack + T.decay * 3), out, choked: false });
+  heard.klank++;
+  heard.peak = Math.max(heard.peak, peak);
+  heard.most = Math.max(heard.most, kvoices.filter((v) => v.until > t && !v.choked).length);
+  return true;
 }
 
 /** The sand's soft "shhh": a short breath of filtered noise, low. */

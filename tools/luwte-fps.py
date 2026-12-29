@@ -9,8 +9,10 @@ and the script's time in each frame), always with hands moving:
   zand   rake (two hands raking), scan (switch presses raking arcs round the stones)
   licht  hold (two hands held and moving, the lights following), scan (switch presses drawing the lights)
   wind   sweep (two hands sweeping through the grass), scan (switch presses sending gusts)
+  klank  slide (two hands sliding over the tone bars: a note, a bar's light and rings at every bar they come to), scan
+         (switch presses playing the ringed bar)
   every scene: fingers (v2: five fingers drawn together, each answering on its own: five grooves, rings, clusters, gusts)
-  water, licht, wind: idle (v3: what moves by itself with nobody touching: fish and reeds, breathing lights, the breeze,
+  water, licht, wind, klank: idle (v3: what moves by itself with nobody touching: fish and reeds, breathing lights, the breeze,
                        leaves and the dragonfly)
 
     uv run --with playwright python tools/luwte-fps.py [--rate 4] [--seconds 3] [--calibrate]
@@ -115,6 +117,7 @@ def run(rate, seconds):
                 "zand": ("rake", lambda: moving(page, cdp, w, h, [(0.2, 0.3), (0.6, 0.6)], seconds, lambda k, i: (min(w, h) * 0.3 * math.sin(k / 10 + i), min(w, h) * 0.15 * math.sin(k / 7)))),
                 "licht": ("hold", lambda: moving(page, cdp, w, h, [(0.3, 0.7), (0.7, 0.6)], seconds, sway(60))),
                 "wind": ("sweep", lambda: moving(page, cdp, w, h, [(0.2, 0.7), (0.6, 0.75)], seconds, lambda k, i: (w * 0.25 * math.sin(k / 8 + i), 20 * math.sin(k / 5)))),
+                "klank": ("slide", lambda: moving(page, cdp, w, h, [(0.3, 0.4), (0.7, 0.6)], seconds, lambda k, i: ((w * 0.25 * math.sin(k / 6 + i), 20 * math.sin(k / 5)) if w >= h else (20 * math.sin(k / 5), h * 0.25 * math.sin(k / 6 + i))))),
             }
             for scene, (moment, run_it) in plan.items():
                 if ONLY and scene != ONLY:
@@ -150,7 +153,7 @@ if __name__ == "__main__":
     a.add_argument("--rate", type=float, default=4)
     a.add_argument("--seconds", type=float, default=3)
     a.add_argument("--calibrate", action="store_true")
-    a.add_argument("--only", choices=["water", "zand", "licht", "wind"])
+    a.add_argument("--only", choices=["water", "zand", "licht", "wind", "klank"])
     a.add_argument("--palette", choices=["grijs", "gedempt", "kleur", "rijk"], help="v4: the scene's colours (a filter over the stage)")
     a.add_argument("--strip", action="store_true", help="v4: play the scene as a sequence's first step, its strip shown")
     args = a.parse_args()

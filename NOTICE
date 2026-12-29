@@ -17,4 +17,10 @@ Licht (web/js/core/lights.js, web/js/scenes/licht.js) and Wind (web/js/core/gras
 only the idea of Bazibo's Rusttafel "Lichtjes" (lights that gather to a held hand) and "Kleurenwind" (a swipe makes
 wind); their code and pictures are Luwte's own.
 
+Klank (web/js/core/klank.js, web/js/scenes/klank.js, and klankNote in web/js/audio.js), Luwte's first Bazibo
+activity, takes the ideas of Bazibo's Piano and Drums free play (web/games/piano/piano.js: every finger its own key, a
+finger sliding on plays each key it comes to; web/games/drums/sound.js: one voice per pad, a new hit fading the pad's
+tail, a limiter before the clipper), at commit 8d61217f; its code, its sounds (synthesised, no recordings) and its
+pictures are Luwte's own.
+
 Each of those files names its source in its header. Everything the player sees is drawn anew for Luwte.

@@ -13,15 +13,15 @@ async function fresh(page) {
 
 const box = (page, sel) => page.locator(sel).boundingBox();
 
-test('a new device opens on the chooser, for the carer: four large tiles, a title and how to come back', async ({ page }) => {
+test('a new device opens on the chooser, for the carer: five large tiles (four scenes and Klank), a title and how to come back', async ({ page }) => {
   await fresh(page);
   await expect(page.locator('#kiezen')).toBeVisible();
   await expect(page.locator('#kiezen')).toHaveAttribute('data-mode', 'eerst');
   await expect(page.locator('#kiezen-title')).toBeVisible();
   await expect(page.locator('.k-hint')).toContainText('hoek rechtsboven 1 seconde');
   const tiles = page.locator('.k-tile');
-  await expect(tiles).toHaveCount(4);
-  for (let i = 0; i < 4; i++) {
+  await expect(tiles).toHaveCount(5);
+  for (let i = 0; i < 5; i++) {
     const b = await tiles.nth(i).locator('img').boundingBox();
     expect(b.width).toBeGreaterThanOrEqual(120);
     expect(b.height).toBeGreaterThanOrEqual(120);

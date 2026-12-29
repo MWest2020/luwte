@@ -1,0 +1,166 @@
+// Klank (core/klank.js): the bars' layout and notes, which bar a touch plays, sliding over the bars, the tone per
+// preset, and the voices' loudness cap.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as K from '../../web/js/core/klank.js';
+import { CALM_SCALE } from '../../web/js/audio.js';
+import * as S from '../../web/js/settings.js';
+
+const SCREENS = [
+  [1180, 820],
+  [1280, 800],
+  [820, 1180],
+  [390, 844],
+  [844, 390],
+  [640, 360],
+  [360, 640],
+];
+
+test('klank: five bars, seven at Drukte Meer; never an area under 120 px (fewer bars on a small screen)', () => {
+  assert.equal(K.barCount(1180, 820), 5);
+  assert.equal(K.barCount(1180, 820, 'meer'), 7);
+  assert.equal(K.barCount(390, 844, 'meer'), 7);
+  assert.equal(K.barCount(640, 360, 'meer'), 5);
+  for (const [w, h] of SCREENS) {
+    for (const busy of ['weinig', 'meer']) {
+      const bars = K.layoutBars(w, h, busy);
+      assert.ok(bars.length >= 3 && bars.length <= 7);
+      for (const b of bars) assert.ok(Math.min(b.area.w, b.area.h) >= 120 || Math.max(w, h) / bars.length >= 120, `${w}x${h} ${busy}`);
+    }
+  }
+});
+
+test('klank: the areas cover the whole screen without overlap; each bar lies inside its area; low to high', () => {
+  for (const [w, h] of SCREENS) {
+    const bars = K.layoutBars(w, h, 'meer');
+    const area = bars.reduce((a, b) => a + b.area.w * b.area.h, 0);
+    assert.ok(Math.abs(area - w * h) < 1, 'covers the screen');
+    for (const b of bars) {
+      assert.ok(b.bar.x >= b.area.x && b.bar.x + b.bar.w <= b.area.x + b.area.w + 0.01);
+      assert.ok(b.bar.y >= b.area.y && b.bar.y + b.bar.h <= b.area.y + b.area.h + 0.01);
+    }
+    for (let i = 1; i < bars.length; i++) assert.ok(bars[i].f > bars[i - 1].f, 'each bar higher than the one before');
+    // landscape: left to right; portrait: from the bottom up
+    if (w >= h) assert.ok(bars[1].area.x > bars[0].area.x);
+    else assert.ok(bars[1].area.y < bars[0].area.y);
+  }
+});
+
+test('klank: every note is of the calm scale (pentatonic: any notes together sound good), none below 200 Hz', () => {
+  for (const n of [3, 4, 5, 7]) {
+    const notes = K.notesOf(n);
+    assert.equal(notes.length, n);
+    for (const f of notes) {
+      assert.ok(CALM_SCALE.includes(f));
+      assert.ok(f >= 200 && f < 700);
+    }
+  }
+  // C major pentatonic: no semitone between any two notes
+  const pcs = K.notesOf(7).map((f) => Math.round(12 * Math.log2(f / 261.63)) % 12);
+  for (const a of pcs) for (const b of pcs) assert.notEqual(Math.abs(a - b) % 12, 1);
+});
+
+test('klank: a touch anywhere plays a bar (the felt between bars too, and off the edge: the nearest)', () => {
+  const bars = K.layoutBars(1180, 820);
+  assert.equal(K.barAt(bars, 10, 10), 0);
+  assert.equal(K.barAt(bars, 1179, 819), 4);
+  assert.equal(K.barAt(bars, 590, 400), 2);
+  assert.equal(K.barAt(bars, -40, 400), 0);
+  assert.equal(K.barAt(bars, 2000, 400), 4);
+  const port = K.layoutBars(390, 844);
+  assert.equal(K.barAt(port, 200, 840), 0, 'portrait: the lowest bar at the bottom');
+  assert.equal(K.barAt(port, 200, 4), 4);
+  assert.equal(K.barAt([], 1, 1), -1);
+});
+
+test('klank: a finger sliding over the bars plays each bar it comes to, but not on a border (no flutter)', () => {
+  const bars = K.layoutBars(1180, 820); // areas 236 px wide
+  assert.equal(K.slideTo(bars, 0, 240, 400), 0, '4 px into bar 1: still bar 0');
+  assert.equal(K.slideTo(bars, 0, 236 + K.KLANK_EDGE, 400), 1, 'well into bar 1: bar 1');
+  assert.equal(K.slideTo(bars, 1, 232, 400), 1, 'back 4 px over the border: still bar 1');
+  assert.equal(K.slideTo(bars, 1, 236 - K.KLANK_EDGE, 400), 0);
+  assert.equal(K.slideTo(bars, 0, 600, 400), 2, 'a fast slide skips to where it is');
+  assert.equal(K.slideTo(bars, -1, 600, 400), 2);
+  // a tremor across a border: one bar, never a stream of notes
+  let cur = 0;
+  let notes = 0;
+  for (let k = 0; k < 40; k++) {
+    const next = K.slideTo(bars, cur, 236 + (k % 2 ? 8 : -8), 400);
+    if (next !== cur) notes++;
+    cur = next;
+  }
+  assert.equal(notes, 0);
+  // portrait: from the bottom up
+  const port = K.layoutBars(390, 844);
+  const ah = 844 / 5;
+  assert.equal(K.slideTo(port, 0, 200, 844 - ah - 4), 0);
+  assert.equal(K.slideTo(port, 0, 200, 844 - ah - K.KLANK_EDGE), 1);
+  assert.equal(K.slideTo(port, 1, 200, 844 - ah + 4), 1);
+});
+
+test('klank: the tone follows the presets (Prikkelarm soft, Gewoon, Prikkelrijk full), and a carer\'s own Beweging and Drukte', () => {
+  const st = (name) => S.current(S.applyPreset(S.cleanState({}), name));
+  assert.equal(K.toneOf(st('arm')), 'zacht');
+  assert.equal(K.toneOf(st('gewoon')), 'gewoon');
+  assert.equal(K.toneOf(st('rijk')), 'rijk');
+  assert.equal(K.toneOf(S.current(S.cleanState({}))), 'gewoon', 'a new profile');
+  assert.equal(K.toneOf({ motion: 'stil', busy: 'meer' }), 'zacht', 'still wins: the calmer');
+  assert.equal(K.toneOf({}), 'gewoon');
+  // soft: a slower start, no overtones to speak of, no rings, less light; full: rings and a little room
+  const { zacht, gewoon, rijk } = K.TONES;
+  assert.ok(zacht.attack > gewoon.attack && zacht.rings === 0 && zacht.glow < gewoon.glow && zacht.room === 0);
+  assert.ok(rijk.rings > gewoon.rings && rijk.room > 0 && rijk.partials.length > gewoon.partials.length);
+  // never a click: every attack at least 10 ms
+  for (const t of Object.values(K.TONES)) assert.ok(t.attack >= 0.01);
+});
+
+test('klank: loudness capped: one strike, and all voices struck at once, never past the caps; more voices, softer each', () => {
+  for (const tone of ['zacht', 'gewoon', 'rijk']) {
+    assert.ok(K.klankPeak(0, 1, tone) <= K.KLANK_PEAK);
+    let sum = 0;
+    for (let r = 0; r < K.KLANK_VOICES; r++) sum += K.klankPeak(r, 1, tone);
+    assert.ok(sum <= K.KLANK_SUM, `${tone}: ${sum}`);
+    for (let r = 1; r < 10; r++) assert.ok(K.klankPeak(r, 1, tone) < K.klankPeak(r - 1, 1, tone));
+  }
+  assert.ok(K.klankPeak(0, 0.75) < K.klankPeak(0, 1), 'a palm softer');
+  assert.equal(K.klankPeak(0, 5), K.klankPeak(0, 1), 'vol clamped');
+  assert.equal(K.klankPeak(0, NaN), 0);
+});
+
+test('klank: one voice per bar (a new strike fades its tail), at most KLANK_VOICES ring: the oldest fades', () => {
+  const v = [
+    { bar: 0, until: 5 },
+    { bar: 1, until: 5 },
+    { bar: 2, until: 0.5 }, // already quiet
+  ];
+  assert.deepEqual(K.planVoice(v, 1, 1), { choke: [1], ringing: 1 });
+  assert.deepEqual(K.planVoice(v, 3, 1), { choke: [], ringing: 2 });
+  const many = Array.from({ length: 9 }, (_, i) => ({ bar: i % 7, until: 10 + i }));
+  const p = K.planVoice(many, 6, 1, 8);
+  // bar 6's own voice goes, and the oldest of the rest until seven others ring (the new one is the eighth)
+  assert.ok(p.choke.includes(6));
+  assert.equal(p.ringing, 7);
+  assert.ok(p.choke.includes(0) && !p.choke.includes(8));
+  // choked voices are not counted again
+  assert.deepEqual(K.planVoice([{ bar: 0, until: 5, choked: true }], 0, 1), { choke: [], ringing: 0 });
+});
+
+test('klank: a struck bar\'s light comes in over its rise and fades, never a jump to full', () => {
+  assert.equal(K.glowAt(-1), 0);
+  assert.equal(K.glowAt(0), 0);
+  assert.ok(K.glowAt(0.04, 0.08) > 0.4 && K.glowAt(0.04, 0.08) < 0.6);
+  assert.equal(K.glowAt(0.08, 0.08), 1);
+  assert.ok(K.glowAt(1) < 0.4 && K.glowAt(1) > 0.2);
+  assert.ok(K.glowAt(5) < 0.01);
+});
+
+test('klank: Klank is an activity in the settings, in a sequence and as a profile\'s scene', () => {
+  assert.ok(S.SCENES.includes('klank') && S.ACTIVITIES.includes('klank'));
+  const st = S.setSeq(S.cleanState({}), { on: true, steps: [{ scene: 'water', min: 5 }, { scene: 'klank', min: 2 }] });
+  assert.deepEqual(S.base(st).seq.steps.map((s) => s.scene), ['water', 'klank']);
+  assert.equal(S.current(S.update(S.cleanState({}), { scene: 'klank' })).scene, 'klank');
+  // its own values, as any scene
+  const own = S.update(S.cleanState({}), { volume: 0.3 }, 'klank');
+  assert.equal(S.effective(own, 'klank').volume, 0.3);
+  assert.equal(S.effective(own, 'water').volume, S.DEFAULTS.volume);
+});
