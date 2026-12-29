@@ -22,21 +22,23 @@
     <div id="over" class="layer" aria-hidden="true"></div>
     <canvas id="top" aria-hidden="true"></canvas>
     <div id="above" class="layer" aria-hidden="true"></div>
+    <div id="turn" aria-hidden="true" data-phase="off"><span class="t-pic"><img alt="" width="300" height="400"></span></div>
     <div id="glow" class="layer" aria-hidden="true"></div>
     <div id="dim" aria-hidden="true"></div>
     <div id="scan" aria-hidden="true" hidden></div>
     <div id="veil" aria-hidden="true"></div>
   </div>
-  <div id="kiezen" hidden data-mode="eerst" tabindex="-1" role="region" aria-label="Kies een scène">
+  <div id="strip" aria-hidden="true" hidden></div>
+  <div id="kiezen" hidden data-mode="eerst" tabindex="-1" role="region" aria-label="Kies een scène" data-t-label="k.title">
     <div class="k-head">
       <p class="wordmark" aria-hidden="true">luwte</p>
-      <h1 id="kiezen-title" tabindex="-1">Kies een scène</h1>
+      <h1 id="kiezen-title" tabindex="-1" data-t="k.title">Kies een scène</h1>
     </div>
-    <div class="k-tiles" role="group" aria-label="Kies een scène">
-      <button type="button" class="k-tile" data-scene="water" aria-label="Water"><span class="k-pic"><img src="img/water.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true">Water</span></button>
-      <button type="button" class="k-tile" data-scene="zand" aria-label="Zand"><span class="k-pic"><img src="img/zand.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true">Zand</span></button>
-      <button type="button" class="k-tile" data-scene="licht" aria-label="Licht"><span class="k-pic"><img src="img/licht.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true">Licht</span></button>
-      <button type="button" class="k-tile" data-scene="wind" aria-label="Wind"><span class="k-pic"><img src="img/wind.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true">Wind</span></button>
+    <div class="k-tiles" role="group" aria-label="Kies een scène" data-t-label="k.title">
+      <button type="button" class="k-tile" data-scene="water" aria-label="Water" data-t-label="s.water"><span class="k-pic"><img src="img/water.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.water">Water</span></button>
+      <button type="button" class="k-tile" data-scene="zand" aria-label="Zand" data-t-label="s.zand"><span class="k-pic"><img src="img/zand.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.zand">Zand</span></button>
+      <button type="button" class="k-tile" data-scene="licht" aria-label="Licht" data-t-label="s.licht"><span class="k-pic"><img src="img/licht.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.licht">Licht</span></button>
+      <button type="button" class="k-tile" data-scene="wind" aria-label="Wind" data-t-label="s.wind"><span class="k-pic"><img src="img/wind.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.wind">Wind</span></button>
     </div>
     <p class="k-hint">Later een andere scène of andere instellingen: houd de hoek rechtsboven 1 seconde vast.</p>
   </div>
@@ -55,15 +57,15 @@
 <section id="lock" class="sheet" hidden aria-labelledby="lock-title">
   <div class="lock-box">
     <p class="wordmark" aria-hidden="true">luwte</p>
-    <h1 id="lock-title">Pincode</h1>
-    <p class="note" id="lock-note" role="status">Voor het scherm van de begeleider.</p>
+    <h1 id="lock-title" data-t="lock.title">Pincode</h1>
+    <p class="note" id="lock-note" role="status" data-t="lock.note">Voor het scherm van de begeleider.</p>
     <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <p class="sr" id="lock-count" aria-live="polite"></p>
-    <div class="pad" role="group" aria-label="Cijfers">
+    <div class="pad" role="group" aria-label="Cijfers" data-t-label="lock.digits">
       <button type="button" data-d="1">1</button><button type="button" data-d="2">2</button><button type="button" data-d="3">3</button>
       <button type="button" data-d="4">4</button><button type="button" data-d="5">5</button><button type="button" data-d="6">6</button>
       <button type="button" data-d="7">7</button><button type="button" data-d="8">8</button><button type="button" data-d="9">9</button>
-      <button type="button" id="lock-cancel" class="soft">Terug</button><button type="button" data-d="0">0</button><button type="button" id="lock-del" class="soft" aria-label="Wis laatste cijfer">Wis</button>
+      <button type="button" id="lock-cancel" class="soft" data-t="lock.back">Terug</button><button type="button" data-d="0">0</button><button type="button" id="lock-del" class="soft" aria-label="Wis laatste cijfer" data-t="lock.del" data-t-label="lock.del.label">Wis</button>
     </div>
   </div>
 </section>
@@ -72,150 +74,238 @@
   <header class="bar">
     <div class="who">
       <p class="wordmark" aria-hidden="true">luwte</p>
-      <h1 id="carer-title" tabindex="-1">Begeleider</h1>
+      <h1 id="carer-title" tabindex="-1" data-t="c.title">Begeleider</h1>
     </div>
     <div class="profiles" role="radiogroup" aria-labelledby="profiles-label">
-      <span id="profiles-label">Instellingen voor</span>
-      <button type="button" role="radio" class="chip p-maan" data-profile="maan" aria-label="Profiel maan"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.6 3.4a8.8 8.8 0 1 0 6 14A7.4 7.4 0 0 1 14.6 3.4z"/></svg></button>
-      <button type="button" role="radio" class="chip p-blad" data-profile="blad" aria-label="Profiel blad"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 19.8C3.6 10.6 9.4 4.6 20 4c.2 10.4-5.4 16.2-15.8 15.8z"/><path class="cut" d="M7.4 16.6C9.8 13 12.4 10.4 15.8 8.2"/></svg></button>
-      <button type="button" role="radio" class="chip p-golf" data-profile="golf" aria-label="Profiel golf"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="line" d="M3 8.6c2.2-2.6 4.6-2.6 6.8 0s4.6 2.6 6.8 0c1.4-1.6 2.9-2.2 4.4-1.8"/><path d="M3 15c2.2-2.6 4.6-2.6 6.8 0s4.6 2.6 6.8 0c1.4-1.6 2.9-2.2 4.4-1.8V20H3z"/></svg></button>
-      <button type="button" role="radio" class="chip p-steen" data-profile="steen" aria-label="Profiel steen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.6 14.8c0-4 3.3-7.2 7.4-7.2 3.4 0 5.8 2.4 5.8 5.6 0 2.7-1.9 4.6-5.1 4.6H6.7c-1.9 0-3.1-1.1-3.1-3z"/><path d="M16.2 17.6c0-1.6 1.2-2.7 2.7-2.7 1.3 0 2.1.9 2.1 2 0 1.1-.8 1.8-2 1.8h-1.4c-.9 0-1.4-.4-1.4-1.1z"/></svg></button>
+      <span id="profiles-label" data-t="c.for">Instellingen voor</span>
+      <button type="button" role="radio" class="chip p-maan" data-profile="maan" aria-label="Profiel maan" data-t-label="p.maan"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.6 3.4a8.8 8.8 0 1 0 6 14A7.4 7.4 0 0 1 14.6 3.4z"/></svg></button>
+      <button type="button" role="radio" class="chip p-blad" data-profile="blad" aria-label="Profiel blad" data-t-label="p.blad"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.2 19.8C3.6 10.6 9.4 4.6 20 4c.2 10.4-5.4 16.2-15.8 15.8z"/><path class="cut" d="M7.4 16.6C9.8 13 12.4 10.4 15.8 8.2"/></svg></button>
+      <button type="button" role="radio" class="chip p-golf" data-profile="golf" aria-label="Profiel golf" data-t-label="p.golf"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="line" d="M3 8.6c2.2-2.6 4.6-2.6 6.8 0s4.6 2.6 6.8 0c1.4-1.6 2.9-2.2 4.4-1.8"/><path d="M3 15c2.2-2.6 4.6-2.6 6.8 0s4.6 2.6 6.8 0c1.4-1.6 2.9-2.2 4.4-1.8V20H3z"/></svg></button>
+      <button type="button" role="radio" class="chip p-steen" data-profile="steen" aria-label="Profiel steen" data-t-label="p.steen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.6 14.8c0-4 3.3-7.2 7.4-7.2 3.4 0 5.8 2.4 5.8 5.6 0 2.7-1.9 4.6-5.1 4.6H6.7c-1.9 0-3.1-1.1-3.1-3z"/><path d="M16.2 17.6c0-1.6 1.2-2.7 2.7-2.7 1.3 0 2.1.9 2.1 2 0 1.1-.8 1.8-2 1.8h-1.4c-.9 0-1.4-.4-1.4-1.1z"/></svg></button>
     </div>
     <span class="gap"></span>
-    <button type="button" id="choose-now" class="big kies"><svg class="tiles4" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>Andere scène kiezen<small>met de plaatjes</small></span></button>
-    <button type="button" id="all-still" class="big stil" aria-pressed="false"><span class="bars" aria-hidden="true"></span><span>Alles stil<small>zet geluid en beweging uit</small></span></button>
-    <button type="button" id="resume" class="big verder"><span>Verder spelen</span><svg class="chev" viewBox="0 0 12 20" aria-hidden="true" focusable="false"><path d="M2 2l8 8-8 8"/></svg></button>
+    <div class="acts">
+    <button type="button" id="choose-now" class="big kies"><svg class="tiles4" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span data-t="c.choose">Andere scène kiezen<small data-t="c.choose.sub">met de plaatjes</small></span></button>
+    <button type="button" id="all-still" class="big stil" aria-pressed="false"><span class="bars" aria-hidden="true"></span><span data-t="c.still">Alles stil<small data-t="c.still.sub">zet geluid en beweging uit</small></span></button>
+    <button type="button" id="resume" class="big verder"><span data-t="c.resume">Verder spelen</span><svg class="chev" viewBox="0 0 12 20" aria-hidden="true" focusable="false"><path d="M2 2l8 8-8 8"/></svg></button>
+    </div>
   </header>
 
+  <!-- the three-step setup: the same cards as below, one step at a time (carer.js; data-wizard on #carer) -->
+  <div class="wiz" id="wiz" hidden>
+    <div class="wiz-head">
+      <h2 id="wiz-title" tabindex="-1" data-t="w.title">Instellen in 3 stappen</h2>
+      <ol class="wiz-steps" aria-label="Stappen" data-t-label="w.steps">
+        <li data-n="1"><b>1</b><span data-t="w.s1">Profiel en prikkels</span></li>
+        <li data-n="2"><b>2</b><span data-t="w.s2">Aanraken</span></li>
+        <li data-n="3"><b>3</b><span data-t="w.s3">Reeks</span></li>
+      </ol>
+    </div>
+    <p class="note" id="wiz-note" aria-live="polite"></p>
+    <div class="lang-row wiz-lang"><span class="lab" aria-hidden="true">Taal / Language</span><div class="seg lang" role="radiogroup" aria-label="Taal / Language"><label><input type="radio" name="lang-wiz" value="nl"><span lang="nl">Nederlands</span></label><label><input type="radio" name="lang-wiz" value="en"><span lang="en">English</span></label></div></div>
+  </div>
+
   <div class="grid">
+    <section class="card seq-run" id="seq-run" hidden aria-labelledby="h-run">
+      <h2 id="h-run" data-t="r.running">Reeks loopt</h2>
+      <p class="seq-status" id="seq-status" aria-live="polite"></p>
+      <div class="three">
+        <button type="button" class="out" id="seq-pause" data-t="r.pause">Pauze</button>
+        <button type="button" class="out" id="seq-next" data-t="r.next">Volgende stap</button>
+        <button type="button" class="out" id="seq-more" data-t="r.more">+5 min</button>
+      </div>
+      <button type="button" class="out wide" id="seq-restart" data-t="r.restart">Opnieuw vanaf stap 1</button>
+    </section>
+    <section class="card quick" aria-labelledby="h-quick">
+      <div class="quick-head">
+        <h2 id="h-quick" data-t="q.title">Prikkels in één keer</h2>
+        <p class="note" data-t="q.note">Voor dit profiel, in alle scènes. Contrast blijft zoals het is.</p>
+      </div>
+      <div class="presets" role="group" aria-labelledby="h-quick">
+        <button type="button" class="preset arm" data-preset="arm" aria-pressed="false"><b data-t="q.arm">Prikkelarm</b><small data-t="q.arm.sub">grijs, heel zacht, gedimd, niets beweegt vanzelf</small></button>
+        <button type="button" class="preset gewoon" data-preset="gewoon" aria-pressed="false"><b data-t="q.gewoon">Gewoon</b><small data-t="q.gewoon.sub">zoals Luwte begint</small></button>
+        <button type="button" class="preset rijk" data-preset="rijk" aria-pressed="false"><b data-t="q.rijk">Prikkelrijk</b><small data-t="q.rijk.sub">meer kleur, klank en beweging; nooit flitsen</small></button>
+      </div>
+      <button type="button" class="pill" id="wiz-open" data-t="q.wizard">Instellen in 3 stappen</button>
+    </section>
     <section class="scope" aria-labelledby="scope-label">
       <fieldset class="plain">
-        <legend class="lab" id="scope-label">Prikkels, bediening en sessie gelden voor</legend>
-        <div class="seg" id="scope"><label><input type="radio" name="scope" value="all" checked><span>Alle scènes</span></label><label><input type="radio" name="scope" value="scene"><span id="scope-scene">Alleen Zand</span></label></div>
+        <legend class="lab" id="scope-label" data-t="sc.label">Prikkels, bediening en sessie gelden voor</legend>
+        <div class="seg" id="scope"><label><input type="radio" name="scope" value="all" checked><span data-t="sc.all">Alle scènes</span></label><label><input type="radio" name="scope" value="scene"><span id="scope-scene">Alleen Zand</span></label></div>
       </fieldset>
       <div class="scope-state">
         <p class="note" id="scope-note" aria-live="polite"></p>
         <button type="button" class="pill" id="scope-clear" hidden>Zand weer als alle scènes</button>
       </div>
     </section>
-    <section class="card" aria-labelledby="h-prikkels">
-      <h2 id="h-prikkels">Prikkels <span class="scope-tag"></span></h2>
-      <p class="note">Begint aan de rustige kant. Meer kan, als u dat kiest.</p>
-      <div class="row">
-        <span class="rl"><span id="l-geluid">Geluid</span></span>
-        <div class="ctl">
-          <button type="button" role="switch" class="sw" id="sound" aria-checked="true" aria-labelledby="l-geluid"><span>Aan</span><em aria-hidden="true"></em></button>
-          <div class="sl"><span><span id="l-volume">Hoogste volume</span> <b id="volume-out" aria-hidden="true">zacht</b></span><input type="range" id="volume" min="0" max="1" step="0.05" aria-labelledby="l-volume"></div>
-        </div>
-      </div>
-      <div class="row">
-        <span class="rl">Scherm</span>
-        <div class="ctl">
-          <div class="sl"><span><span id="l-bright">Helderheid</span> <b id="bright-out" aria-hidden="true">gedempt</b></span><input type="range" id="brightness" min="0.5" max="1" step="0.05" aria-labelledby="l-bright"></div>
-        </div>
-      </div>
-      <fieldset class="row">
-        <legend class="rl">Contrast</legend>
-        <div class="seg" data-key="contrast"><label><input type="radio" name="contrast" value="normaal"><span>Normaal</span></label><label><input type="radio" name="contrast" value="hoog"><span>Hoog</span></label></div>
-      </fieldset>
-      <fieldset class="row">
-        <legend class="rl">Beweging</legend>
-        <div class="seg" data-key="motion"><label><input type="radio" name="motion" value="stil"><span>Stil</span></label><label><input type="radio" name="motion" value="langzaam"><span>Langzaam</span></label><label><input type="radio" name="motion" value="normaal"><span>Normaal</span></label></div>
-      </fieldset>
-      <fieldset class="row">
-        <legend class="rl">Drukte</legend>
-        <div class="seg" data-key="busy"><label><input type="radio" name="busy" value="weinig"><span>Weinig</span></label><label><input type="radio" name="busy" value="meer"><span>Meer</span></label></div>
-      </fieldset>
-    </section>
 
     <div class="col">
+      <section class="card c-prikkels" aria-labelledby="h-prikkels">
+        <h2 id="h-prikkels"><span data-t="pr.title">Prikkels</span> <span class="scope-tag"></span></h2>
+        <p class="note" data-t="pr.note">Begint aan de rustige kant. Meer kan, als u dat kiest.</p>
+        <div class="row">
+          <span class="rl"><span id="l-geluid" data-t="pr.sound">Geluid</span></span>
+          <div class="ctl">
+            <button type="button" role="switch" class="sw" id="sound" aria-checked="true" aria-labelledby="l-geluid"><span>Aan</span><em aria-hidden="true"></em></button>
+            <div class="sl"><span><span id="l-volume" data-t="pr.volume">Hoogste volume</span> <b id="volume-out" aria-hidden="true">zacht</b></span><input type="range" id="volume" min="0" max="1" step="0.05" aria-labelledby="l-volume"></div>
+          </div>
+        </div>
+        <div class="row">
+          <span class="rl" data-t="pr.screen">Scherm</span>
+          <div class="ctl">
+            <div class="sl"><span><span id="l-bright" data-t="pr.bright">Helderheid</span> <b id="bright-out" aria-hidden="true">gedempt</b></span><input type="range" id="brightness" min="0.5" max="1" step="0.05" aria-labelledby="l-bright"></div>
+          </div>
+        </div>
+        <fieldset class="row">
+          <legend class="rl" data-t="pr.palette">Kleuren</legend>
+          <div class="seg" data-key="palette"><label><input type="radio" name="palette" value="grijs"><span data-t="pal.grijs">Grijs</span></label><label><input type="radio" name="palette" value="gedempt"><span data-t="pal.gedempt">Gedempt</span></label><label><input type="radio" name="palette" value="kleur"><span data-t="pal.kleur">Kleur</span></label><label><input type="radio" name="palette" value="rijk"><span data-t="pal.rijk">Rijk</span></label></div>
+        </fieldset>
+        <fieldset class="row">
+          <legend class="rl" data-t="pr.contrast">Contrast</legend>
+          <div class="seg" data-key="contrast"><label><input type="radio" name="contrast" value="normaal"><span data-t="pr.normal">Normaal</span></label><label><input type="radio" name="contrast" value="hoog"><span data-t="pr.high">Hoog</span></label></div>
+        </fieldset>
+        <fieldset class="row">
+          <legend class="rl" data-t="pr.motion">Beweging</legend>
+          <div class="seg" data-key="motion"><label><input type="radio" name="motion" value="stil"><span data-t="mo.stil">Stil</span></label><label><input type="radio" name="motion" value="langzaam"><span data-t="mo.langzaam">Langzaam</span></label><label><input type="radio" name="motion" value="normaal"><span data-t="pr.normal">Normaal</span></label></div>
+        </fieldset>
+        <p class="note" id="rm-note" hidden data-t="pr.reduced">Deze tablet vraagt om minder beweging: er reist niets over het scherm, wat u hier ook kiest.</p>
+        <fieldset class="row">
+          <legend class="rl" data-t="pr.busy">Drukte</legend>
+          <div class="seg" data-key="busy"><label><input type="radio" name="busy" value="weinig"><span data-t="bu.weinig">Weinig</span></label><label><input type="radio" name="busy" value="meer"><span data-t="bu.meer">Meer</span></label></div>
+        </fieldset>
+      </section>
+      <section class="card" aria-labelledby="h-apparaat">
+        <h2 id="h-apparaat" data-t="d.title">Dit apparaat</h2>
+        <p class="note" data-t="d.note">Geldt voor alle profielen op deze tablet.</p>
+        <div class="lang-row"><span class="lab" aria-hidden="true">Taal / Language</span><div class="seg lang" role="radiogroup" aria-label="Taal / Language"><label><input type="radio" name="lang" value="nl"><span lang="nl">Nederlands</span></label><label><input type="radio" name="lang" value="en"><span lang="en">English</span></label></div></div>
+        <button type="button" role="switch" class="sw" id="pin-on" aria-checked="false"><span data-t="d.pin">Pincode voor dit scherm</span><em aria-hidden="true"></em></button>
+        <div id="pin-set" hidden>
+          <label class="pinfield"><span data-t="d.pin.new">Nieuwe pincode, 4 cijfers</span><input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
+          <button type="button" class="pill" id="pin-save">Bewaar pincode</button>
+        </div>
+        <p class="note" id="pin-note" aria-live="polite"></p>
+        <button type="button" role="switch" class="sw" id="hold-long" aria-checked="false"><span data-t="d.hold">Hoek 3 seconden vasthouden</span><em aria-hidden="true"></em></button>
+        <p class="note" data-t="d.hold.note">Uit: 1 seconde. Zet aan als de speler dit scherm per ongeluk opent.</p>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card c-touch" aria-labelledby="h-touch">
+        <h2 id="h-touch" data-t="t.title">Aanraken</h2>
+        <p class="note" data-t="t.note">Voor dit profiel, in alle scènes. Een tablet meet niet hoe hard iemand drukt: wel hoe lang, hoe vaak, hoe ver en (op veel Android-tablets) hoe groot.</p>
+        <div class="sl touch-sl"><span><span id="l-touch" data-t="t.label">Wat telt als aanraking</span> <b id="touch-out" aria-hidden="true"></b></span><input type="range" id="touch" min="0" max="4" step="1" aria-labelledby="l-touch"></div>
+        <div class="ticks" aria-hidden="true"><span data-t="t.left">Elke aanraking</span><span data-t="t.right">Alleen een rustige</span></div>
+        <ul class="touch-sum" id="touch-sum"></ul>
+        <div class="trypad" id="trypad" role="group" aria-label="Proefvlak" data-t-label="t.pad" aria-describedby="trypad-hint"><span class="trypad-hint" id="trypad-hint" data-t="t.pad.hint">Probeer het hier: raak aan zoals de speler dat doet</span></div>
+        <p class="note pad-out" id="pad-out" aria-live="polite"></p>
+        <p class="note" id="pad-sized" hidden data-t="t.sized">Deze tablet geeft de grootte van een aanraking door: grote contacten negeren werkt hier.</p>
+        <button type="button" role="switch" class="sw" id="ignore-big" aria-checked="false"><span data-t="t.big">Grote contacten negeren (handpalm, arm)</span><em aria-hidden="true"></em></button>
+        <p class="note" id="big-note" data-t="t.big.note">Werkt alleen op een tablet die de grootte van een aanraking doorgeeft (veel Android-tablets; een iPad niet).</p>
+        <details class="more" id="touch-more">
+          <summary data-t="t.more">Uitgebreid: de drie waarden apart</summary>
+          <fieldset class="plain">
+            <legend class="lab" data-t="t.hold">Een aanraking telt als hij zo lang blijft</legend>
+            <div class="seg" data-key="tapMin"><label><input type="radio" name="tapMin" value="0"><span data-t="t.direct">Direct</span></label><label><input type="radio" name="tapMin" value="0.1"><span>0,1 s</span></label><label><input type="radio" name="tapMin" value="0.2"><span>0,2 s</span></label><label><input type="radio" name="tapMin" value="0.35"><span>0,35 s</span></label><label><input type="radio" name="tapMin" value="0.6"><span>0,6 s</span></label></div>
+          </fieldset>
+          <fieldset class="plain">
+            <legend class="lab" data-t="t.repeat">Nog eens tikken op dezelfde plek telt niet binnen</legend>
+            <div class="seg" data-key="repeatGap"><label><input type="radio" name="repeatGap" value="0.25"><span>¼ s</span></label><label><input type="radio" name="repeatGap" value="0.5"><span>½ s</span></label><label><input type="radio" name="repeatGap" value="1"><span>1 s</span></label><label><input type="radio" name="repeatGap" value="1.5"><span>1½ s</span></label></div>
+          </fieldset>
+          <fieldset class="plain">
+            <legend class="lab" data-t="t.slide">Nog eens tikken telt als dezelfde plek tot ongeveer</legend>
+            <div class="seg" data-key="slide"><label><input type="radio" name="slide" value="40"><span>1 cm</span></label><label><input type="radio" name="slide" value="60"><span>1,5 cm</span></label><label><input type="radio" name="slide" value="80"><span>2 cm</span></label><label><input type="radio" name="slide" value="100"><span>2,5 cm</span></label><label><input type="radio" name="slide" value="120"><span>3 cm</span></label></div>
+          </fieldset>
+        </details>
+      </section>
       <section class="card" aria-labelledby="h-bediening">
-        <h2 id="h-bediening">Bediening <span class="scope-tag"></span></h2>
-        <p class="always"><b>Aanraken</b><span>altijd aan</span></p>
+        <h2 id="h-bediening"><span data-t="b.title">Bediening</span> <span class="scope-tag"></span></h2>
+        <p class="always"><b data-t="b.touch">Aanraken</b><span data-t="b.always">altijd aan</span></p>
         <fieldset class="plain">
-          <legend class="lab">Extra bediening, kies er één</legend>
+          <legend class="lab" data-t="b.extra">Extra bediening, kies er één</legend>
           <div class="opts" data-key="access">
-            <label><input type="radio" name="access" value="geen"><span>Geen</span></label>
-            <label><input type="radio" name="access" value="schakelaar"><span>Eén schakelaar<small>ring loopt zelf</small></span></label>
-            <label><input type="radio" name="access" value="twee"><span>Twee schakelaars<small>één verplaatst, één doet</small></span></label>
-            <label><input type="radio" name="access" value="toetsenbord"><span>Toetsenbord<small>pijltjes en spatie</small></span></label>
+            <label><input type="radio" name="access" value="geen"><span data-t="b.none">Geen</span></label>
+            <label><input type="radio" name="access" value="schakelaar"><span data-t="b.one">Eén schakelaar<small data-t="b.one.sub">ring loopt zelf</small></span></label>
+            <label><input type="radio" name="access" value="twee"><span data-t="b.two">Twee schakelaars<small data-t="b.two.sub">één verplaatst, één doet</small></span></label>
+            <label><input type="radio" name="access" value="toetsenbord"><span data-t="b.kb">Toetsenbord<small data-t="b.kb.sub">pijltjes en spatie</small></span></label>
           </div>
         </fieldset>
         <div class="step" id="scan-row">
-          <span id="l-scan">Scantempo<small id="scan-hint">tijd per plek</small></span>
+          <span id="l-scan"><span data-t="b.scan">Scantempo</span><small id="scan-hint">tijd per plek</small></span>
           <div class="stepper">
-            <button type="button" id="scan-less" aria-label="Korter per plek">−</button>
+            <button type="button" id="scan-less" aria-label="Korter per plek" data-t-label="b.less">−</button>
             <output id="scan-out" aria-live="polite">3 s</output>
-            <button type="button" id="scan-more" aria-label="Langer per plek">+</button>
+            <button type="button" id="scan-more" aria-label="Langer per plek" data-t-label="b.more">+</button>
           </div>
         </div>
         <div class="keys" id="key-row">
           <div class="key"><span><span id="key1-name">Schakelaar</span>: <b id="key1-out">Spatie</b></span><button type="button" class="pill" id="key1-learn" aria-label="Andere toets voor schakelaar 1">Andere toets</button></div>
-          <div class="key" id="key2-box"><span>Schakelaar 2 (doet): <b id="key2-out">Enter</b></span><button type="button" class="pill" id="key2-learn" aria-label="Andere toets voor schakelaar 2">Andere toets</button></div>
+          <div class="key" id="key2-box"><span><span data-t="b.key2">Schakelaar 2 (doet)</span>: <b id="key2-out">Enter</b></span><button type="button" class="pill" id="key2-learn" aria-label="Andere toets voor schakelaar 2">Andere toets</button></div>
           <p class="note" id="learn-note" aria-live="assertive"></p>
-          <p class="note" id="keys-all" hidden>De toetsen gelden voor alle scènes.</p>
+          <p class="note" id="keys-all" hidden data-t="b.keysall">De toetsen gelden voor alle scènes.</p>
           <fieldset class="plain">
-            <legend class="lab">Een druk telt na</legend>
-            <div class="seg" data-key="accept"><label><input type="radio" name="accept" value="0"><span>Direct</span></label><label><input type="radio" name="accept" value="0.3"><span>0,3 s</span></label><label><input type="radio" name="accept" value="0.6"><span>0,6 s</span></label></div>
+            <legend class="lab" data-t="b.accept">Een druk telt na</legend>
+            <div class="seg" data-key="accept"><label><input type="radio" name="accept" value="0"><span data-t="t.direct">Direct</span></label><label><input type="radio" name="accept" value="0.3"><span>0,3 s</span></label><label><input type="radio" name="accept" value="0.6"><span>0,6 s</span></label></div>
           </fieldset>
           <fieldset class="plain">
-            <legend class="lab">Een tweede druk telt pas na</legend>
+            <legend class="lab" data-t="b.debounce">Een tweede druk telt pas na</legend>
             <div class="seg" data-key="debounce"><label><input type="radio" name="debounce" value="0.25"><span>¼ s</span></label><label><input type="radio" name="debounce" value="0.5"><span>½ s</span></label><label><input type="radio" name="debounce" value="1"><span>1 s</span></label></div>
           </fieldset>
         </div>
       </section>
-      <section class="card" aria-labelledby="h-apparaat">
-        <h2 id="h-apparaat">Dit apparaat</h2>
-        <p class="note">Geldt voor alle profielen op deze tablet.</p>
-        <button type="button" role="switch" class="sw" id="pin-on" aria-checked="false"><span>Pincode voor dit scherm</span><em aria-hidden="true"></em></button>
-        <div id="pin-set" hidden>
-          <label class="pinfield"><span>Nieuwe pincode, 4 cijfers</span><input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
-          <button type="button" class="pill" id="pin-save">Bewaar pincode</button>
-        </div>
-        <p class="note" id="pin-note" aria-live="polite"></p>
-        <button type="button" role="switch" class="sw" id="hold-long" aria-checked="false"><span>Hoek 3 seconden vasthouden</span><em aria-hidden="true"></em></button>
-        <p class="note">Uit: 1 seconde. Zet aan als de speler dit scherm per ongeluk opent.</p>
-      </section>
     </div>
 
     <div class="col">
-      <section class="card" aria-labelledby="h-scenes">
-        <h2 id="h-scenes">Scène</h2>
-        <fieldset class="plain">
-          <legend class="lab">Speelt nu en begint de volgende keer met</legend>
+      <section class="card c-seq" aria-labelledby="h-seq">
+        <h2 id="h-seq" data-t="r.title">Reeks</h2>
+        <p class="note" data-t="r.note">Tot 5 stappen na elkaar, elk met een eigen duur. De speler ziet de plaatjes en een vlak dat kleiner wordt: zonder cijfers.</p>
+        <button type="button" role="switch" class="sw" id="seq-on" aria-checked="false"><span data-t="r.on">Een reeks spelen</span><em aria-hidden="true"></em></button>
+        <ol class="seq-steps" id="seq-steps"></ol>
+        <button type="button" class="pill" id="seq-add" data-t="r.add">+ Stap erbij</button>
+        <button type="button" role="switch" class="sw" id="seq-strip" aria-checked="true"><span data-t="r.strip">De speler ziet de strook met plaatjes</span><em aria-hidden="true"></em></button>
+      </section>
+      <section class="card c-scene" aria-labelledby="h-scenes">
+        <h2 id="h-scenes" data-t="s.title">Scène</h2>
+        <p class="note" id="scene-seq-note" hidden data-t="s.seqnote">Tijdens een reeks kiest de reeks de scène.</p>
+        <fieldset class="plain" id="scene-pick">
+          <legend class="lab" data-t="s.label">Speelt nu en begint de volgende keer met</legend>
           <div class="seg pics" data-key="scene">
-            <label><input type="radio" name="scene" value="water"><span><img class="pic" src="img/water.jpg" alt="" width="300" height="400">Water</span></label>
-            <label><input type="radio" name="scene" value="zand"><span><img class="pic" src="img/zand.jpg" alt="" width="300" height="400">Zand</span></label>
-            <label><input type="radio" name="scene" value="licht"><span><img class="pic" src="img/licht.jpg" alt="" width="300" height="400">Licht</span></label>
-            <label><input type="radio" name="scene" value="wind"><span><img class="pic" src="img/wind.jpg" alt="" width="300" height="400">Wind</span></label>
+            <label><input type="radio" name="scene" value="water"><span><img class="pic" src="img/water.jpg" alt="" width="300" height="400"><i data-t="s.water">Water</i></span></label>
+            <label><input type="radio" name="scene" value="zand"><span><img class="pic" src="img/zand.jpg" alt="" width="300" height="400"><i data-t="s.zand">Zand</i></span></label>
+            <label><input type="radio" name="scene" value="licht"><span><img class="pic" src="img/licht.jpg" alt="" width="300" height="400"><i data-t="s.licht">Licht</i></span></label>
+            <label><input type="radio" name="scene" value="wind"><span><img class="pic" src="img/wind.jpg" alt="" width="300" height="400"><i data-t="s.wind">Wind</i></span></label>
           </div>
         </fieldset>
-        <fieldset class="plain">
-          <legend class="lab">Bij het openen van Luwte</legend>
-          <div class="seg" data-key="start"><label><input type="radio" name="start" value="scene"><span>Meteen spelen</span></label><label><input type="radio" name="start" value="kiezen"><span>Eerst kiezen</span></label></div>
+        <fieldset class="plain" id="start-pick">
+          <legend class="lab" data-t="s.open">Bij het openen van Luwte</legend>
+          <div class="seg" data-key="start"><label><input type="radio" name="start" value="scene"><span data-t="s.now">Meteen spelen</span></label><label><input type="radio" name="start" value="kiezen"><span data-t="s.first">Eerst kiezen</span></label></div>
         </fieldset>
         <fieldset class="plain">
-          <legend class="lab">In het zand tekent</legend>
-          <div class="seg" data-key="zandTool"><label><input type="radio" name="zandTool" value="vingers"><span>Elke vinger</span></label><label><input type="radio" name="zandTool" value="hark"><span>Een hark</span></label></div>
+          <legend class="lab" data-t="s.zand.tool">In het zand tekent</legend>
+          <div class="seg" data-key="zandTool"><label><input type="radio" name="zandTool" value="vingers"><span data-t="s.fingers">Elke vinger</span></label><label><input type="radio" name="zandTool" value="hark"><span data-t="s.rake">Een hark</span></label></div>
         </fieldset>
       </section>
       <section class="card" aria-labelledby="h-sessie">
-        <h2 id="h-sessie">Sessie <span class="scope-tag"></span></h2>
-        <fieldset class="plain">
-          <legend class="lab">Duur, telt vanaf nu</legend>
-          <div class="seg" data-key="session"><label><input type="radio" name="session" value="10"><span>10 min</span></label><label><input type="radio" name="session" value="20"><span>20 min</span></label><label><input type="radio" name="session" value="30"><span>30 min</span></label><label><input type="radio" name="session" value="0"><span>Open</span></label></div>
+        <h2 id="h-sessie"><span data-t="se.title">Sessie</span> <span class="scope-tag"></span></h2>
+        <fieldset class="plain" id="session-pick">
+          <legend class="lab" data-t="se.len">Duur, telt vanaf nu</legend>
+          <div class="seg" data-key="session"><label><input type="radio" name="session" value="10"><span>10 min</span></label><label><input type="radio" name="session" value="20"><span>20 min</span></label><label><input type="radio" name="session" value="30"><span>30 min</span></label><label><input type="radio" name="session" value="0"><span data-t="se.open">Open</span></label></div>
         </fieldset>
         <fieldset class="plain">
-          <legend class="lab">Het einde dooft zacht uit in</legend>
+          <legend class="lab" data-t="se.fade">Het einde dooft zacht uit in</legend>
           <div class="seg" data-key="fade"><label><input type="radio" name="fade" value="30"><span>30 s</span></label><label><input type="radio" name="fade" value="60"><span>1 min</span></label><label><input type="radio" name="fade" value="120"><span>2 min</span></label></div>
         </fieldset>
         <p class="note" id="session-out" aria-live="polite"></p>
-        <div class="two">
-          <button type="button" class="out" id="more10">Nog 10 minuten</button>
-          <button type="button" class="out" id="finish">Nu afronden</button>
+        <div class="two" id="session-btns">
+          <button type="button" class="out" id="more10" data-t="se.more">Nog 10 minuten</button>
+          <button type="button" class="out" id="finish" data-t="se.finish">Nu afronden</button>
         </div>
       </section>
     </div>
+  </div>
+  <div class="wiz-nav" id="wiz-nav" hidden>
+    <button type="button" class="out" id="wiz-skip" data-t="w.skip">Overslaan</button>
+    <button type="button" class="out" id="wiz-back" data-t="w.back">Vorige</button>
+    <button type="button" class="big verder" id="wiz-next"><span data-t="w.next">Volgende</span><svg class="chev" viewBox="0 0 12 20" aria-hidden="true" focusable="false"><path d="M2 2l8 8-8 8"/></svg></button>
   </div>
 </section>
 <script type="module" src="js/main.js"></script>

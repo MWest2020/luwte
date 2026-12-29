@@ -48,7 +48,11 @@ items:
     status: done
     evidence: "docs/research/2026-12-gielsbos-and-start-to-print.md; fact-checked by agy"
   - id: carer-tools-v4
-    title: "v4: a sequence of up to five steps with visible remaining steps and time per step, touch sensitivity per profile, low-stimulus and stimulus-seeking presets with a neutral palette, eight profiles"
+    title: "v4: a sequence of up to five steps with visible remaining steps and time per step, touch sensitivity per profile with a test pad, low-stimulus and stimulus-seeking presets with a neutral palette, a three-step setup, the carer side in Dutch and English"
+    status: done
+    evidence: "docs/prototype-v4.md (PR #10): unit and Playwright e2e tests green on the agent host and on GitHub Actions; reviews by Opus (player, carer) and agy, scores in the doc; frame rate on CI's clean runner with the grey filter and the strip; preview luwte-dwc.pages.dev; nothing tried on a real tablet or with a carer yet"
+  - id: profiles-8
+    title: "Eight anonymous profiles (symbols, no names) and per profile which scenes or activities are visible (research proposal 6)"
     status: todo
   - id: bazibo-activities
     title: "First Bazibo games as Luwte activities in Luwte's adult style (Mark, 29 Dec): Klank, Strooien, Geluiden, Kleur vloeit, Samen"

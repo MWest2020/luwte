@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   fps:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright for Python 1.55 has no browser build for ubuntu-latest (26.04) yet
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -20,4 +20,6 @@ jobs:
         run: |
           uv run --with playwright==1.55.0 python tools/luwte-fps.py --seconds 4 | tee fps.txt
           uv run --with playwright==1.55.0 python tools/luwte-fps.py --seconds 4 --calibrate | tee -a fps.txt
+          echo '--palette grijs --strip (v4: a grey scene under a filter, a sequence strip)' | tee -a fps.txt
+          uv run --with playwright==1.55.0 python tools/luwte-fps.py --seconds 4 --palette grijs --strip | tee -a fps.txt
           { echo '```'; cat fps.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

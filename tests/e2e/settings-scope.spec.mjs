@@ -121,8 +121,9 @@ test('a new device: after the first pick, one line tells the carer how to come b
   await page.reload();
   await page.waitForSelector('html[data-ready="1"]');
   expect((await state(page)).hint).toBe(true);
-  // once the carer screen has been opened, never again
+  // once the carer screen has been opened, never again (the first visit opens the three-step setup: skipped)
   await carer(page);
+  await page.locator('#wiz-skip').click();
   await page.locator('#resume').click();
   await page.reload();
   await page.waitForSelector('html[data-ready="1"]');
@@ -142,6 +143,8 @@ test('the corner hold opens the carer screen and hides the hint at once', async 
   await expect(page.locator('#back-hint')).toBeVisible();
   await holdCorner(page, 1300);
   expect((await state(page)).carer).toBe(true);
+  await expect(page.locator('#back-hint')).toBeHidden();
+  await page.locator('#wiz-skip').click(); // (the first visit: the three-step setup, skipped)
   await page.locator('#resume').click();
   await expect(page.locator('#back-hint')).toBeHidden({ timeout: 3000 });
 });
@@ -195,6 +198,7 @@ test('a device from before v2 shows the line on how to come back at its start, u
   await expect(page.locator('#back-hint')).toBeVisible();
   await carer(page);
   await expect(page.locator('#back-hint')).toBeHidden();
+  await page.locator('#wiz-skip').click(); // (the first visit: the three-step setup, skipped)
   await page.locator('#resume').click();
   await page.reload();
   await page.waitForSelector('html[data-ready="1"]');

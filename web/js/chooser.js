@@ -8,11 +8,15 @@
 // press, a tremor, a palm); a keyboard picks the focused tile. With a switch or a keyboard the scenes' ring of light
 // moves over the tiles (createScan) and keyboard focus goes with it; a press picks the ringed tile. On a pick the
 // chooser fades out over the scene (at once with reduced motion).
+// v4: the profile's touch sensitivity holds here too (gate.js): a large contact is left out if the carer asks, and a
+// touch that must stay a while shows its ring only once it has, and picks nothing when lifted sooner.
 import { createScan, scanTick, scanMove, scanActed } from './scan.js';
+import { isLarge, onWaitMove } from './gate.js';
+import { t } from './i18n.js';
 
 export const FADE_MS = 600;
 
-export function createChooser({ pick, say, paused = () => false, touched = () => {} }) {
+export function createChooser({ pick, say, paused = () => false, touched = () => {}, gate = () => ({ hold: 0, slide: 40, big: false }) }) {
   const el = document.querySelector('#kiezen');
   const stage = document.querySelector('#stage');
   const tiles = [...el.querySelectorAll('[data-scene]')];
@@ -21,26 +25,53 @@ export function createChooser({ pick, say, paused = () => false, touched = () =>
   let open_ = false;
   let fading = 0;
   const downOn = new Map(); // pointerId -> the tile it went down on
+  let pointerAt = -Infinity; // the last pointer down or up on the chooser (its own click follows and is not a pick)
+  const held = new Map(); // pointerId -> { t, x, y, ok, timer }: the carer's touch rules for this touch
 
+  const ours = new Set(); // pointers that came down on the chooser: their own click is never a second (or a refused) pick
   el.addEventListener('pointerdown', (e) => {
     if (!open_) return;
     touched();
+    ours.add(e.pointerId);
+    pointerAt = performance.now();
     const b = e.target.closest('[data-scene]');
     if (b) {
       e.preventDefault();
+      const g = gate();
+      if (g.big && isLarge(e.width, e.height)) return; // a palm or an arm, left out
       downOn.set(e.pointerId, b);
-      b.classList.add('pressed'); // the ring shows on the touched tile at once, also for a long press
+      const h = { x: e.clientX, y: e.clientY, ok: g.hold <= 0, timer: 0 };
+      held.set(e.pointerId, h);
+      // the ring shows on the touched tile at once (also for a long press), or once the touch has stayed long enough
+      if (h.ok) b.classList.add('pressed');
+      else
+        h.timer = setTimeout(() => {
+          if (held.get(e.pointerId) !== h || !downOn.has(e.pointerId)) return;
+          h.ok = true;
+          b.classList.add('pressed');
+        }, g.hold);
+    }
+  });
+  el.addEventListener('pointermove', (e) => {
+    const h = held.get(e.pointerId);
+    if (!h || h.ok) return;
+    if (onWaitMove(gate(), h.x, h.y, e.clientX, e.clientY, isLarge(e.width, e.height))) {
+      clearTimeout(h.timer);
+      unpress(e.pointerId); // slid away (or grew to a palm) before it counted: a brush, it picks nothing
     }
   });
   const unpress = (id) => {
     const b = downOn.get(id);
     downOn.delete(id);
+    clearTimeout(held.get(id)?.timer);
+    const ok = held.get(id)?.ok !== false;
+    held.delete(id);
     if (b && ![...downOn.values()].includes(b)) b.classList.remove('pressed');
-    return b;
+    return ok ? b : null;
   };
-  let pointerAt = -Infinity; // the last pick by a pointer (its own click follows and is not a second pick)
   let keyAt = -Infinity; // the last key on the chooser
   window.addEventListener('pointerup', (e) => {
+    if (ours.delete(e.pointerId)) pointerAt = performance.now();
     const b = unpress(e.pointerId);
     if (b && open_) {
       pointerAt = performance.now();
@@ -48,7 +79,10 @@ export function createChooser({ pick, say, paused = () => false, touched = () =>
     }
   });
   el.addEventListener('keydown', () => (keyAt = performance.now()), true);
-  window.addEventListener('pointercancel', (e) => unpress(e.pointerId));
+  window.addEventListener('pointercancel', (e) => {
+    ours.delete(e.pointerId);
+    unpress(e.pointerId);
+  });
   // a click from a pointer was handled on its release. Any other click picks (a keyboard, a screen reader's double
   // tap), except a key's click while switch scanning: there a press goes through the switch's acceptance time and
   // debounce (main.js)
@@ -78,7 +112,7 @@ export function createChooser({ pick, say, paused = () => false, touched = () =>
 
   /** For a screen reader when focus does not move (the first tile on opening): where the ring is. */
   function announce() {
-    if (scan) say(`${tiles[scan.i].getAttribute('aria-label')}, ${scan.i + 1} van ${tiles.length}`);
+    if (scan) say(t('k.say', { name: tiles[scan.i].getAttribute('aria-label'), i: scan.i + 1, n: tiles.length }));
   }
 
   /** Where focus belongs on the chooser: the ringed tile, the title (the carer's first visit) or the chooser itself. */
@@ -121,6 +155,8 @@ export function createChooser({ pick, say, paused = () => false, touched = () =>
     timer = 0;
     scan = null;
     downOn.clear();
+    for (const h of held.values()) clearTimeout(h.timer);
+    held.clear();
     stage.inert = false;
     stage.removeAttribute('aria-hidden');
     const done = () => {
