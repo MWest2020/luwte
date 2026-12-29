@@ -111,8 +111,10 @@ if (want('proefvlak')) {
   // double tap
   const pg = await page(1280, 800, {}, {}, 'proefvlak');
   await pg.corner();
-  await pg.locator('#trypad').scrollIntoViewIfNeeded();
-  await pg.evaluate(() => document.querySelector('#carer').scrollBy(0, 160));
+  await pg.evaluate(() => {
+    document.querySelector('#trypad').scrollIntoView({ block: 'end' }); // the slider above it stays in view
+    document.querySelector('#carer').scrollBy(0, 60);
+  });
   await film(pg, 'proefvlak', async (p) => {
     await p.waitForTimeout(700);
     const s = await p.locator('#touch').boundingBox();
