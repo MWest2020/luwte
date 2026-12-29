@@ -228,7 +228,7 @@ function placeScan(jump = false) {
     void scanEl.offsetWidth;
     scanEl.style.animation = '';
   }
-  requestAnimationFrame(stripLook);
+  stripLook();
   scanEl.style.width = `${2 * z.r}px`;
   scanEl.style.height = `${2 * z.r}px`;
   scanEl.style.transform = `translate(${Math.round(z.x - z.r)}px, ${Math.round(z.y - z.r)}px)`;
@@ -377,7 +377,9 @@ function handDown(e) {
   const p = pointOf(e);
   const big = isLarge(e.width, e.height);
   // while one step turns into the next, a touch gets its light (above the dusk) and plays once the new scene is up
+  // (a contact the carer's rules leave out stays out)
   if (turning && turnEl.dataset.phase !== 'out') {
+    if (big && gate().big) return void pointerHand.set(e.pointerId, OFF);
     pointerHand.set(e.pointerId, TURN);
     touchLight(e.pointerId, p.x, p.y, haloStrength());
     return;
@@ -485,6 +487,11 @@ window.addEventListener('pointermove', (e) => {
   if (id === undefined || id === OFF) return;
   if (id === WAIT) return waitMove(e);
   if (id === TURN) {
+    if (isLarge(e.width, e.height) && gate().big) {
+      pointerHand.set(e.pointerId, OFF);
+      lightEnd(e.pointerId);
+      return;
+    }
     const l = lightOf(e.pointerId);
     const p = pointOf(e);
     if (l) haloMove(l, p.x, p.y);
@@ -1066,6 +1073,7 @@ function applied(what) {
   if (what === 'profile' || what === 'session') {
     // the scene's length (also when the carer screen lies over the chooser: the scene picked there comes with it)
     session = newSession();
+    if (run?.done) session = finishNow(session, now()); // a profile whose sequence had ended: its gentle end stays
     sessionSet = true;
   }
 }
@@ -1294,7 +1302,8 @@ function turnTo() {
   turnTimers = [
     setTimeout(() => {
       // the hands still down keep their light and play on in the new scene once it is up
-      const still = [...pointerHand.keys()];
+      // (only touches that played or waited: one the carer's rules left out stays out)
+      const still = [...pointerHand].filter(([, id]) => id !== OFF && id !== null).map(([pid]) => pid);
       useScene(sc);
       applyLook();
       for (const pid of still) {
@@ -1326,6 +1335,10 @@ function wakeTurned() {
     pointerHand.delete(pid);
     lightEnd(pid);
     const d = downs.get(pid);
+    if (d && d.big && gate().big) {
+      pointerHand.set(pid, OFF); // grown to a palm meanwhile, where those are left out
+      continue;
+    }
     if (d && carerShut() && !chooser.isOpen()) place(pid, toStage(d), d.big);
   }
   schedule();
@@ -1340,7 +1353,12 @@ function endTurn(soft = true) {
     applyLook();
   }
   turnEl.dataset.phase = 'off';
-  if (!turning) return;
+  if (!turning) {
+    // (a change's sound still on its way back when this is called: full at once, never left too quiet)
+    turnGain = 1;
+    setAudio();
+    return;
+  }
   turning = false;
   wakeTurned();
   scanEl.style.opacity = String(Math.round(shown * 100) / 100);
@@ -1357,9 +1375,12 @@ function endTurn(soft = true) {
 function stripLook() {
   if (strip.hidden) return;
   let under = false;
-  if (scan && !scanEl.hidden) {
+  const z = scan && !scanEl.hidden ? scene.zones()[scan.i] : null;
+  if (z) {
+    // where the ring is going (its glide may not have arrived), from its zone
     const a = strip.getBoundingClientRect();
-    const b = scanEl.getBoundingClientRect();
+    const r = stage.getBoundingClientRect();
+    const b = { left: r.left + z.x - z.r, right: r.left + z.x + z.r, top: r.top + z.y - z.r, bottom: r.top + z.y + z.r };
     under = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   }
   strip.style.opacity = String(Math.round(shown * cornerLift * (under ? 0.3 : 1) * 100) / 100);

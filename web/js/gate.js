@@ -73,6 +73,11 @@ export function createPad(getG) {
       const g = getG();
       const v = onDown(g, { big: isLarge(w, h), repeat: repeatOf(lifted, x, y, t, g) });
       if (v === 'big') return [{ id, x, y, verdict: 'big' }];
+      if (isLarge(w, h)) {
+        // a palm counts as one touch but, as in play, is never a repeat of itself (its lift opens no window)
+        live.set(id, 'palm');
+        return [{ id, x, y, verdict: 'counts' }];
+      }
       if (v === 'repeat') {
         live.set(id, 'repeat');
         return [{ id, x, y, verdict: 'repeat' }];

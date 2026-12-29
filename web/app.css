@@ -220,7 +220,9 @@ body.still #kiezen, body.still .k-pic { transition: none; }
 .big small { display: block; font-size: 14px; font-weight: 400; margin-top: 1px; }
 .kies { margin-left: auto; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2.5px var(--sel); padding: 0 22px; }
 .kies small { color: var(--sub); }
-@media (min-width: 721px) { .bar:has(#choose-now[hidden]) .stil { margin-left: auto; } } /* with a sequence the chooser button goes; the two stay right */
+/* the bar's buttons stay together, on the right (with a sequence, Alles stil and Verder spelen side by side) */
+.acts { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 14px 22px; }
+.acts .kies { margin-left: 0; }
 .tiles4 { flex: none; width: 26px; height: 26px; fill: var(--sel); }
 .stil { background: #F6E9E1; color: var(--clay); box-shadow: inset 0 0 0 2.5px var(--clay); border-radius: 32px; }
 .stil .bars { flex: none; width: 14px; height: 22px; border-left: 4.5px solid currentColor; border-right: 4.5px solid currentColor; border-radius: 2px; }
@@ -356,7 +358,7 @@ body[data-palette="rijk"] .k-pic img { filter: saturate(1.35) brightness(calc(1.
 /* The strip: every step's picture at the bottom edge, in the middle; under the step that plays, an area that slowly
    shrinks with its time (main.js sets its scale once a second, gliding over that second). Done steps go quiet. It never
    takes a touch. */
-#strip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; display: flex; gap: 10px; padding: 9px 11px 10px; border-radius: 18px; background: rgba(12, 18, 22, 0.46); pointer-events: none; }
+#strip { transition: opacity 0.8s ease; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; display: flex; gap: 10px; padding: 9px 11px 10px; border-radius: 18px; background: rgba(12, 18, 22, 0.46); pointer-events: none; }
 #strip .st { display: grid; gap: 7px; width: 58px; opacity: 0.66; transition: opacity 1.2s ease; }
 #strip .st img { display: block; width: 58px; height: 58px; object-fit: cover; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 244, 220, 0.22); }
 #strip .st[data-s="now"] { opacity: 1; }
@@ -417,6 +419,8 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
 .trypad .mark em { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 14px; font-style: normal; font-weight: 700; color: #FBF3EE; background: rgba(10, 16, 20, 0.6); padding: 2px 8px; border-radius: 8px; }
 .trypad .mark em:empty { display: none; }
 .trypad .mark.up em { top: -28px; }
+.trypad .mark.left em { left: 0; transform: none; }
+.trypad .mark.right em { left: auto; right: 0; transform: none; }
 .trypad .mark.gone { opacity: 0; }
 .pad-out { margin: 8px 0 4px; min-height: 1.3em; }
 .more { margin-top: 10px; border-top: 1px solid var(--line); }
@@ -425,7 +429,8 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
 .more summary::before { content: ""; flex: none; width: 8px; height: 8px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg); }
 .more[open] summary::before { transform: rotate(45deg); }
 .more summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.more .sw { margin-top: 12px; }
+.c-touch > .sw { margin-top: 10px; }
+#big-note { margin-top: 2px; }
 /* the sequence: its steps, a picture, a scene, a length each */
 .seq-steps { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
 .seq-steps li { display: grid; grid-template-columns: 22px 40px minmax(0, 1fr) 44px; grid-template-areas: "n pic sel del" "n pic len ."; align-items: center; gap: 6px 10px; padding: 8px 0 6px; border-top: 1px solid var(--line); }
@@ -470,6 +475,7 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
 .wiz-nav .out { padding: 0 20px; }
 .wiz-nav #wiz-next { margin-left: auto; }
 #carer[data-wizard] .bar > :not(.who):not(.profiles) { display: none; }
+#carer[data-wizard]:not([data-wizard="1"]) .wiz-lang { display: none; }
 #carer[data-wizard] .grid { grid-template-columns: 1fr; max-width: 760px; margin: 0 auto; }
 #carer[data-wizard] .grid > :not(.col), #carer[data-wizard] .col > * { display: none; }
 #carer[data-wizard="1"] .grid > .quick { display: flex; }
@@ -482,11 +488,19 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
   .wiz-steps span { display: none; }
   .wiz-steps li.now span { display: inline; }
   .wiz, .wiz-nav { padding-left: 12px; padding-right: 12px; }
-  .wiz-nav .out { padding: 0 14px; }
-  .wiz-nav .big { padding: 0 16px; }
+  .wiz-nav { flex-wrap: nowrap; gap: 6px; }
+  .wiz-nav .out { padding: 0 10px; font-size: 14.5px; }
+  .wiz-nav .big { padding: 0 12px; font-size: 17px; gap: 6px; }
   .bar:has(#choose-now[hidden]) { top: -144px; } /* with a sequence there is no third row (Andere scène kiezen) */
+  .acts { display: contents; }
+  .seq-run .out.wide { width: 100%; }
 }
 
+/* five choices in a row: each as wide as it can be, the words a little smaller where cards are narrow */
+.seg[data-key="tapMin"], .seg[data-key="slide"] { grid-auto-columns: minmax(0, 1fr); }
+@media (max-width: 1100px) {
+  .seg[data-key="tapMin"] span, .seg[data-key="slide"] span { font-size: 14px; padding: 0 2px; white-space: normal; line-height: 1.1; }
+}
 @media (max-width: 1100px) and (min-width: 721px) {
   /* two columns of cards: a narrower label column, and the four colours two by two, so no row runs past its card */
   .row { grid-template-columns: 1fr; gap: 6px; }

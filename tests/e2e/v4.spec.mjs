@@ -79,6 +79,10 @@ test('sequence: the time stands still on the carer screen; Pauze, Volgende stap 
   expect((await state(page)).scene).toBe('zand');
   await holdCorner(page, 1200);
   await page.locator('#seq-restart').click();
+  await expect(page.locator('#seq-restart')).toHaveText('Zeker? Tik nog eens'); // one tap more: it throws away where the resident is
+  expect((await state(page)).run.i).toBe(1);
+  await page.locator('#seq-restart').click();
+  await expect(page.locator('#h-run')).toHaveText('Reeks loopt');
   await page.locator('#resume').click();
   expect((await state(page)).run).toMatchObject({ i: 0, scene: 'water' });
 });
@@ -275,6 +279,7 @@ test('touch: the slider, its words, the advanced values and the test pad on the 
   await page.locator('#ignore-big').click();
   await expect(page.locator('#touch-sum')).toContainText('niet op een iPad');
   await expect(page.locator('#touch-out')).toHaveText('veel minder gevoelig');
+  await page.locator('#trypad').scrollIntoViewIfNeeded();
   const pad = await page.locator('#trypad').boundingBox();
   const cx = pad.x + pad.width / 2;
   const cy = pad.y + pad.height / 2;

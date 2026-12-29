@@ -50,6 +50,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
   let learning = null; // 'key1' | 'key2' while waiting for a switch press
   let scope = 'all'; // 'all': the settings for every scene; 'scene': the playing scene's own
   let wizard = 0; // 0: the whole screen; 1 to 3: the three-step setup's step
+  let sureUntil = 0; // "Opnieuw vanaf stap 1" asks a second tap until then
 
   const sceneNow = () => playing();
   const here = () => S.effective(get(), sceneNow());
@@ -231,7 +232,9 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
       padEl.append(m);
     }
     m.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    m.classList.toggle('up', y > padEl.clientHeight - 74); // its word above it near the bottom edge
+    m.classList.toggle('up', y > padEl.clientHeight - 74); // its word above it near the bottom edge, inward near a side
+    m.classList.toggle('left', x < 64);
+    m.classList.toggle('right', x > padEl.clientWidth - 64);
     m.dataset.v = verdict;
     m.firstChild.textContent = verdict === 'wait' ? '' : t(`t.w.${verdict}`);
     if (verdict === 'wait') {
@@ -347,7 +350,15 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     runCtl.more();
     render();
   });
+  // starting again from step 1 throws away where the resident is: a second tap within four seconds confirms it
   $('#seq-restart').addEventListener('click', () => {
+    if (performance.now() > sureUntil) {
+      sureUntil = performance.now() + 4000;
+      $('#seq-restart').textContent = t('r.sure');
+      setTimeout(() => performance.now() > sureUntil && renderRun(), 4100);
+      return;
+    }
+    sureUntil = 0;
     runCtl.restart();
     render();
   });
@@ -671,6 +682,8 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     const live = !!r && !fresh;
     for (const id of ['#seq-pause', '#seq-next', '#seq-more']) $(id).disabled = !live || r.done;
     $('#seq-pause').textContent = r?.paused ? t('r.goon') : t('r.pause');
+    if (performance.now() > sureUntil) $('#seq-restart').textContent = t('r.restart');
+    $('#h-run').textContent = t(!r || fresh ? 'r.fresh.title' : r.done ? 'r.done.title' : 'r.running');
     $('#seq-pause').classList.toggle('on', !!r?.paused);
     setText('#seq-status', !q.on
       ? ''

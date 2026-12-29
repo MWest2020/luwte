@@ -84,9 +84,11 @@
       <button type="button" role="radio" class="chip p-steen" data-profile="steen" aria-label="Profiel steen" data-t-label="p.steen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.6 14.8c0-4 3.3-7.2 7.4-7.2 3.4 0 5.8 2.4 5.8 5.6 0 2.7-1.9 4.6-5.1 4.6H6.7c-1.9 0-3.1-1.1-3.1-3z"/><path d="M16.2 17.6c0-1.6 1.2-2.7 2.7-2.7 1.3 0 2.1.9 2.1 2 0 1.1-.8 1.8-2 1.8h-1.4c-.9 0-1.4-.4-1.4-1.1z"/></svg></button>
     </div>
     <span class="gap"></span>
+    <div class="acts">
     <button type="button" id="choose-now" class="big kies"><svg class="tiles4" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span data-t="c.choose">Andere scène kiezen<small data-t="c.choose.sub">met de plaatjes</small></span></button>
     <button type="button" id="all-still" class="big stil" aria-pressed="false"><span class="bars" aria-hidden="true"></span><span data-t="c.still">Alles stil<small data-t="c.still.sub">zet geluid en beweging uit</small></span></button>
     <button type="button" id="resume" class="big verder"><span data-t="c.resume">Verder spelen</span><svg class="chev" viewBox="0 0 12 20" aria-hidden="true" focusable="false"><path d="M2 2l8 8-8 8"/></svg></button>
+    </div>
   </header>
 
   <!-- the three-step setup: the same cards as below, one step at a time (carer.js; data-wizard on #carer) -->
@@ -194,6 +196,8 @@
         <div class="sl touch-sl"><span><span id="l-touch" data-t="t.label">Wat telt als aanraking</span> <b id="touch-out" aria-hidden="true"></b></span><input type="range" id="touch" min="0" max="4" step="1" aria-labelledby="l-touch"></div>
         <div class="ticks" aria-hidden="true"><span data-t="t.left">Elke aanraking</span><span data-t="t.right">Alleen een rustige</span></div>
         <ul class="touch-sum" id="touch-sum"></ul>
+        <button type="button" role="switch" class="sw" id="ignore-big" aria-checked="false"><span data-t="t.big">Grote contacten negeren (handpalm, arm)</span><em aria-hidden="true"></em></button>
+        <p class="note" id="big-note" data-t="t.big.note">Werkt alleen op een tablet die de grootte van een aanraking doorgeeft (veel Android-tablets; een iPad niet).</p>
         <div class="trypad" id="trypad" role="group" aria-label="Proefvlak" data-t-label="t.pad" aria-describedby="trypad-hint"><span class="trypad-hint" id="trypad-hint" data-t="t.pad.hint">Probeer het hier: raak aan zoals de speler dat doet</span></div>
         <p class="note pad-out" id="pad-out" aria-live="polite"></p>
         <p class="note" id="pad-sized" hidden data-t="t.sized">Deze tablet geeft de grootte van een aanraking door: grote contacten negeren werkt hier.</p>
@@ -208,11 +212,9 @@
             <div class="seg" data-key="repeatGap"><label><input type="radio" name="repeatGap" value="0.25"><span>¼ s</span></label><label><input type="radio" name="repeatGap" value="0.5"><span>½ s</span></label><label><input type="radio" name="repeatGap" value="1"><span>1 s</span></label><label><input type="radio" name="repeatGap" value="1.5"><span>1½ s</span></label></div>
           </fieldset>
           <fieldset class="plain">
-            <legend class="lab" data-t="t.slide">Nog eens tikken is dezelfde plek binnen ongeveer</legend>
+            <legend class="lab" data-t="t.slide">Nog eens tikken telt als dezelfde plek tot ongeveer</legend>
             <div class="seg" data-key="slide"><label><input type="radio" name="slide" value="40"><span>1 cm</span></label><label><input type="radio" name="slide" value="60"><span>1,5 cm</span></label><label><input type="radio" name="slide" value="80"><span>2 cm</span></label><label><input type="radio" name="slide" value="100"><span>2,5 cm</span></label><label><input type="radio" name="slide" value="120"><span>3 cm</span></label></div>
           </fieldset>
-          <button type="button" role="switch" class="sw" id="ignore-big" aria-checked="false"><span data-t="t.big">Grote contacten negeren (handpalm, arm)</span><em aria-hidden="true"></em></button>
-          <p class="note" id="big-note" data-t="t.big.note">Werkt alleen op een tablet die de grootte van een aanraking doorgeeft (veel Android-tablets; een iPad niet).</p>
         </details>
       </section>
       <section class="card" aria-labelledby="h-bediening">
