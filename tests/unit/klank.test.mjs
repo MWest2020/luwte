@@ -149,6 +149,16 @@ test('klank: a tremor over a border plays one note, never a trill; a real slide 
     if (j >= 0) got.push(j);
   }
   assert.deepEqual(got, [1, 2, 3, 4]);
+  // a fast sweep (160 px a move, a move every 16 ms): every bar still
+  const f = { bar: 0, prev: -1, dir: 0, at: 0, ax: 100, ay: 400 };
+  const fast = [];
+  t = 5;
+  for (let x = 100; x <= 1180; x += 160, t += 0.016) {
+    const j = K.slideStep(bars, f, x, 400, t, 40);
+    if (j >= 0) fast.push(j);
+  }
+  assert.deepEqual(fast, [1, 2, 3, 4]);
+  t = 0.2 + 51 * 0.012;
   // and back, a moment later: every bar again
   const back = [];
   t += 0.4;
@@ -157,6 +167,22 @@ test('klank: a tremor over a border plays one note, never a trill; a real slide 
     if (j >= 0) back.push(j);
   }
   assert.deepEqual(back, [3, 2, 1, 0]);
+});
+
+test('klank: at the calmest touch setting (slide 120 px) a deliberate slide back still plays, on seven narrow bars too', () => {
+  for (const [w, h] of [[1180, 820], [390, 844]]) {
+    const bars = K.layoutBars(w, h, 'meer');
+    assert.equal(bars.length, 7);
+    const land = w >= h;
+    const P = (i) => (land ? [bars[i].cx, 400] : [195, bars[i].cy]);
+    const st = { bar: 0, prev: -1, dir: 0, at: 0, ax: P(0)[0], ay: P(0)[1] };
+    // to the next bar's middle, a moment later back to the first's, then on to the third
+    assert.equal(K.slideStep(bars, st, ...P(1), 1, 120), 1);
+    assert.equal(K.slideStep(bars, st, ...P(0), 2, 120), 0, `${w}x${h}: back`);
+    assert.equal(K.slideStep(bars, st, ...P(1), 3, 120), 1);
+    assert.equal(K.slideStep(bars, st, ...P(2), 3.5, 120), 2);
+    assert.equal(K.slideStep(bars, st, ...P(1), 4.5, 120), 1, `${w}x${h}: back from the third`);
+  }
 });
 
 test('klank: the tone follows the presets (Prikkelarm soft, Gewoon, Prikkelrijk full), and a carer\'s own Beweging and Drukte', () => {

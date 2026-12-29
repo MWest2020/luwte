@@ -8,8 +8,8 @@
 //
 // Klank (`klankNote`) has its own path: every finger is its own note (no gap between two, so two hands together both
 // sound), one voice per bar (a new strike of a bar fades its tail first) and at most KLANK_VOICES at once, each new
-// one softer the more ring on (core/klank.js), through a limiter (a compressor with headroom) before the soft clipper.
-// The idea follows Bazibo's Drums (web/games/drums/sound.js, MIT, same maker); see NOTICE.
+// one softer the more ring on (core/klank.js), then the master path's soft clipper (no compressor: see below). The
+// idea follows Bazibo's Drums (web/games/drums/sound.js, MIT, same maker); see NOTICE.
 import { CALM_SCALE } from './core/scale.js';
 import { TONES, KLANK_VOICES, planVoice, klankPeak } from './core/klank.js';
 

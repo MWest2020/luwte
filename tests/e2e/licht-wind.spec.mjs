@@ -131,6 +131,8 @@ test('Wind: a hand drawn over the grass bends it; then it sways back to the bree
 test('Wind: reduced motion: once a touch has faded nothing moves and the scene sleeps', async ({ page }) => {
   await open(page, { scene: 'wind', motion: 'stil' });
   await page.touchscreen.tap(500, 600);
+  // (first the touch's light, then its fading: right after the tap the light may not be up yet, and 0 then is no end)
+  await page.waitForFunction(() => window.__luwte.state().scene_.lit > 0, null, { timeout: 5000 });
   await page.waitForFunction(() => window.__luwte.state().scene_.lit === 0, null, { timeout: 15000 });
   await page.waitForTimeout(300);
   await page.evaluate(() => window.__luwte.resetStats());

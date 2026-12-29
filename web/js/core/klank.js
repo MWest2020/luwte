@@ -39,7 +39,7 @@ export function notesOf(n) {
 const HUES = { 5: [14, 40, 96, 206, 276], 7: [14, 32, 48, 96, 170, 210, 276] };
 const SATS = { 5: [30, 32, 24, 30, 26], 7: [30, 32, 30, 24, 22, 30, 26] };
 /** The grey value (0..1, luminance) of the lowest and the highest bar: normal contrast, and high contrast. */
-export const BAR_Y = Object.freeze({ normaal: Object.freeze([0.14, 0.5]), hoog: Object.freeze([0.16, 0.64]) });
+export const BAR_Y = Object.freeze({ normaal: Object.freeze([0.16, 0.56]), hoog: Object.freeze([0.16, 0.64]) });
 
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** [r, g, b] 0..255 of hsl(h, s%, l%). */
@@ -200,10 +200,11 @@ export function planVoice(voices, bar, now, cap = KLANK_VOICES) {
 
 /**
  * A hand that slides (or trembles) over the bars: whether its move to (x, y) at t (s) plays a bar now. `h` is the
- * hand's own state, changed in place: { bar, prev, at, ax, ay } (the bar it plays, the one it came from, when and where
- * it last played). `slide` is the profile's touch slide (px, gate.js: how far a tremor goes). Rules:
+ * hand's own state, changed in place: { bar, prev, dir, at, ax, ay } (the bar it plays, the one it came from, the way it
+ * went, when and where it last played). `slide` is the profile's touch slide (px, gate.js: how far a tremor goes). Rules:
  * - the next bar plays once the hand is max(KLANK_EDGE, 0.6 x slide) px into its area;
- * - not more than one bar in SLIDE_GAP s from one hand (a fast sweep plays the bars it rests on, not a burst);
+ * - not more than one bar in SLIDE_GAP s from one hand when it turns (a tremor); a hand that keeps going the same way
+ *   plays every bar it comes to, however fast;
  * - back to the bar it just came from only after BACK_GAP s and once it moved far from where it last played: a
  *   tremor over a border plays one note, never a trill; a real slide back plays. Further: 1.5 x slide px (a tremor
  *   of the size the carer set, from one side to the other, stays one note).
@@ -213,11 +214,15 @@ export const SLIDE_GAP = 0.12;
 export const BACK_GAP = 0.35;
 export function slideStep(bars, h, x, y, t, slide = 40) {
   const s = Math.max(40, Number(slide) || 40);
-  const j = slideTo(bars, h.bar ?? -1, x, y, Math.max(KLANK_EDGE, 0.6 * s));
+  // (never more than the bars allow: on a narrow area the margins shrink, so a deliberate slide still plays)
+  const span = bars.length ? Math.min(bars[0].area.w, bars[0].area.h) : 120;
+  const j = slideTo(bars, h.bar ?? -1, x, y, Math.min(Math.max(KLANK_EDGE, 0.6 * s), span * 0.35));
   if (j === h.bar || j < 0) return -1;
-  if (t - h.at < SLIDE_GAP) return -1;
-  if (j === h.prev && (t - h.at < BACK_GAP || Math.hypot(x - h.ax, y - h.ay) < 1.5 * s)) return -1;
+  const dir = Math.sign(j - h.bar);
+  if (t - h.at < SLIDE_GAP && dir !== h.dir) return -1;
+  if (j === h.prev && (t - h.at < BACK_GAP || Math.hypot(x - h.ax, y - h.ay) < Math.min(1.5 * s, span * 0.75))) return -1;
   h.prev = h.bar;
+  h.dir = dir;
   h.bar = j;
   h.at = t;
   h.ax = x;

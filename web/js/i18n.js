@@ -15,7 +15,7 @@ export const T = {
   's.wind': ['Wind', 'Wind'],
   's.klank': ['Klank', 'Tones'],
   's.activity': ['activiteit', 'activity'],
-  's.klank.note': ['Klank: klankstaven over het hele scherm, elke aanraking een zachte toon; alle tonen passen bij elkaar. Prikkelarm: een zachtere toon, minder licht, geen kringen. Prikkelrijk: zeven staven en een vollere toon.', 'Tones: tone bars across the whole screen, every touch a soft tone; all tones sound well together. Low stimulus: a softer tone, less light, no rings. Rich in stimuli: seven bars and a fuller tone.'],
+  's.klank.note': ['Klank: klankstaven over het hele scherm, elke aanraking een zachte toon; alle tonen passen bij elkaar. Prikkelarm: een zachtere toon, minder licht, geen kringen. Prikkelrijk: tot zeven staven en een vollere toon.', 'Tones: tone bars across the whole screen, every touch a soft tone; all tones sound well together. Low stimulus: a softer tone, less light, no rings. Rich in stimuli: up to seven bars and a fuller tone.'],
   'aria.water': ['Water: een vijver in de avond, van boven gezien. Raak het water aan.', 'Water: a pond in the evening, seen from above. Touch the water.'],
   'aria.zand': ['Zand: geharkt zand rond stenen, van boven gezien. Raak het zand aan.', 'Sand: raked sand round stones, seen from above. Touch the sand.'],
   'aria.licht': ['Licht: zachte lichtjes boven een stil meer in de avond. Houd een hand op het scherm.', 'Light: soft lights over a still lake in the evening. Rest a hand on the screen.'],

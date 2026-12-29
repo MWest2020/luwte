@@ -22,7 +22,7 @@ const RING_GAP = 0.3; // s: one hand sends at most one ring in this time (a slid
 const LET_GO = 0.6; // s: a bar's light under a hand that lifts fades over about this time (never off at once)
 
 const LOOK = {
-  normaal: { felt: ['#2B313A', '#1B2027', '#14181D'], rail: 'rgba(58,44,36,0.75)', cord: 'rgba(206,194,172,0.22)', peg: 'rgba(24,20,18,0.55)', edge: null, light: [255, 241, 210], vig: 0.42 },
+  normaal: { felt: ['#2B313A', '#1B2027', '#14181D'], rail: 'rgba(58,44,36,0.75)', cord: 'rgba(206,194,172,0.22)', peg: 'rgba(24,20,18,0.55)', edge: null, light: [255, 241, 210], vig: 0.34 },
   hoog: { felt: ['#1C2128', '#12161B', '#0C0F13'], rail: 'rgba(50,38,30,0.9)', cord: 'rgba(220,210,190,0.3)', peg: 'rgba(12,10,8,0.7)', edge: 'rgba(255,248,232,0.85)', light: [255, 247, 226], vig: 0.3 },
 };
 
@@ -174,11 +174,19 @@ export function createKlank() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(ks, 0, 0, ks, 0, 0);
-    const v = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.42, W / 2, H * 0.5, Math.hypot(W, H) * 0.6);
-    v.addColorStop(0, 'rgba(8,10,14,0)');
-    v.addColorStop(1, `rgba(8,10,14,${look.vig})`);
-    ctx.fillStyle = v;
-    ctx.fillRect(0, 0, W, H);
+    // a soft dusk at the two ends of the bars only (never over a bar's middle: the bars' steps of light must hold, in
+    // grey too; tests/e2e/klank.spec.mjs measures them on screen)
+    const d = (land ? H : W) * 0.16;
+    const a = `rgba(8,10,14,${look.vig})`;
+    const z = 'rgba(8,10,14,0)';
+    for (const end of [0, 1]) {
+      const g = land ? ctx.createLinearGradient(0, end ? H : 0, 0, end ? H - d : d) : ctx.createLinearGradient(end ? W : 0, 0, end ? W - d : d, 0);
+      g.addColorStop(0, a);
+      g.addColorStop(1, z);
+      ctx.fillStyle = g;
+      if (land) ctx.fillRect(0, end ? H - d : 0, W, d);
+      else ctx.fillRect(end ? W - d : 0, 0, d, H);
+    }
   }
 
   // ---------- the bars' lights ----------
@@ -244,6 +252,7 @@ export function createKlank() {
   const startSlide = (hand) => {
     hand.bar = barAt(bars, hand.x, hand.y);
     hand.prev = -1;
+    hand.dir = 0;
     hand.at = clock;
     hand.ax = hand.x;
     hand.ay = hand.y;

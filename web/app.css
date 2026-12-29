@@ -290,7 +290,8 @@ fieldset.row > legend.rl { float: left; }
 .seg.pics { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 .seg.pics span { min-height: 104px; gap: 8px; padding: 10px 8px; align-content: center; }
 .seg.pics small.kind { margin-top: -6px; font-size: 13px; font-weight: 400; } /* Klank: an activity, not a scene */
-.seg.pics label:has(input[value="klank"]) { grid-column: 1 / -1; } /* the activity on a row of its own, under the scenes */
+.seg.pics label:has(input[value="klank"]) { grid-column: 1 / -1; }
+#scene-pick:not(:has(input[value="klank"]:checked)) #klank-note { display: none; } /* only while Klank is chosen */ /* the activity on a row of its own, under the scenes */
 /* the four scenes as small pictures, the same as on the chooser */
 .pic { display: block; width: 100px; height: 64px; object-fit: cover; border-radius: 9px; box-shadow: 0 0 0 1px rgba(31, 42, 48, 0.18); }
 .seg input:checked + span .pic { box-shadow: 0 0 0 2px rgba(246, 241, 230, 0.82); }

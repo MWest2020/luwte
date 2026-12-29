@@ -55,8 +55,8 @@ if (!ONLY || ONLY === 'wind') await shot('wind', async (pg, touch) => {
   await touch('touchEnd', []);
   await pg.waitForTimeout(700);
 });
-// Klank: its bars upright, as on a tablet held wide (how it is mostly played): a square screen (the wide layout, five
-// bars), the middle three in a 3 x 4 window; two hands on two bars, a moment after (each bar lit, a ring from each)
+// Klank: its bars upright, as on a tablet held wide (how it is mostly played): an almost square screen (the wide layout, five
+// bars), the middle three whole in a 3 x 4 window (the outer two left out: no slivers at the edges); two hands on two bars, a moment after (each bar lit, a ring from each)
 if (!ONLY || ONLY === 'klank')
   await shot(
   'klank',
@@ -66,6 +66,6 @@ if (!ONLY || ONLY === 'klank')
     await touch('touchEnd', []);
     await pg.waitForTimeout(250);
   },
-  { w: 820, h: 820, clip: { x: 102, y: 0, width: 615, height: 820 } },
+  { w: 820, h: 760, clip: { x: 180, y: 73, width: 460, height: 613 } },
 );
 await browser.close();

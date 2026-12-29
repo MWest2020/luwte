@@ -358,3 +358,26 @@ test('the chooser upright on a tablet: five pictures, each still 3 x 4 (never cu
     }
   }
 });
+
+for (const [name, profile, step, felt] of [
+  ['Prikkelarm (grey, brightness 0.7)', { palette: 'grijs', brightness: 0.7, motion: 'stil', volume: 0.2 }, 1.2, 2],
+  ['Gewoon in grey', { palette: 'grijs' }, 1.2, 2],
+  ['Prikkelrijk, seven bars, in grey', { palette: 'grijs', busy: 'meer', motion: 'normaal' }, 1.12, 2],
+]) {
+  test(`klank on screen, ${name}: each bar a clear step lighter than the one below, the lowest clear of the felt`, async ({ page }) => {
+    const { PNG } = await import('pngjs');
+    const { ratio } = await import('../../web/js/contrast.js');
+    await open(page, { scene: 'klank', ...profile });
+    await page.waitForTimeout(300);
+    const s = await K(page);
+    const png = PNG.sync.read(await page.screenshot());
+    const at = (x, y) => {
+      const i = (Math.round(y) * png.width + Math.round(x)) * 4;
+      return [png.data[i], png.data[i + 1], png.data[i + 2]];
+    };
+    const mid = s.areas.map((a) => at(a.x + a.w / 2, a.y + a.h / 2));
+    for (let i = 1; i < mid.length; i++) expect(ratio(mid[i], mid[i - 1]), `bar ${i - 1} to ${i}`).toBeGreaterThanOrEqual(step);
+    const a1 = s.areas[1];
+    expect(ratio(mid[0], at(a1.x, a1.y + a1.h / 2))).toBeGreaterThanOrEqual(felt);
+  });
+}
