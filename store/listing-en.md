@@ -12,7 +12,7 @@ Luwte: calm touch play
 
 ## Short description (80)
 
-Calm play with water, sand, light and wind. Every touch gets a soft answer.
+Calm play with water, sand, light, wind and tones. Every touch gets an answer.
 
 ## Description (4000)
 
@@ -20,11 +20,12 @@ Luwte is calm play without words, for adults and teens with an acquired brain in
 
 Every touch gets a soft answer. There is nothing to win and nothing to get wrong. No time pressure, no points, no tasks.
 
-FOUR SCENES
+FOUR SCENES AND AN ACTIVITY
 • Water: a pond in the evening. A touch makes rings in the water.
 • Zand (sand): draw lines in the sand, with every finger or with a rake.
 • Licht (light): soft lights over the water come to the hand.
 • Wind: long grass at dusk bends with the hand.
+• Klank (tones): tone bars across the whole screen. Every finger plays its own soft tone, with two hands at once too; all tones sound well together.
 
 Every finger gets its own answer. A whole hand counts as one touch.
 
@@ -36,7 +37,10 @@ WITHOUT TOUCHING, TOO
 
 THE CARER SETS IT UP
 Hold the top right corner for one second to open the carer screen (three seconds if you set it so). A four-digit pincode is possible, not required.
-• Sensory levels: sound and highest volume, brightness, contrast, motion and how busy the scene is. Luwte starts on the calm side.
+• Sensory levels: sound and highest volume, brightness, contrast, colours (grey too), motion and how busy the scene is. Luwte starts on the calm side.
+• Low stimulus, Standard or Rich in stimuli in one tap.
+• Touch per profile: how long a touch must last before it counts, double taps ignored, with a test pad to try it.
+• A sequence of up to five steps, each a scene or Klank with its own length; small pictures at the bottom show what is still to come.
 • All quiet: sound and motion off in one step.
 • For every scene, or for one scene on its own.
 • Session: 10, 20 or 30 minutes, or open. The end fades out gently; the scene never stops abruptly.
@@ -49,4 +53,4 @@ PRIVACY
 • The settings stay on the tablet.
 
 GOOD TO KNOW
-Luwte is an early version with four scenes. Luwte is play: not a treatment and not a medical device. The carer screen is in Dutch; the play itself has no words.
+Luwte is an early version with four scenes and one activity. Luwte is play: not a treatment and not a medical device. The carer screen is in Dutch and English; the play itself has no words.
