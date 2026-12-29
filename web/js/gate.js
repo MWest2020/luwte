@@ -71,22 +71,19 @@ export function createPad(getG) {
     down(id, x, y, w, h, t) {
       seen(w, h);
       const g = getG();
-      const v = onDown(g, { big: isLarge(w, h), repeat: repeatOf(lifted, x, y, t, g) });
+      let v = onDown(g, { big: isLarge(w, h), repeat: repeatOf(lifted, x, y, t, g) });
       if (v === 'big') return [{ id, x, y, verdict: 'big' }];
-      if (isLarge(w, h)) {
-        // a palm counts as one touch but, as in play, is never a repeat of itself (its lift opens no window)
-        live.set(id, 'palm');
-        return [{ id, x, y, verdict: 'counts' }];
-      }
+      const palm = isLarge(w, h); // a palm counts as one touch but, as in play, its lift opens no repeat window
+      if (palm && v === 'repeat') v = g.hold > 0 ? 'wait' : 'now';
       if (v === 'repeat') {
         live.set(id, 'repeat');
         return [{ id, x, y, verdict: 'repeat' }];
       }
       if (v === 'wait') {
-        waiting.set(id, { x0: x, y0: y, x, y, t0: t });
+        waiting.set(id, { x0: x, y0: y, x, y, t0: t, palm });
         return [];
       }
-      live.set(id, 'counts');
+      live.set(id, palm ? 'palm' : 'counts');
       return [{ id, x, y, verdict: 'counts' }];
     },
     move(id, x, y, w, h, t) {
@@ -122,7 +119,7 @@ export function createPad(getG) {
       for (const [id, q] of waiting) {
         if (t - q.t0 < g.hold) continue;
         waiting.delete(id);
-        live.set(id, 'counts');
+        live.set(id, q.palm ? 'palm' : 'counts');
         out.push({ id, x: q.x, y: q.y, verdict: 'counts' });
       }
       return out;

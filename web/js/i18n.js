@@ -175,7 +175,7 @@ export const T = {
   't.w.slid': ['veeg', 'brush'],
   't.w.big': ['groot', 'large'],
   't.sized': ['Deze tablet geeft de grootte van een aanraking door: grote contacten negeren werkt hier.', 'This tablet reports the size of a touch: ignoring large contacts works here.'],
-  't.more': ['Uitgebreid: de vier waarden apart', 'Advanced: the four values one by one'],
+  't.more': ['Uitgebreid: de drie waarden apart', 'Advanced: the three values one by one'],
   't.hold': ['Een aanraking telt als hij zo lang blijft', 'A touch counts once it stays this long'],
   't.direct': ['Direct', 'At once'],
   't.repeat': ['Nog eens tikken op dezelfde plek telt niet binnen', 'Tapping again at the same place does not count within'],

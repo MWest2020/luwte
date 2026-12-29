@@ -196,13 +196,13 @@
         <div class="sl touch-sl"><span><span id="l-touch" data-t="t.label">Wat telt als aanraking</span> <b id="touch-out" aria-hidden="true"></b></span><input type="range" id="touch" min="0" max="4" step="1" aria-labelledby="l-touch"></div>
         <div class="ticks" aria-hidden="true"><span data-t="t.left">Elke aanraking</span><span data-t="t.right">Alleen een rustige</span></div>
         <ul class="touch-sum" id="touch-sum"></ul>
-        <button type="button" role="switch" class="sw" id="ignore-big" aria-checked="false"><span data-t="t.big">Grote contacten negeren (handpalm, arm)</span><em aria-hidden="true"></em></button>
-        <p class="note" id="big-note" data-t="t.big.note">Werkt alleen op een tablet die de grootte van een aanraking doorgeeft (veel Android-tablets; een iPad niet).</p>
         <div class="trypad" id="trypad" role="group" aria-label="Proefvlak" data-t-label="t.pad" aria-describedby="trypad-hint"><span class="trypad-hint" id="trypad-hint" data-t="t.pad.hint">Probeer het hier: raak aan zoals de speler dat doet</span></div>
         <p class="note pad-out" id="pad-out" aria-live="polite"></p>
         <p class="note" id="pad-sized" hidden data-t="t.sized">Deze tablet geeft de grootte van een aanraking door: grote contacten negeren werkt hier.</p>
+        <button type="button" role="switch" class="sw" id="ignore-big" aria-checked="false"><span data-t="t.big">Grote contacten negeren (handpalm, arm)</span><em aria-hidden="true"></em></button>
+        <p class="note" id="big-note" data-t="t.big.note">Werkt alleen op een tablet die de grootte van een aanraking doorgeeft (veel Android-tablets; een iPad niet).</p>
         <details class="more" id="touch-more">
-          <summary data-t="t.more">Uitgebreid: de vier waarden apart</summary>
+          <summary data-t="t.more">Uitgebreid: de drie waarden apart</summary>
           <fieldset class="plain">
             <legend class="lab" data-t="t.hold">Een aanraking telt als hij zo lang blijft</legend>
             <div class="seg" data-key="tapMin"><label><input type="radio" name="tapMin" value="0"><span data-t="t.direct">Direct</span></label><label><input type="radio" name="tapMin" value="0.1"><span>0,1 s</span></label><label><input type="radio" name="tapMin" value="0.2"><span>0,2 s</span></label><label><input type="radio" name="tapMin" value="0.35"><span>0,35 s</span></label><label><input type="radio" name="tapMin" value="0.6"><span>0,6 s</span></label></div>
