@@ -2,7 +2,9 @@
 // - the device: which profile is in use, the optional 4-digit pincode for the carer screen (one pincode for the
 //   device, not per profile: the mockups' open point) and whether a scene was ever chosen on it (until then the app
 //   opens on the picture chooser, so a carer sees every scene);
-// - per profile (four anonymous profiles, a symbol each, no names): every sensory and access setting and the scene.
+// - per profile (four anonymous profiles, a symbol each, no names): every sensory and access setting and the scene, the
+//   touch sensitivity (v4: how long a touch must stay, repeats ignored, how far a touch may slide while it waits, large
+//   contacts ignored) and the sequence (v4: up to five steps, a scene and a length each).
 //   These hold for every scene ("Alle scènes"); a scene may have its own value for some of them (`own`, set on the
 //   carer screen under "Alleen <scène>"), which then wins for that scene only.
 // Every value read back is checked and clamped, so a damaged or old store never breaks the play screen. Pure apart
@@ -20,10 +22,14 @@ export const CONTRASTS = Object.freeze(['normaal', 'hoog']);
 export const MOTIONS = Object.freeze(['stil', 'langzaam', 'normaal']);
 export const BUSY = Object.freeze(['weinig', 'meer']);
 export const BRIGHT_MIN = 0.5;
+/** The scene's colours (v4): grey (black and white), muted, the scene's own, or richer. Never flashes in any of them. */
+export const PALETTES = Object.freeze(['grijs', 'gedempt', 'kleur', 'rijk']);
+/** The carer screen's language (the play screen has no words): '' follows the device. */
+export const LANGS = Object.freeze(['nl', 'en']);
 /** How Zand answers a finger: each finger draws its own groove, or each touch rakes a few parallel lines. */
 export const ZAND_TOOLS = Object.freeze(['vingers', 'hark']);
 /** The settings a scene may have its own value for (the rest, such as the switch keys, hold for every scene). */
-export const SCENE_KEYS = Object.freeze(['sound', 'volume', 'brightness', 'contrast', 'motion', 'busy', 'access', 'scanSeconds', 'accept', 'debounce', 'session', 'fade']);
+export const SCENE_KEYS = Object.freeze(['sound', 'volume', 'brightness', 'contrast', 'palette', 'motion', 'busy', 'access', 'scanSeconds', 'accept', 'debounce', 'session', 'fade']);
 /** Keys a switch may not use: the carer's Escape hold, and Tab (focus). */
 export const RESERVED_KEYS = Object.freeze(['Escape', 'Tab']);
 /** Keys that are never a switch on their own (a modifier is pressed with something else). */
@@ -37,6 +43,7 @@ export const DEFAULTS = Object.freeze({
   volume: 0.4,
   brightness: 0.85,
   contrast: 'normaal',
+  palette: 'kleur',
   motion: 'langzaam',
   busy: 'weinig',
   access: 'geen',
@@ -48,7 +55,58 @@ export const DEFAULTS = Object.freeze({
   accept: 0,
   debounce: 0.25,
   zandTool: 'vingers',
+  tapMin: 0,
+  repeatGap: 0.25,
+  slide: 40,
+  ignoreBig: false,
+  seq: { on: false, strip: true, steps: [] },
 });
+
+// ---------- touch sensitivity (v4) ----------
+// What a touch screen can tell: how long a contact stays, how soon it comes again, how far it slides and (on tablets
+// that report it, mostly Android; an iPad reports 1) how large it is. Not how hard it presses: a finger gives no real
+// pressure. So "too hard" becomes a large or long contact, "not hard enough" a contact too short.
+/** s: a touch answers only once it has stayed this long (lifted sooner, or slid further than `slide` meanwhile: nothing). */
+export const TAP_MINS = Object.freeze([0, 0.1, 0.2, 0.35, 0.6]);
+/** s: a touch that comes back within this time, near where one lifted, is the same touch (no new answer). */
+export const REPEAT_GAPS = Object.freeze([0.25, 0.5, 1, 1.5]);
+/** CSS px: how far a touch may slide while it waits (`tapMin`) and still count, and how near a repeat is. */
+export const SLIDES = Object.freeze([40, 60, 80, 100, 120]);
+/** The one slider: five steps from "every touch counts" to "only a calm, deliberate touch counts". */
+export const TOUCH_LEVELS = Object.freeze([
+  { tapMin: 0, repeatGap: 0.25, slide: 40, ignoreBig: false },
+  { tapMin: 0.1, repeatGap: 0.5, slide: 60, ignoreBig: false },
+  { tapMin: 0.2, repeatGap: 0.5, slide: 80, ignoreBig: false },
+  { tapMin: 0.35, repeatGap: 1, slide: 100, ignoreBig: true },
+  { tapMin: 0.6, repeatGap: 1.5, slide: 120, ignoreBig: true },
+].map(Object.freeze));
+export const TOUCH_KEYS = Object.freeze(['tapMin', 'repeatGap', 'slide', 'ignoreBig']);
+/** The slider's step for these values, or -1 when the carer set them apart ("Uitgebreid"). */
+export const touchLevel = (c) => TOUCH_LEVELS.findIndex((l) => TOUCH_KEYS.every((k) => l[k] === c[k]));
+
+// ---------- the sequence (v4) ----------
+/** A sequence has at most this many steps. */
+export const SEQ_MAX = 5;
+/** Minutes a step may last. */
+export const SEQ_MINUTES = Object.freeze([2, 5, 10, 15, 20]);
+
+/** A sequence, checked: { on, strip (the picture strip shown to the player), steps: [{ scene, min }] }. */
+export function cleanSeq(q) {
+  const steps = (Array.isArray(q?.steps) ? q.steps : [])
+    .filter((x) => x && SCENES.includes(x.scene))
+    .slice(0, SEQ_MAX)
+    .map((x) => ({ scene: x.scene, min: pick(Number(x.min), SEQ_MINUTES, 5) }));
+  return { on: q?.on === true && steps.length > 0, strip: q?.strip !== false, steps };
+}
+
+// ---------- presets (v4) ----------
+/** One tap on the carer screen: few stimuli, Luwte's own calm start, or more. Contrast (a matter of sight) is kept. */
+export const PRESETS = Object.freeze({
+  arm: Object.freeze({ sound: true, volume: 0.2, brightness: 0.7, palette: 'grijs', motion: 'langzaam', busy: 'weinig' }),
+  gewoon: Object.freeze({ sound: true, volume: DEFAULTS.volume, brightness: DEFAULTS.brightness, palette: 'kleur', motion: DEFAULTS.motion, busy: DEFAULTS.busy }),
+  rijk: Object.freeze({ sound: true, volume: 0.65, brightness: 1, palette: 'rijk', motion: 'normaal', busy: 'meer' }),
+});
+export const PRESET_KEYS = Object.freeze(Object.keys(PRESETS.arm));
 /** A second press of the same switch within this time (s) is a bounce or a tremor, not a press. */
 export const DEBOUNCES = Object.freeze([0.25, 0.5, 1]);
 /** How long a switch must stay down before the press counts (s): for a tremor or an accidental brush. */
@@ -80,6 +138,7 @@ const VALID = {
   volume: isNum,
   brightness: isNum,
   contrast: (v) => CONTRASTS.includes(v),
+  palette: (v) => PALETTES.includes(v),
   motion: (v) => MOTIONS.includes(v),
   busy: (v) => BUSY.includes(v),
   access: (v) => ACCESS.includes(v),
@@ -101,6 +160,7 @@ function cleanFields(p = {}) {
     volume: num(p.volume, 0, 1, d.volume),
     brightness: num(p.brightness, BRIGHT_MIN, 1, d.brightness),
     contrast: pick(p.contrast, CONTRASTS, d.contrast),
+    palette: pick(p.palette, PALETTES, d.palette),
     motion: pick(p.motion, MOTIONS, d.motion),
     busy: pick(p.busy, BUSY, d.busy),
     access: pick(p.access, ACCESS, d.access),
@@ -111,6 +171,11 @@ function cleanFields(p = {}) {
     accept: pick(Number(p.accept), ACCEPTS, d.accept),
     debounce: pick(Number(p.debounce), DEBOUNCES, d.debounce),
     zandTool: pick(p.zandTool, ZAND_TOOLS, d.zandTool),
+    tapMin: pick(Number(p.tapMin), TAP_MINS, d.tapMin),
+    repeatGap: pick(Number(p.repeatGap), REPEAT_GAPS, d.repeatGap),
+    slide: pick(Number(p.slide), SLIDES, d.slide),
+    ignoreBig: p.ignoreBig === true,
+    seq: cleanSeq(p.seq),
   };
 }
 
@@ -139,7 +204,11 @@ export function cleanState(s = {}) {
   const d = s.device || {};
   // hinted: the one line on how to come back (after the first scene on this device) has been shown
   // hold: how many seconds the carer corner is held (1, or 3 where a player's hand often rests in that corner)
-  return { device: { profile: pick(d.profile, PROFILES, PROFILES[0]), pin: pinOk(d.pin), started: d.started === true, hinted: d.hinted === true, hold: d.hold === 3 ? 3 : 1 }, profiles };
+  // lang: the carer screen's language ('' follows the device); setup: the three-step setup was done or skipped
+  return {
+    device: { profile: pick(d.profile, PROFILES, PROFILES[0]), pin: pinOk(d.pin), started: d.started === true, hinted: d.hinted === true, hold: d.hold === 3 ? 3 : 1, lang: pick(d.lang, LANGS, ''), setup: d.setup === true },
+    profiles,
+  };
 }
 
 export function load(storage) {
@@ -274,8 +343,52 @@ export function setHinted(state) {
   return { ...state, device: { ...state.device, hinted: true } };
 }
 
-/** Whether the app opens on the picture chooser: on a new device, or when the profile asks for it. */
-export const opensChooser = (state) => !state.device.started || current(state).start === 'kiezen';
+/** Whether the app opens on the picture chooser: on a new device, or when the profile asks for it (not with a sequence: then every start is its first step). */
+export const opensChooser = (state) => !state.device.started || (current(state).start === 'kiezen' && !base(state).seq.on);
+
+/** The carer screen's language: the device's choice, else the browser's ('nl' for Dutch, English otherwise). */
+export const langOf = (state, nav = 'nl') => state.device.lang || (/^nl\b/i.test(String(nav)) ? 'nl' : 'en');
+
+export function setLang(state, lang) {
+  return { ...state, device: { ...state.device, lang: pick(lang, LANGS, '') } };
+}
+
+/** The three-step setup was done (or skipped) on this device. */
+export function setSetup(state) {
+  return { ...state, device: { ...state.device, setup: true } };
+}
+
+/** The slider's step: all four touch values at once (for every scene of the active profile). */
+export function setTouchLevel(state, i) {
+  const l = TOUCH_LEVELS[Math.max(0, Math.min(TOUCH_LEVELS.length - 1, Math.round(Number(i) || 0)))];
+  return update(state, { ...l });
+}
+
+/** The active profile's sequence, changed (checked). */
+export function setSeq(state, q) {
+  return update(state, { seq: { ...base(state).seq, ...q } });
+}
+
+/**
+ * A preset (PRESETS) for every scene of the active profile: its values hold everywhere, so the scenes' own values for
+ * those settings go (no scene stays bright under Prikkelarm).
+ */
+export function applyPreset(state, name) {
+  const pr = PRESETS[name];
+  if (!pr) return state;
+  const id = state.device.profile;
+  const p = state.profiles[id];
+  const own = {};
+  for (const [sc, o] of Object.entries(p.own || {})) own[sc] = Object.fromEntries(Object.entries(o).filter(([k]) => !PRESET_KEYS.includes(k)));
+  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...p, ...pr, own }) } };
+}
+
+/** Which preset the active profile is at now (every scene, no scene's own value for a preset's settings), or ''. */
+export function presetOf(state) {
+  const p = state.profiles[state.device.profile];
+  if (Object.values(p.own || {}).some((o) => PRESET_KEYS.some((k) => k in o))) return '';
+  return Object.keys(PRESETS).find((n) => PRESET_KEYS.every((k) => p[k] === PRESETS[n][k])) || '';
+}
 
 export const pinMatches = (state, typed) => !state.device.pin || state.device.pin === String(typed);
 

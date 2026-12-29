@@ -72,6 +72,9 @@ test('the carer corner works over the chooser; Verder spelen starts play; the pi
   expect((await state(page)).scene_.rings).toBe(0);
   await holdCorner(page, 1300);
   await expect(page.locator('#carer')).toBeVisible();
+  // the first visit on a device opens the three-step setup; skipped, the whole carer screen
+  await expect(page.locator('#wiz')).toBeVisible();
+  await page.locator('#wiz-skip').click();
   await page.locator('label:has(input[name=scene][value=wind])').click();
   await page.locator('#resume').click();
   const s = await state(page);

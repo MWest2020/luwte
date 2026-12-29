@@ -95,7 +95,7 @@ test('the pincode is a device setting: wrong code stays locked, the right one op
   await expect(page.locator('#carer')).toBeVisible();
   // switching the profile keeps the pincode
   await page.locator('[data-profile="golf"]').click();
-  expect((await state(page)).device).toEqual({ profile: 'golf', pin: '2468', started: true, hinted: true, hold: 1 });
+  expect((await state(page)).device).toEqual({ profile: 'golf', pin: '2468', started: true, hinted: true, hold: 1, lang: '', setup: false });
 });
 
 test('Escape held for a second opens it from a keyboard (a short press does not)', async ({ page }) => {
