@@ -43,6 +43,8 @@ REF_MS = 82  # Bazibo's fixed JS loop, unthrottled, when its Rusttafel was measu
 CALIBRATE = False
 RATE = 4.0
 ONLY = None  # --only <scene>: measure one scene
+PALETTE = None
+STRIP = False
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -77,7 +79,11 @@ def switching(page, seconds):
 
 
 def start(page, url, scene):
-    page.evaluate("s => localStorage.setItem('luwte.v1', JSON.stringify({device: {profile: 'maan', started: true}, profiles: {maan: {scene: s, access: 'schakelaar', scanSeconds: 1.5, motion: 'normaal', busy: 'meer'}}}))", scene)
+    # v4: --palette puts the scene under a colour filter, --strip plays it as the first step of a sequence (its strip shown)
+    extra = {"palette": PALETTE} if PALETTE else {}
+    if STRIP:
+        extra["seq"] = {"on": True, "steps": [{"scene": scene, "min": 20}, {"scene": "zand" if scene != "zand" else "water", "min": 5}, {"scene": "licht" if scene != "licht" else "wind", "min": 5}]}
+    page.evaluate("([s, x]) => localStorage.setItem('luwte.v1', JSON.stringify({device: {profile: 'maan', started: true, setup: true}, profiles: {maan: {scene: s, access: 'schakelaar', scanSeconds: 1.5, motion: 'normaal', busy: 'meer', ...x}}}))", [scene, extra])
     page.goto(url)
     page.wait_for_selector("html[data-ready='1']")
     page.wait_for_timeout(500)
@@ -145,7 +151,11 @@ if __name__ == "__main__":
     a.add_argument("--seconds", type=float, default=3)
     a.add_argument("--calibrate", action="store_true")
     a.add_argument("--only", choices=["water", "zand", "licht", "wind"])
+    a.add_argument("--palette", choices=["grijs", "gedempt", "kleur", "rijk"], help="v4: the scene's colours (a filter over the stage)")
+    a.add_argument("--strip", action="store_true", help="v4: play the scene as a sequence's first step, its strip shown")
     args = a.parse_args()
+    PALETTE = args.palette
+    STRIP = args.strip
     ONLY = args.only
     CALIBRATE = args.calibrate
     RATE = args.rate
