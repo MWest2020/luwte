@@ -63,7 +63,7 @@ test('sequence: the time stands still on the carer screen; Pauze, Volgende stap 
   await tick(page);
   expect((await state(page)).run).toMatchObject({ i: 0, held: true });
   await page.locator('#seq-pause').click();
-  await expect(page.locator('#seq-pause')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#seq-pause')).toHaveText('Doorgaan');
   await expect(page.locator('#seq-status')).toContainText('Gepauzeerd');
   await page.locator('#resume').click();
   await skip(page, 5 * MIN);
@@ -129,7 +129,7 @@ test('sequence: every start is its first step, also when the profile asks to cho
   expect(s.scene).toBe('wind');
 });
 
-test('touch: a touch that must stay answers only once it has; a quick tap, a brush and a palm (when left out) do not', async ({ page }) => {
+test('touch: a touch that must stay answers only once it has (a faint light meanwhile); a quick tap, a brush and a palm (when left out) do not; a swipe does', async ({ page }) => {
   await open(page, { tapMin: 0.35, repeatGap: 0.25, slide: 60, ignoreBig: true });
   // a quick tap
   await touch(page, 'touchStart', [[500, 400]]);
@@ -143,17 +143,20 @@ test('touch: a touch that must stay answers only once it has; a quick tap, a bru
   await touch(page, 'touchStart', [[700, 400]]);
   await page.waitForTimeout(150);
   expect((await state(page)).waiting).toBe(1);
+  expect((await state(page)).halos).toBe(1); // the waiting touch is seen: a faint light
+  expect((await state(page)).scene_.rings).toBe(0);
   await page.waitForTimeout(350);
   s = await state(page);
   expect(s.scene_.rings).toBe(1);
   expect(s.scene_.ringsAt[0]).toEqual({ x: 700, y: 400 });
   await touch(page, 'touchEnd', []);
-  // a sweep of the arm: slid 150 px before it counted
+  // a sweep of the arm: 150 px and gone within a tenth of a second
   await touch(page, 'touchStart', [[300, 600]]);
   await touch(page, 'touchMove', [[450, 600]]);
-  await page.waitForTimeout(400);
   await touch(page, 'touchEnd', []);
+  await page.waitForTimeout(500);
   expect((await state(page)).scene_.rings).toBe(1);
+  expect((await state(page)).halos).toBe(0);
   // a palm (a contact of 80 px) when large contacts are left out
   await touch(page, 'touchStart', [[900, 300, 40]]);
   await page.waitForTimeout(600);
@@ -161,6 +164,72 @@ test('touch: a touch that must stay answers only once it has; a quick tap, a bru
   expect(s.hands).toBe(0);
   expect(s.scene_.rings).toBe(1);
   await touch(page, 'touchEnd', []);
+});
+
+test('a swipe answers with a touch time set (Wind and Zand stay playable): it counts where the finger is when its time is up', async ({ page }) => {
+  await open(page, { scene: 'wind', tapMin: 0.35, slide: 100 });
+  await touch(page, 'touchStart', [[200, 600]]);
+  for (let i = 1; i <= 30; i++) {
+    await touch(page, 'touchMove', [[200 + i * 25, 600]]);
+    await page.waitForTimeout(30);
+  }
+  const s = await state(page);
+  await touch(page, 'touchEnd', []);
+  expect(s.hands).toBe(1);
+  expect(s.scene_.gusts ?? s.scene_.touches ?? 1).toBeGreaterThan(0);
+});
+
+test('sequence: a hand held through a change keeps its light and plays on in the new scene', async ({ page }) => {
+  await open(page, { seq: SEQ });
+  await skip(page, 2 * MIN);
+  await touch(page, 'touchStart', [[640, 420]]);
+  await page.waitForTimeout(200);
+  await tick(page);
+  await page.waitForTimeout(1600); // the new scene is up under the cover
+  let s = await state(page);
+  expect(s.scene).toBe('zand');
+  expect(s.halos).toBeGreaterThan(0); // its light, above the dusk
+  // a touch that comes down during the change: only its light, no mark in the hidden sand
+  await touch(page, 'touchStart', [[640, 420], [300, 300]]);
+  await page.waitForTimeout(200);
+  expect((await state(page)).scene_.strokes).toBe(0);
+  await expect.poll(async () => (await state(page)).hands, { timeout: 4000 }).toBe(2); // out: both play
+  for (let i = 1; i <= 20; i++) {
+    await touch(page, 'touchMove', [[640 + i * 12, 420], [300, 300]]);
+    await page.waitForTimeout(20);
+  }
+  s = await state(page);
+  await touch(page, 'touchEnd', []);
+  expect(s.scene_.strokes).toBeGreaterThan(0);
+});
+
+test('sequence: a later step changed while it plays keeps the playing step; another profile and back keeps it too', async ({ page }) => {
+  await open(page, { seq: { on: true, steps: [{ scene: 'water', min: 5 }, { scene: 'zand', min: 5 }] } });
+  await skip(page, MIN);
+  await tick(page);
+  await holdCorner(page, 1200);
+  await page.locator('#seq-steps li').nth(1).locator('select').selectOption('licht');
+  await expect(page.locator('#seq-status')).toContainText('Stap 1 van 2: Water');
+  await page.locator('[data-profile="blad"]').click();
+  await page.locator('[data-profile="maan"]').click();
+  await expect(page.locator('#seq-status')).toContainText('nog ongeveer 4 min');
+  await page.locator('#resume').click();
+  const s = await state(page);
+  expect(s.run).toMatchObject({ i: 0, scene: 'water' });
+  expect(s.run.left).toBeLessThan(4.1 * MIN);
+  await expect(page.locator('#strip .st').nth(1).locator('img')).toHaveAttribute('src', 'img/licht.jpg');
+});
+
+test('the setup on a phone: its buttons stay on the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, {}, { hinted: false });
+  await page.keyboard.down('Escape');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('Escape');
+  for (let i = 0; i < 3; i++) {
+    await expect(page.locator('#wiz-next')).toBeInViewport({ ratio: 1 });
+    if (i < 2) await page.locator('#wiz-next').click();
+  }
 });
 
 test('touch: a tap again within the repeat time near the last one is the same touch; by default nothing waits', async ({ page }) => {
@@ -198,9 +267,14 @@ test('touch: the slider, its words, the advanced values and the test pad on the 
   await page.locator('#touch').fill('3');
   await expect(page.locator('#touch-out')).toHaveText('veel minder gevoelig');
   await expect(page.locator('#touch-sum')).toContainText('0,35 s');
-  await expect(page.locator('#touch-sum')).toContainText('Een handpalm of arm telt niet.');
+  await expect(page.locator('#touch-sum')).toContainText('Een handpalm telt als één zachte aanraking.');
   let s = await state(page);
-  expect(s.settings).toMatchObject({ tapMin: 0.35, repeatGap: 1, slide: 100, ignoreBig: true });
+  expect(s.settings).toMatchObject({ tapMin: 0.35, repeatGap: 1, slide: 100, ignoreBig: false });
+  // the palm switch is its own (never by the slider), and says where it does not work
+  await page.locator('#touch-more summary').click();
+  await page.locator('#ignore-big').click();
+  await expect(page.locator('#touch-sum')).toContainText('niet op een iPad');
+  await expect(page.locator('#touch-out')).toHaveText('veel minder gevoelig');
   const pad = await page.locator('#trypad').boundingBox();
   const cx = pad.x + pad.width / 2;
   const cy = pad.y + pad.height / 2;
@@ -216,9 +290,8 @@ test('touch: the slider, its words, the advanced values and the test pad on the 
   await touch(page, 'touchStart', [[cx + 150, cy, 45]]);
   await touch(page, 'touchEnd', []);
   await expect(page.locator('#pad-out')).toContainText('groot contact');
-  await expect(page.locator('#pad-out')).toContainText('geeft de grootte');
+  await expect(page.locator('#pad-sized')).toBeVisible();
   // one value set apart: the slider says so and the advanced part is open
-  await page.locator('#touch-more summary').click();
   await page.locator('[data-key="slide"] label').nth(0).click();
   await expect(page.locator('#touch-out')).toHaveText('eigen waarden');
   s = await state(page);
@@ -236,7 +309,7 @@ test('presets: Prikkelarm and Prikkelrijk in one tap, the scene in grey or riche
   await expect(page.locator('[data-key="palette"] input[value="grijs"]')).toBeChecked();
   await page.locator('#resume').click();
   let s = await state(page);
-  expect(s.settings).toMatchObject({ palette: 'grijs', volume: 0.2, motion: 'langzaam', busy: 'weinig', contrast: 'hoog' });
+  expect(s.settings).toMatchObject({ palette: 'grijs', volume: 0.2, motion: 'stil', busy: 'weinig', contrast: 'hoog' });
   expect(s.palette).toBe('grijs');
   expect(await page.locator('#stage').evaluate((e) => getComputedStyle(e).filter)).toBe('grayscale(1)');
   await holdCorner(page, 1200);

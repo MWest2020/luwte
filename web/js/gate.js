@@ -2,8 +2,9 @@
 // chooser (chooser.js) and the carer's test pad (carer.js), so the pad shows exactly what play will do. The rules:
 // - a large contact (a palm, a forearm: PointerEvent width or height of PALM px or more) is ignored, if the carer asks
 //   for that. Only on tablets that report the size of a contact (mostly Android; an iPad reports 1 for every finger);
-// - a touch counts once it has stayed `tapMin` s; lifted sooner, it was too short; slid further than `slide` px from
-//   where it landed before that, it was a brush (a sweep of the arm, a chorea movement);
+// - a touch counts once it has stayed `tapMin` s, from wherever it is then (so a deliberate swipe in Wind or a line in
+//   Zand still answers, a moment later); lifted sooner, it was too short: a brush, a sweep of the arm, a jerk (the
+//   test pad calls a short touch that also slid far "geschoven");
 // - a touch that comes down within `repeatGap` s of one that lifted, within `slide` px of it, is that touch again (a
 //   double tap, a bounce, a tremor): no new answer. At the least 0.25 s and 40 px, as in every version before v4.
 // Pressure is not measured: a finger on a tablet gives no real pressure. Pure; tests/unit/gate.test.mjs.
@@ -39,10 +40,9 @@ export function onDown(g, { big, repeat }) {
   return g.hold > 0 ? 'wait' : 'now';
 }
 
-/** A waiting touch moved to (x, y) from where it landed (x0, y0), its contact large or not: 'slid', 'big' or null. */
+/** A waiting touch moved, its contact large or not: 'big' (it grew to a palm where those are left out) or null. */
 export function onWaitMove(g, x0, y0, x, y, big) {
-  if (g.big && big) return 'big';
-  return Math.hypot(x - x0, y - y0) > g.slide ? 'slid' : null;
+  return g.big && big ? 'big' : null;
 }
 
 /**
@@ -54,9 +54,15 @@ export function createPad(getG) {
   const waiting = new Map(); // id -> { x0, y0, x, y, t0 }
   const live = new Map(); // id -> 'counts' | 'repeat', still down (a repeat's own lift starts no new window, as in play)
   const lifted = []; // { x, y, t }
+  // the device reports real contact sizes: a contact of 20 px or more seen, or two different sizes (a device that
+  // reports one fixed size for every contact does not count)
   let sized = false;
+  const sizes = new Set();
   const seen = (w, h) => {
-    if (w > 1 || h > 1) sized = true;
+    const m = Math.max(w || 0, h || 0);
+    if (m <= 1) return;
+    sizes.add(Math.round(m));
+    if (m >= 20 || sizes.size > 1) sized = true;
   };
   return {
     get sized() {
@@ -96,7 +102,7 @@ export function createPad(getG) {
       const q = waiting.get(id);
       if (q) {
         waiting.delete(id);
-        out.push({ id, x: q.x, y: q.y, verdict: 'short' });
+        out.push({ id, x: q.x, y: q.y, verdict: Math.hypot(q.x - q.x0, q.y - q.y0) > getG().slide ? 'slid' : 'short' });
       } else if (live.get(id) === 'counts') {
         live.delete(id);
         lifted.push({ x, y, t });

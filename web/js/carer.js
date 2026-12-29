@@ -44,13 +44,12 @@ function valueWord(k, c) {
 const list = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${t('and')} ${words[words.length - 1]}`);
 const NUMERIC = ['session', 'fade', 'accept', 'debounce', 'tapMin', 'repeatGap', 'slide'];
 
-export function createCarer({ get, set, session, setSession, now, resume, choose, playing, run, runCtl, reduced }) {
+export function createCarer({ get, set, session, setSession, now, resume, choose, playing, run, stale, runCtl, reduced }) {
   const el = $('#carer');
   let beforeStill = null; // what "Alles stil" changed, to undo it
   let learning = null; // 'key1' | 'key2' while waiting for a switch press
   let scope = 'all'; // 'all': the settings for every scene; 'scene': the playing scene's own
   let wizard = 0; // 0: the whole screen; 1 to 3: the three-step setup's step
-  let seqAtOpen = ''; // the sequence as it was when the screen opened (a change starts it again from step 1)
 
   const sceneNow = () => playing();
   const here = () => S.effective(get(), sceneNow());
@@ -173,7 +172,6 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     const b = e.target.closest('[data-profile]');
     if (!b) return;
     set(S.useProfile(get(), b.dataset.profile), 'profile');
-    seqAtOpen = null; // another profile: its own sequence starts afresh
     beforeStill = null;
     render();
   });
@@ -233,13 +231,15 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
       padEl.append(m);
     }
     m.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    m.classList.toggle('up', y > padEl.clientHeight - 74); // its word above it near the bottom edge
     m.dataset.v = verdict;
     m.firstChild.textContent = verdict === 'wait' ? '' : t(`t.w.${verdict}`);
     if (verdict === 'wait') {
       marks.set(id, m);
       return;
     }
-    $('#pad-out').textContent = t(`t.v.${verdict}`) + (pad.sized ? ` ${t('t.sized')}` : '');
+    $('#pad-out').textContent = t(`t.v.${verdict}`);
+    $('#pad-sized').hidden = !pad.sized;
     clearTimeout(m.timer);
     m.timer = setTimeout(() => m.classList.add('gone'), 1400);
     setTimeout(() => m.remove(), 2400);
@@ -336,7 +336,11 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     render();
   });
   $('#seq-next').addEventListener('click', () => {
-    runCtl.next();
+    // past the last step the sequence ends gently: back to play at once (as Nu afronden), so the end is seen
+    if (runCtl.next()) {
+      stopLearning();
+      return resume();
+    }
     render();
   });
   $('#seq-more').addEventListener('click', () => {
@@ -598,10 +602,16 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     $('#touch').style.setProperty('--fill', `${Math.round(((lv < 0 ? nearestLevel(b) : lv) / 4) * 100)}%`);
     $('#touch-out').textContent = t(lv < 0 ? 't.lx' : `t.l${lv}`);
     $('#touch').setAttribute('aria-valuetext', $('#touch-out').textContent);
-    const sum = [b.tapMin ? t('t.sum.hold', { s: secs(b.tapMin), cm: cm(b.slide) }) : t('t.sum.now'), t('t.sum.repeat', { s: secs(b.repeatGap) }), b.ignoreBig ? t('t.sum.big') : t('t.sum.palm')];
+    const sum = [b.tapMin ? t('t.sum.hold', { s: secs(b.tapMin) }) : t('t.sum.now'), t('t.sum.repeat', { s: secs(b.repeatGap), cm: cm(b.slide) }), b.ignoreBig ? t('t.sum.big') : t('t.sum.palm')];
+    // the numbers on the options as the language writes them (a decimal comma in Dutch, a point in English)
+    for (const r of el.querySelectorAll('[data-key="tapMin"] input, [data-key="accept"] input, [data-key="slide"] input')) {
+      const v = Number(r.value);
+      const sp = r.nextElementSibling;
+      if (!v) continue;
+      sp.textContent = r.name === 'slide' ? cm(v) : secs(v);
+    }
     $('#touch-sum').replaceChildren(...sum.map((s) => Object.assign(document.createElement('li'), { textContent: s })));
     $('#ignore-big').setAttribute('aria-checked', String(b.ignoreBig));
-    if (lv < 0) $('#touch-more').open = true;
     // switches
     const scanning = c.access === 'schakelaar';
     $('#scan-hint').textContent = scanning ? t('b.scan.hint') : t('b.scan.only');
@@ -656,24 +666,24 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     const r = run();
     const s = session();
     const ph = sessionLevel(s, now()).phase;
-    const fresh = q.on && seqAtOpen !== null && seqAtOpen !== sigOf(q);
+    const fresh = q.on && stale();
     $('#seq-run').hidden = !q.on;
     const live = !!r && !fresh;
     for (const id of ['#seq-pause', '#seq-next', '#seq-more']) $(id).disabled = !live || r.done;
-    $('#seq-pause').setAttribute('aria-pressed', String(!!r?.paused));
     $('#seq-pause').textContent = r?.paused ? t('r.goon') : t('r.pause');
-    $('#seq-status').textContent = !q.on
+    $('#seq-pause').classList.toggle('on', !!r?.paused);
+    setText('#seq-status', !q.on
       ? ''
       : fresh || !r
         ? t('r.fresh')
         : r.done
           ? t('r.done')
-          : `${t('r.status', { i: r.i + 1, n: r.steps.length, name: sceneName(r.steps[r.i].scene), m: minutesOf(r, now()) })}${r.paused ? ` ${t('r.paused')}` : ''}`;
-    const total = q.steps.reduce((a, x) => a + x.min, 0);
+          : `${t('r.status', { i: r.i + 1, n: r.steps.length, name: sceneName(r.steps[r.i].scene), m: minutesOf(r, now()) })}${r.paused ? ` ${t('r.paused')}` : ''}`);
+    const total = r && !fresh ? Math.round(r.steps.reduce((a, x) => a + x.ms, 0) / 60000 + (r.total - r.steps[r.i].ms) / 60000) : q.steps.reduce((a, x) => a + x.min, 0);
     // while a sequence runs, its +5 min stands in for Nog 10 minuten (after its end it is back); Nu afronden stays
     $('#more10').hidden = q.on && !!r && !r.done && !fresh;
     const left = minutesLeft(s, now());
-    $('#session-out').textContent =
+    setText('#session-out',
       q.on && (!r || !r.done || fresh)
         ? t('r.total', { m: total })
         : ph === 'ended'
@@ -682,9 +692,13 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
             ? t('se.fading')
             : left === null
               ? t('se.isopen')
-              : t('se.left', { m: left });
+              : t('se.left', { m: left }));
   }
-  const sigOf = (q) => (q.on ? q.steps.map((x) => `${x.scene}:${x.min}`).join(',') : '');
+  /** A live region's words, written only when they change (else a screen reader may read them out every second). */
+  const setText = (sel, text) => {
+    const n = $(sel);
+    if (n.textContent !== text) n.textContent = text;
+  };
   const nearestLevel = (b) => {
     let best = 0;
     let d = Infinity;
@@ -703,13 +717,13 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     pinOpen = false;
     beforeStill = null; // Alles stil's undo belongs to one visit
     scope = 'all'; // every visit starts on the settings for every scene
-    seqAtOpen = sigOf(S.base(get()).seq);
     stopLearning();
     $('#pin-note').textContent = get().device.pin ? t('d.pin.is') : '';
     $('#learn-note').textContent = '';
     $('#pad-out').textContent = '';
     for (const m of padEl.querySelectorAll('.mark')) m.remove();
     marks.clear();
+    $('#touch-more').open = S.touchLevel(S.base(get())) < 0; // values set apart: the advanced part is open
     wizard = first && !get().device.setup ? 1 : 0;
     if (wizard) el.dataset.wizard = '1';
     else delete el.dataset.wizard;
@@ -718,8 +732,5 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     render();
   }
 
-  /** Whether the sequence changed on this visit (main.js then starts it again from its first step). */
-  const seqChanged = () => seqAtOpen === null || seqAtOpen !== sigOf(S.base(get()).seq);
-
-  return { render, renderRun, open, seqChanged, wizardOn: () => wizard > 0 };
+  return { render, renderRun, open, wizardOn: () => wizard > 0 };
 }

@@ -66,21 +66,24 @@ export const DEFAULTS = Object.freeze({
 // What a touch screen can tell: how long a contact stays, how soon it comes again, how far it slides and (on tablets
 // that report it, mostly Android; an iPad reports 1) how large it is. Not how hard it presses: a finger gives no real
 // pressure. So "too hard" becomes a large or long contact, "not hard enough" a contact too short.
-/** s: a touch answers only once it has stayed this long (lifted sooner, or slid further than `slide` meanwhile: nothing). */
+/** s: a touch answers only once it has stayed this long (lifted sooner: nothing); then it answers where it is now. */
 export const TAP_MINS = Object.freeze([0, 0.1, 0.2, 0.35, 0.6]);
 /** s: a touch that comes back within this time, near where one lifted, is the same touch (no new answer). */
 export const REPEAT_GAPS = Object.freeze([0.25, 0.5, 1, 1.5]);
-/** CSS px: how far a touch may slide while it waits (`tapMin`) and still count, and how near a repeat is. */
+/** CSS px: how near a touch must come back to where one lifted to be that touch again (a repeat, not a new one). */
 export const SLIDES = Object.freeze([40, 60, 80, 100, 120]);
-/** The one slider: five steps from "every touch counts" to "only a calm, deliberate touch counts". */
+/**
+ * The one slider: five steps from "every touch counts" to "only a calm, deliberate touch counts". Ignoring large
+ * contacts is a switch of its own (a player who plays with a flat hand must never be silenced by the slider).
+ */
 export const TOUCH_LEVELS = Object.freeze([
-  { tapMin: 0, repeatGap: 0.25, slide: 40, ignoreBig: false },
-  { tapMin: 0.1, repeatGap: 0.5, slide: 60, ignoreBig: false },
-  { tapMin: 0.2, repeatGap: 0.5, slide: 80, ignoreBig: false },
-  { tapMin: 0.35, repeatGap: 1, slide: 100, ignoreBig: true },
-  { tapMin: 0.6, repeatGap: 1.5, slide: 120, ignoreBig: true },
+  { tapMin: 0, repeatGap: 0.25, slide: 40 },
+  { tapMin: 0.1, repeatGap: 0.5, slide: 60 },
+  { tapMin: 0.2, repeatGap: 0.5, slide: 80 },
+  { tapMin: 0.35, repeatGap: 1, slide: 100 },
+  { tapMin: 0.6, repeatGap: 1.5, slide: 120 },
 ].map(Object.freeze));
-export const TOUCH_KEYS = Object.freeze(['tapMin', 'repeatGap', 'slide', 'ignoreBig']);
+export const TOUCH_KEYS = Object.freeze(['tapMin', 'repeatGap', 'slide']);
 /** The slider's step for these values, or -1 when the carer set them apart ("Uitgebreid"). */
 export const touchLevel = (c) => TOUCH_LEVELS.findIndex((l) => TOUCH_KEYS.every((k) => l[k] === c[k]));
 
@@ -102,7 +105,7 @@ export function cleanSeq(q) {
 // ---------- presets (v4) ----------
 /** One tap on the carer screen: few stimuli, Luwte's own calm start, or more. Contrast (a matter of sight) is kept. */
 export const PRESETS = Object.freeze({
-  arm: Object.freeze({ sound: true, volume: 0.2, brightness: 0.7, palette: 'grijs', motion: 'langzaam', busy: 'weinig' }),
+  arm: Object.freeze({ sound: true, volume: 0.2, brightness: 0.7, palette: 'grijs', motion: 'stil', busy: 'weinig' }),
   gewoon: Object.freeze({ sound: true, volume: DEFAULTS.volume, brightness: DEFAULTS.brightness, palette: 'kleur', motion: DEFAULTS.motion, busy: DEFAULTS.busy }),
   rijk: Object.freeze({ sound: true, volume: 0.65, brightness: 1, palette: 'rijk', motion: 'normaal', busy: 'meer' }),
 });
@@ -344,7 +347,7 @@ export function setHinted(state) {
 }
 
 /** Whether the app opens on the picture chooser: on a new device, or when the profile asks for it (not with a sequence: then every start is its first step). */
-export const opensChooser = (state) => !state.device.started || (current(state).start === 'kiezen' && !base(state).seq.on);
+export const opensChooser = (state) => !base(state).seq.on && (!state.device.started || current(state).start === 'kiezen');
 
 /** The carer screen's language: the device's choice, else the browser's ('nl' for Dutch, English otherwise). */
 export const langOf = (state, nav = 'nl') => state.device.lang || (/^nl\b/i.test(String(nav)) ? 'nl' : 'en');

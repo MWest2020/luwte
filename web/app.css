@@ -147,7 +147,7 @@ body.hc .k-tile.on.resting .k-pic { box-shadow: 0 0 0 6px rgba(255, 250, 236, .9
 body.still #kiezen, body.still .k-pic { transition: none; }
 /* while the chooser fades out, the scene's own ring waits (no two rings at once) */
 #play:has(#kiezen.leaving) #scan { opacity: 0 !important; }
-.k-tile:active .k-pic img { filter: brightness(calc(1.05 - var(--dim))); }
+/* (no brighter picture while pressed: the ring shows the press, and the grey or muted palette stays) */
 .k-hint { margin: 0; max-width: 640px; text-align: center; font-size: 15.5px; line-height: 1.35; color: #CFC7B8; }
 /* for the player the pictures stay clear of the carer corner (112 px, top right): a hand resting on a picture is never
    a hold on the corner */
@@ -220,6 +220,7 @@ body.still #kiezen, body.still .k-pic { transition: none; }
 .big small { display: block; font-size: 14px; font-weight: 400; margin-top: 1px; }
 .kies { margin-left: auto; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2.5px var(--sel); padding: 0 22px; }
 .kies small { color: var(--sub); }
+@media (min-width: 721px) { .bar:has(#choose-now[hidden]) .stil { margin-left: auto; } } /* with a sequence the chooser button goes; the two stay right */
 .tiles4 { flex: none; width: 26px; height: 26px; fill: var(--sel); }
 .stil { background: #F6E9E1; color: var(--clay); box-shadow: inset 0 0 0 2.5px var(--clay); border-radius: 32px; }
 .stil .bars { flex: none; width: 14px; height: 22px; border-left: 4.5px solid currentColor; border-right: 4.5px solid currentColor; border-radius: 2px; }
@@ -294,7 +295,7 @@ fieldset.row > legend.rl { float: left; }
 
 /* sliders: the native control, with a track and a thumb a hand can find */
 .sl { display: grid; gap: 0; }
-.sl > span { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; color: var(--sub); }
+.sl > span { display: flex; flex-wrap: wrap; gap: 2px 12px; justify-content: space-between; align-items: baseline; font-size: 15px; color: var(--sub); }
 .sl b { color: var(--ink); font-weight: 700; }
 input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: transparent; accent-color: var(--sel); cursor: pointer; }
 /* Chromium and Safari have no filled part of their own: carer.js sets --fill (a percentage) on the input */
@@ -359,11 +360,12 @@ body[data-palette="rijk"] .k-pic img { filter: saturate(1.35) brightness(calc(1.
 #strip .st { display: grid; gap: 7px; width: 58px; opacity: 0.66; transition: opacity 1.2s ease; }
 #strip .st img { display: block; width: 58px; height: 58px; object-fit: cover; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 244, 220, 0.22); }
 #strip .st[data-s="now"] { opacity: 1; }
-#strip .st[data-s="now"] img { box-shadow: 0 0 0 3px rgba(255, 248, 232, 0.9), 0 0 14px 3px rgba(255, 243, 210, 0.3); }
+/* (no ring round the step that plays: a ring is what the switch scanning shows) */
+#strip .st[data-s="now"] img { box-shadow: 0 0 0 1px rgba(255, 244, 220, 0.5), 0 2px 10px rgba(0, 0, 0, 0.35); }
 #strip .st[data-s="done"] { opacity: 0.26; }
 #strip .tm { display: block; height: 9px; border-radius: 5px; background: rgba(255, 244, 220, 0.14); overflow: hidden; }
 #strip .tm b { display: block; height: 100%; border-radius: 5px; background: rgba(255, 246, 226, 0.88); transform-origin: left center; transition: transform 1s linear; }
-#strip .st[data-s="next"] .tm b { background: rgba(255, 246, 226, 0.42); }
+#strip .st[data-s="next"] .tm { visibility: hidden; } /* only the playing step has an area: its picture is enough for the rest */
 #strip .st.paused .tm b { background: rgba(255, 246, 226, 0.6); }
 body.hc #strip { background: rgba(6, 10, 12, 0.7); }
 body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
@@ -375,7 +377,9 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
 /* Between two steps: dusk falls, the next step's picture, then the new scene (main.js turnTo). Only opacity. */
 #turn { position: absolute; inset: 0; display: grid; place-items: center; background: #141D23; opacity: 0; pointer-events: none; transition: opacity 1.2s ease-in-out; }
 #turn[data-phase="in"], #turn[data-phase="pic"] { opacity: 1; }
-#turn[data-phase="out"] { opacity: 0; transition-duration: 1.6s; }
+#turn[data-phase="out"] { opacity: 0; transition-duration: 2.4s; }
+/* towards light sand the dusk is a sand-dark tone, so the light does not swing from near black to bright */
+#turn[data-to="zand"] { background: #6B6252; }
 #turn .t-pic { display: block; opacity: 0; transition: opacity 0.7s ease; }
 #turn img { display: block; width: min(34vw, 34vh, 240px); height: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 24px; box-shadow: 0 0 0 1.5px rgba(255, 244, 220, 0.3); }
 #turn[data-phase="pic"] .t-pic { opacity: 1; }
@@ -385,6 +389,7 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
 .lang-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin: 4px 0 10px; }
 .lang-row .lab { margin: 0; }
 .seg.lang { flex: 1 1 220px; max-width: 300px; }
+.seg[data-key="palette"] { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 .wiz-lang { margin-top: 10px; }
 /* presets in one tap, and the way into the three-step setup */
 .quick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
@@ -406,11 +411,12 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
 .trypad-hint { color: #D8D0C0; font-size: 15px; padding: 0 20px; text-align: center; pointer-events: none; }
 .trypad .mark { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%; pointer-events: none; transition: opacity 1s ease; }
 .trypad .mark[data-v="counts"] { background: radial-gradient(closest-side, rgba(255, 248, 228, 0.85), rgba(255, 244, 218, 0.35) 60%, rgba(255, 244, 218, 0)); }
-.trypad .mark[data-v="wait"] { box-shadow: inset 0 0 0 2px rgba(255, 244, 218, 0.55); }
+.trypad .mark[data-v="wait"] { background: radial-gradient(closest-side, rgba(255, 248, 228, 0.25), rgba(255, 244, 218, 0)); box-shadow: inset 0 0 0 2px rgba(255, 244, 218, 0.4); }
 .trypad .mark[data-v="repeat"] { box-shadow: inset 0 0 0 3px rgba(255, 244, 218, 0.7); }
 .trypad .mark[data-v="short"], .trypad .mark[data-v="slid"], .trypad .mark[data-v="big"] { box-shadow: inset 0 0 0 3px #E7A58E; }
 .trypad .mark em { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 14px; font-style: normal; font-weight: 700; color: #FBF3EE; background: rgba(10, 16, 20, 0.6); padding: 2px 8px; border-radius: 8px; }
 .trypad .mark em:empty { display: none; }
+.trypad .mark.up em { top: -28px; }
 .trypad .mark.gone { opacity: 0; }
 .pad-out { margin: 8px 0 4px; min-height: 1.3em; }
 .more { margin-top: 10px; border-top: 1px solid var(--line); }
@@ -436,10 +442,13 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
 .seq-steps .stepper output { min-width: 56px; font-size: 16px; }
 .seq-steps .del { margin: 0; }
 #seq-add { margin: 2px 0 6px; }
-.seq-run { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
-.seq-status { margin: 0; font-size: 16px; font-weight: 600; }
-.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.out[aria-pressed="true"] { background: var(--sel); color: var(--cream); box-shadow: none; }
+.card.seq-run { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; box-shadow: inset 0 0 0 2.5px var(--moss); }
+.card.seq-run[hidden] { display: none; }
+.seq-run h2 { margin: 0; }
+.seq-status { margin: 0; flex: 1 1 260px; font-size: 16px; font-weight: 600; }
+.three { flex: 2 1 420px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.seq-run .out.wide { width: auto; margin: 0; padding: 0 16px; }
+.out[aria-pressed="true"], .out.on { background: var(--sel); color: var(--cream); box-shadow: none; }
 .out:disabled { color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--line); cursor: default; }
 .seg input:disabled + span { color: var(--mute); cursor: default; }
 .seg input:disabled { cursor: default; }
@@ -456,7 +465,8 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
 .wiz-steps li.now b { background: var(--sel); color: var(--cream); box-shadow: none; }
 .wiz-steps li.done b { background: var(--moss); color: var(--cream); box-shadow: none; }
 .wiz > .note { margin: 12px 0 0; font-size: 16px; color: var(--ink); }
-.wiz-nav { max-width: 760px; margin: 0 auto; padding: 0 24px 32px; display: flex; gap: 10px; align-items: center; }
+/* the setup's buttons stay at the bottom of the screen, whatever the card's length */
+.wiz-nav { position: sticky; bottom: 0; z-index: 2; max-width: 808px; margin: 0 auto; padding: 12px 24px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--paper); box-shadow: 0 -1px 0 var(--line); }
 .wiz-nav .out { padding: 0 20px; }
 .wiz-nav #wiz-next { margin-left: auto; }
 #carer[data-wizard] .bar > :not(.who):not(.profiles) { display: none; }
@@ -472,13 +482,14 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
   .wiz-steps span { display: none; }
   .wiz-steps li.now span { display: inline; }
   .wiz, .wiz-nav { padding-left: 12px; padding-right: 12px; }
+  .wiz-nav .out { padding: 0 14px; }
+  .wiz-nav .big { padding: 0 16px; }
   .bar:has(#choose-now[hidden]) { top: -144px; } /* with a sequence there is no third row (Andere scène kiezen) */
 }
 
 @media (max-width: 1100px) and (min-width: 721px) {
   /* two columns of cards: a narrower label column, and the four colours two by two, so no row runs past its card */
-  .row { grid-template-columns: 96px 1fr; }
-  .seg[data-key="palette"] { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .row { grid-template-columns: 1fr; gap: 6px; }
 }
 @media (max-width: 1100px) {
   .grid { grid-template-columns: 1fr 1fr; }

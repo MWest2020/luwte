@@ -34,11 +34,25 @@ export function stopRun(r, now, why, stopped) {
   return { ...r, left, since: now, [why]: stopped };
 }
 
-/** The next step at `now` (Volgende stap, or the step's time is up); after the last one the run is done. */
+/** The next step at `now` (Volgende stap, or the step's time is up); after the last one the run is done. A pause
+ * belongs to the step it was set on: the next step runs. */
 export function nextStep(r, now) {
-  if (r.i >= r.steps.length - 1) return { ...r, left: 0, since: now, done: true };
+  if (r.i >= r.steps.length - 1) return { ...r, left: 0, since: now, done: true, paused: false };
   const i = r.i + 1;
-  return { ...r, i, total: r.steps[i].ms, left: r.steps[i].ms, since: now };
+  return { ...r, i, total: r.steps[i].ms, left: r.steps[i].ms, since: now, paused: false };
+}
+
+/**
+ * The carer changed the steps while the run plays: when the step that plays is still there with the same scene, the
+ * run goes on with the new steps from that step (its time played so far kept, its length as now set); else null (the
+ * run starts again from step 1).
+ */
+export function reshapeRun(r, steps, now) {
+  if (r.done || r.i >= steps.length || steps[r.i].scene !== r.steps[r.i].scene) return null;
+  const list = steps.map((s) => ({ scene: s.scene, ms: s.min * MIN }));
+  const played = r.total - leftAt(r, now);
+  const total = Math.max(list[r.i].ms, r.total - r.steps[r.i].ms + list[r.i].ms); // a +5 min given stays given
+  return { ...r, steps: list, total, left: Math.max(0, total - played), since: now };
 }
 
 /** "+5 min": the step that plays gets more time (its area grows back by as much). A done run starts nothing. */

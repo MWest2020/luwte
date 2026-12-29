@@ -14,7 +14,7 @@ import { createCarer, sceneName as nameOf } from './carer.js';
 import { createChooser } from './chooser.js';
 import { t, setLang, applyDom } from './i18n.js';
 import { gateOf, onDown, onWaitMove, repeatOf, isLarge } from './gate.js';
-import { createRun, tickRun, stopRun, nextStep, extendStep, fractionAt } from './seq.js';
+import { createRun, tickRun, stopRun, nextStep, extendStep, fractionAt, reshapeRun, seqSig } from './seq.js';
 
 const $ = (s) => document.querySelector(s);
 const TEST = new URLSearchParams(location.search).has('test');
@@ -98,6 +98,7 @@ const lifted = []; // fingers just lifted that answered: { x, y, t, hand } (a tr
 // repeat time, near where one lifted, is the same touch (at least 250 ms and 40 px, as before v4).
 const WAIT = 'wait';
 const OFF = 'off';
+const TURN = 'turn'; // a touch during the change between two steps: only its light, until the new scene comes up
 const waiting = new Map(); // pointerId -> { x0, y0, x, y, big, timer }
 const gate = () => gateOf(S.base(state));
 let raf = 0;
@@ -139,7 +140,7 @@ function applyLook() {
 
 function soundLevel() {
   const c = cur();
-  return c.sound && carerShut() ? c.volume * shown * (turning ? 0.25 : 1) : 0; // softer while one step turns into the next
+  return c.sound && carerShut() ? c.volume * shown * turnGain : 0; // softer while one step turns into the next
 }
 
 /** The sound's level, passed on only when it changed (not 60 automation events a second). */
@@ -227,6 +228,7 @@ function placeScan(jump = false) {
     void scanEl.offsetWidth;
     scanEl.style.animation = '';
   }
+  requestAnimationFrame(stripLook);
   scanEl.style.width = `${2 * z.r}px`;
   scanEl.style.height = `${2 * z.r}px`;
   scanEl.style.transform = `translate(${Math.round(z.x - z.r)}px, ${Math.round(z.y - z.r)}px)`;
@@ -261,6 +263,10 @@ function letGo() {
   for (const w of waiting.values()) clearTimeout(w.timer);
   waiting.clear();
 }
+/** A light under a touch that is not (yet) a hand: one that waits for the carer's touch time, or one during a change. */
+const touchLight = (pointerId, x, y, strength) => haloFor(x, y, false, `p${pointerId}`, strength);
+const lightOf = (pointerId) => halos.find((q) => q.hand === `p${pointerId}`);
+const lightEnd = (pointerId) => haloEnd({ id: `p${pointerId}` });
 
 // ---------- the light under a touch ----------
 //
@@ -370,6 +376,12 @@ function handDown(e) {
   guardBack();
   const p = pointOf(e);
   const big = isLarge(e.width, e.height);
+  // while one step turns into the next, a touch gets its light (above the dusk) and plays once the new scene is up
+  if (turning && turnEl.dataset.phase !== 'out') {
+    pointerHand.set(e.pointerId, TURN);
+    touchLight(e.pointerId, p.x, p.y, haloStrength());
+    return;
+  }
   // the carer's touch sensitivity first: a large contact left out, a touch that must stay a while waits for it
   const g = gate();
   const v = onDown(g, { big, repeat: !big && !!repeatOf(lifted, p.x, p.y, now(), g) });
@@ -381,10 +393,13 @@ function handDown(e) {
       if (waiting.get(id) !== w) return;
       waiting.delete(id);
       pointerHand.delete(id);
+      lightEnd(id); // (the hand's own light takes it up where it is: it swells, it does not blink)
       if (!chooser.isOpen() && carerShut()) place(id, { x: w.x, y: w.y }, w.big);
     }, g.hold);
     waiting.set(id, w);
     pointerHand.set(id, WAIT);
+    // a faint light at once, so the touch is seen while it waits; it grows when the touch counts, fades if not
+    touchLight(id, p.x, p.y, 0.3 * haloStrength());
     return;
   }
   place(e.pointerId, p, big);
@@ -421,8 +436,8 @@ function place(pointerId, p, big) {
   pointerHand.set(pointerId, h.id);
   // a finger that bounced off the glass and came back (a tremor) goes on as the same touch: no new answer
   const back = repeatOf(lifted, p.x, p.y, now(), g);
-  if (back && !big && !at.absorb.length) {
-    lifted.splice(lifted.indexOf(back), 1);
+  // (the lift stays listed for its whole window, as on the carer's test pad: a third tap of a tremor is a repeat too)
+  if (back && !big && !at.absorb.length && !hands.has(back.hand.id)) {
     // it goes on as the lifted touch, with its id and its state (its last ring, its walk), so it answers as it moves
     hands.delete(h.id);
     h.id = back.hand.id;
@@ -469,6 +484,12 @@ window.addEventListener('pointermove', (e) => {
   const id = pointerHand.get(e.pointerId);
   if (id === undefined || id === OFF) return;
   if (id === WAIT) return waitMove(e);
+  if (id === TURN) {
+    const l = lightOf(e.pointerId);
+    const p = pointOf(e);
+    if (l) haloMove(l, p.x, p.y);
+    return;
+  }
   if (id === null) return wakeSilent(e);
   const h = hands.get(id);
   if (!h) return;
@@ -518,10 +539,13 @@ function waitMove(e) {
   w.x = p.x;
   w.y = p.y;
   w.big = w.big || big;
+  const l = lightOf(e.pointerId);
+  if (l) haloMove(l, p.x, p.y);
   if (onWaitMove(gate(), w.x0, w.y0, p.x, p.y, big)) {
     clearTimeout(w.timer);
     waiting.delete(e.pointerId);
     pointerHand.set(e.pointerId, OFF);
+    lightEnd(e.pointerId);
   }
 }
 
@@ -558,10 +582,11 @@ function pointerGone(e) {
   const id = pointerHand.get(e.pointerId);
   if (id === undefined) return;
   pointerHand.delete(e.pointerId);
-  if (id === WAIT) {
-    // lifted before it had stayed long enough: too short, nothing answers
+  if (id === WAIT || id === TURN) {
+    // lifted before it had stayed long enough (too short, nothing answers), or during a change: its light fades
     clearTimeout(waiting.get(e.pointerId)?.timer);
     waiting.delete(e.pointerId);
+    lightEnd(e.pointerId);
     return;
   }
   const h = hands.get(id);
@@ -594,6 +619,7 @@ const activeScan = () => (chooser.isOpen() ? chooser.scan() : scan);
 /** A switch press acts on zone i (the zone the ring was on when the press began). */
 function switchAct(i = scan?.i) {
   if (chooser.isOpen()) return chooser.act(i);
+  if (turning) return; // a press during the change between two steps waits for the new scene's ring
   if (!scan) return;
   audio.unlock();
   setAudio();
@@ -625,6 +651,7 @@ function pulseZone(i, strength) {
 
 function switchMove(d) {
   if (chooser.isOpen()) return chooser.move(d);
+  if (turning) return;
   if (!scan) return;
   if (ended()) return switchAct(scan.i); // after the end: the same faint answer as any press
   wakeLock();
@@ -886,6 +913,7 @@ function openLock() {
   if (!state.device.pin) return openCarer('play');
   typed = '';
   showDots();
+  endTurn(false); // a change between two steps is done at once behind the sheet
   lock.hidden = false;
   play.inert = true;
   syncHeld();
@@ -973,13 +1001,15 @@ const carer = createCarer({
   run: () => run,
   reduced: prefersReduced,
   // the carer's hands on the sequence that runs (seq.js); the scene follows when play resumes
+  stale: () => runStale(),
   runCtl: {
     pause: (on) => run && (run = stopRun(run, now(), 'paused', on)),
     next: () => {
-      if (!run) return;
+      if (!run) return false;
       run = nextStep(run, now());
-      if (run.done) session = finishNow(session, now());
+      if (run.done) session = finishNow(session, now()); // past the last step: the gentle end, and back to play (carer.js)
       sessionSet = true;
+      return run.done;
     },
     more: () => run && (run = extendStep(run, now())),
     restart: () => {
@@ -1013,6 +1043,7 @@ function openCarer(from = 'play') {
   stopLoop();
   letGo();
   setAudio();
+  endTurn(false);
   carer.open(first);
   carerEl.hidden = false;
   play.inert = true;
@@ -1026,7 +1057,11 @@ function applied(what) {
     setLang(S.langOf(state, navigator.language));
     applyDom();
   }
-  if (what === 'profile') startRun(); // another profile: its own sequence (or none), from its first step
+  if (what === 'profile') profileRun(); // another profile: its own sequence (where it was, or from its first step)
+  if (what === 'seq') {
+    seqEdited();
+    paintStrip(true);
+  }
   applyLook();
   if (what === 'profile' || what === 'session') {
     // the scene's length (also when the carer screen lies over the chooser: the scene picked there comes with it)
@@ -1041,8 +1076,9 @@ function backToPlay() {
   // from the carer screen over the chooser: the carer has chosen, play starts (a fresh session, unless the carer just
   // set one: Nu afronden, Nog 10 minuten). From the pincode's Terug the chooser stays.
   const fromCarer = !carerEl.hidden;
-  // the sequence changed on this visit (turned on or off, its steps): it starts again from its first step
-  if (fromCarer && carer.seqChanged()) {
+  // the sequence changed on this visit so that the run cannot go on (turned on or off, the playing step changed): it
+  // starts again from its first step
+  if (fromCarer && runStale()) {
     startRun();
     session = newSession();
     shown = 1;
@@ -1105,8 +1141,8 @@ function frame(t) {
   if (Math.abs(lv - shown) < 0.001) shown = lv;
   // dusk over the scene: light sand needs a little more of it to read as evening
   veil.style.opacity = String(Math.round((1 - shown) * (scene.name === 'zand' ? 0.74 : 0.62) * 1000) / 1000);
-  scanEl.style.opacity = String(Math.round(shown * 100) / 100); // the ring fades with the session and is gone at the end
-  strip.style.opacity = String(Math.round(shown * 100) / 100); // the strip too
+  scanEl.style.opacity = turning ? '0' : String(Math.round(shown * 100) / 100); // the ring fades with the session and is gone at the end (and waits out a change)
+  stripLook();
   play.classList.toggle('dusk', shown < 0.5); // the corner turns light on the dark end picture, so a carer finds it
   corner.style.opacity = String(Math.round((0.45 + 0.55 * shown) * cornerLift * 100) / 100); // still findable at the end
   if (ended() && shown === 0 && lock_) {
@@ -1126,7 +1162,7 @@ function frame(t) {
   }
   let more = scene.step(dt, [...hands.values()], m);
   scene.draw(fx.getContext('2d'), m);
-  if (scan && scan.auto && !scan.held && !ended() && scanTick(scan, Math.min(1, real))) {
+  if (scan && scan.auto && !scan.held && !turning && !ended() && scanTick(scan, Math.min(1, real))) {
     placeScan();
     say();
   }
@@ -1182,12 +1218,45 @@ let stripSig = '';
 /** A new run of the profile's sequence (from its first step), or none. */
 function startRun() {
   const q = S.base(state).seq;
-  run = q.on && q.steps.length ? createRun(q.steps, now()) : null;
+  run = q.on && q.steps.length ? { ...createRun(q.steps, now()), sig: seqSig(q) } : null;
+  runOf = state.device.profile;
   endTurn();
   stripSig = '';
   syncHeld();
   paintStrip(true);
 }
+// Each profile keeps its own run while the app is open: a carer who looks at another resident's settings and comes
+// back takes nothing from the one who plays (a run whose steps changed starts again).
+const runs = new Map();
+let runOf = '';
+function profileRun() {
+  if (runOf) runs.set(runOf, run);
+  const q = S.base(state).seq;
+  const kept = runs.get(state.device.profile);
+  if (kept && q.on && kept.sig === seqSig(q)) {
+    run = kept;
+    runOf = state.device.profile;
+    endTurn();
+    stripSig = '';
+    syncHeld();
+    paintStrip(true);
+  } else startRun();
+}
+/** The steps changed on the carer screen: the run goes on from the step that plays when it can (seq.js reshapeRun). */
+function seqEdited() {
+  const q = S.base(state).seq;
+  if (!run || !q.on) return;
+  const r = reshapeRun(run, q.steps, now());
+  if (r) {
+    run = { ...r, sig: seqSig(q) };
+    stripSig = '';
+  }
+}
+/** Whether the run is not the profile's sequence as it is now (then play starts it again from step 1). */
+const runStale = () => {
+  const q = S.base(state).seq;
+  return q.on ? !run || run.sig !== seqSig(q) : !!run;
+};
 
 /** The step's time runs only while someone can play. */
 function syncHeld() {
@@ -1200,46 +1269,100 @@ function seqTick() {
   syncHeld();
   const r = tickRun(run, now());
   run = r.run;
-  if (r.turned) turnTo();
+  if (r.turned) return turnTo(); // (the strip follows when the next step's picture shows)
   if (r.ended) {
     session = finishNow(session, now()); // after the last step: the gentle end
     schedule();
   }
-  paintStrip();
+  if (!turning || turnEl.dataset.phase !== 'in') paintStrip();
 }
 
-/** The gentle change to the step that plays now. */
+/** The gentle change to the step that plays now. The light under a touch stays above the dusk all through. */
+let turnGain = 1; // the sound's share while a change goes on and as it comes back
 function turnTo() {
-  endTurn();
+  endTurn(false);
+  turnTimers.forEach(clearTimeout); // (the sound's way back of a change cut short included)
   const sc = sceneName();
   const i = run.i;
   turning = true;
+  turnGain = 0.25;
   setAudio();
+  scanEl.style.opacity = '0';
   turnEl.querySelector('img').src = `img/${sc}.jpg`;
+  turnEl.dataset.to = sc;
   turnEl.dataset.phase = 'in';
   turnTimers = [
     setTimeout(() => {
-      letGo();
+      // the hands still down keep their light and play on in the new scene once it is up
+      const still = [...pointerHand.keys()];
       useScene(sc);
       applyLook();
+      for (const pid of still) {
+        const d = downs.get(pid);
+        if (!d) continue;
+        const p = toStage(d);
+        pointerHand.set(pid, TURN);
+        touchLight(pid, p.x, p.y, haloStrength());
+      }
       turnEl.dataset.phase = 'pic';
+      paintStrip();
       $('#say').textContent = t('say.step', { i: i + 1, n: run.steps.length, name: nameOf(sc) });
     }, 1200),
-    setTimeout(() => (turnEl.dataset.phase = 'out'), 3400),
-    setTimeout(endTurn, 5000),
+    setTimeout(() => {
+      turnEl.dataset.phase = 'out';
+      wakeTurned();
+    }, 3400),
+    setTimeout(endTurn, 6000),
   ];
 }
-function endTurn() {
+const toStage = (d) => {
+  const r = stage.getBoundingClientRect();
+  return { x: d.x - r.left, y: d.y - r.top };
+};
+/** The touches held through a change become hands of the new scene (each its own, as if it came down now). */
+function wakeTurned() {
+  for (const [pid, id] of [...pointerHand]) {
+    if (id !== TURN) continue;
+    pointerHand.delete(pid);
+    lightEnd(pid);
+    const d = downs.get(pid);
+    if (d && carerShut() && !chooser.isOpen()) place(pid, toStage(d), d.big);
+  }
+  schedule();
+}
+function endTurn(soft = true) {
   turnTimers.forEach(clearTimeout);
   turnTimers = [];
-  if (turnEl.dataset.phase !== 'off' && run && sceneName() !== scene?.name && carerShut()) {
+  const cut = turnEl.dataset.phase !== 'off';
+  if (cut && run && sceneName() !== scene?.name) {
     // a change cut short (the carer skipped on): the scene of the step that plays is the one shown
     useScene(sceneName());
     applyLook();
   }
   turnEl.dataset.phase = 'off';
+  if (!turning) return;
   turning = false;
-  setAudio();
+  wakeTurned();
+  scanEl.style.opacity = String(Math.round(shown * 100) / 100);
+  // the sound comes back over about a second and a half, not at once
+  const steps = soft ? [0.45, 0.65, 0.85, 1] : [1];
+  steps.forEach((g, k) => turnTimers.push(setTimeout(() => {
+    turnGain = g;
+    setAudio();
+  }, k * 400)));
+}
+
+/** The strip's light: it fades with the session's end and dims with the carer's brightness, as the scan ring does;
+ * where the scan ring lies over it, it steps back (the ring is what a switch player follows). */
+function stripLook() {
+  if (strip.hidden) return;
+  let under = false;
+  if (scan && !scanEl.hidden) {
+    const a = strip.getBoundingClientRect();
+    const b = scanEl.getBoundingClientRect();
+    under = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  }
+  strip.style.opacity = String(Math.round(shown * cornerLift * (under ? 0.3 : 1) * 100) / 100);
 }
 
 /** The strip: built when the steps change, its states and the shrinking area once a second (`jump`: no glide). */
@@ -1293,7 +1416,11 @@ document.addEventListener('visibilitychange', () => {
   if (visible()) schedule();
   else stopLoop();
 });
-window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => layout(true));
+window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => {
+  applyLook();
+  layout(true);
+  if (!carerEl.hidden) carer.render();
+});
 // The device's back button never leaves the play screen. The guard entry is pushed on the first touch or key (browsers
 // skip entries pushed without a user gesture). Back on the carer screen or the pincode closes it; back on the play
 // screen goes to the pincode when there is one, and otherwise stays (a player's stray edge swipe must not open the
@@ -1384,7 +1511,12 @@ function hideBackHint(now_ = false) {
 // Start. Nothing here waits for a gesture, for sound or for storage; if a scene fails to draw, the still dusk picture
 // stays and the carer gets a short note (index.html #boot-note), never a blank screen.
 try {
-  if (state.device.started) startRun(); // a sequence: every start is its first step (the same start every time)
+  if (S.base(state).seq.on) {
+    // a sequence: every start is its first step (the same start every time), also on a device's first start
+    state = S.setStarted(state);
+    S.save(store, state);
+    startRun();
+  }
   session = newSession();
   applyLook();
   useScene(cur().scene);

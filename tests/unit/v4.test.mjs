@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as S from '../../web/js/settings.js';
 import { gateOf, onDown, onWaitMove, repeatOf, isLarge, createPad } from '../../web/js/gate.js';
-import { createRun, leftAt, fractionAt, stopRun, nextStep, extendStep, tickRun, minutesOf, seqSig } from '../../web/js/seq.js';
+import { createRun, leftAt, fractionAt, stopRun, nextStep, extendStep, tickRun, minutesOf, seqSig, reshapeRun } from '../../web/js/seq.js';
 import { T, t, setLang } from '../../web/js/i18n.js';
 
 const mem = () => {
@@ -121,14 +121,19 @@ test('gate: a large contact is left out only when the carer asks; a device that 
   assert.equal(isLarge(70, 20), true);
 });
 
-test('gate: a touch that must stay waits; lifted sooner it is short; slid too far meanwhile it is a brush', () => {
+test('gate: a touch that must stay waits; lifted sooner it is short; it counts where it is then, however far it went (a swipe still answers)', () => {
   const g = gateOf({ tapMin: 0.35, slide: 100 });
   assert.equal(g.hold, 350);
   assert.equal(onDown(g, { big: false, repeat: false }), 'wait');
   assert.equal(onDown(g, { big: false, repeat: true }), 'repeat'); // a repeat goes on as the same touch at once
-  assert.equal(onWaitMove(g, 0, 0, 60, 60, false), null); // 85 px: within
-  assert.equal(onWaitMove(g, 0, 0, 80, 70, false), 'slid'); // 106 px
+  assert.equal(onWaitMove(g, 0, 0, 400, 300, false), null); // moving while it waits never refuses it
   assert.equal(onWaitMove(gateOf({ tapMin: 0.35, ignoreBig: true }), 0, 0, 1, 1, true), 'big'); // grew to a palm
+  // the palm switch is its own: no slider step turns it on
+  assert.ok(S.TOUCH_LEVELS.every((l) => !('ignoreBig' in l)));
+  let st = S.update(S.load(mem()), { ignoreBig: true });
+  st = S.setTouchLevel(st, 1);
+  assert.equal(S.base(st).ignoreBig, true);
+  assert.equal(S.touchLevel(S.base(st)), 1);
 });
 
 test('gate: a repeat is near and soon (never less than the old 250 ms and 40 px); the newest lift wins', () => {
@@ -158,10 +163,20 @@ test('gate, the test pad: the verdicts play would give (counts, short, slid, big
   // a repeat's lift opens no new window: steady tapping still counts after the first lift's window
   assert.deepEqual(pad.down(4, 70, 60, 1, 1, 2500), []);
   pad.up(4, 70, 60, 2510);
+  // a brush: lifted before it counted, far from where it landed
   pad.down(5, 10, 10, 1, 1, 5000);
-  assert.deepEqual(pad.move(5, 90, 10, 1, 1, 5050).map((v) => v.verdict), ['slid']);
+  assert.deepEqual(pad.move(5, 190, 10, 1, 1, 5050), []);
+  assert.deepEqual(pad.up(5, 190, 10, 5100).map((v) => v.verdict), ['slid']);
+  // a swipe that lasts: it counts where it is when its time is up
+  pad.down(9, 10, 100, 1, 1, 5500);
+  pad.move(9, 120, 100, 1, 1, 5600);
+  assert.deepEqual(pad.move(9, 260, 100, 1, 1, 5720).map((v) => [v.verdict, v.x]), [['counts', 260]]);
+  pad.up(9, 260, 100, 5800);
+  // sizes: a fixed small size reported for every contact is not "reports sizes"; 20 px or two sizes is
+  pad.down(10, 300, 300, 8, 8, 6000);
+  pad.up(10, 300, 300, 6010);
   assert.equal(pad.sized, false);
-  assert.deepEqual(pad.down(6, 10, 10, 80, 70, 6000).map((v) => v.verdict), ['big']);
+  assert.deepEqual(pad.down(6, 10, 10, 80, 70, 6500).map((v) => v.verdict), ['big']);
   assert.equal(pad.sized, true);
   c = { tapMin: 0, repeatGap: 0.25, slide: 40, ignoreBig: false };
   assert.deepEqual(pad.down(7, 300, 10, 80, 70, 9000).map((v) => v.verdict), ['counts']); // a palm counts by default
@@ -218,8 +233,32 @@ test('seq: the time stands still while paused or held (the carer screen), and ru
   r = nextStep(r, 9 * MIN);
   assert.equal(r.done, true);
   assert.equal(extendStep(r, 9 * MIN), r);
+  // a pause belongs to its step: the next step runs
+  let p = stopRun(createRun([{ scene: 'water', min: 5 }, { scene: 'licht', min: 5 }], 0), 0, 'paused', true);
+  p = nextStep(p, MIN);
+  assert.equal(p.paused, false);
+  assert.equal(leftAt(p, 2 * MIN), 4 * MIN);
   assert.equal(seqSig({ on: false, steps: [{ scene: 'water', min: 5 }] }), '');
   assert.equal(seqSig({ on: true, steps: [{ scene: 'water', min: 5 }, { scene: 'zand', min: 2 }] }), 'water:5,zand:2');
+});
+
+test('seq: steps changed while it plays: it goes on from the playing step when that step is still there, else null', () => {
+  let r = createRun([{ scene: 'water', min: 5 }, { scene: 'zand', min: 5 }], 0);
+  r = extendStep(r, MIN); // 9 min left of a 10 min step
+  // a later step changed and one added: the step that plays goes on, its time played so far and its +5 min kept
+  let k = reshapeRun(r, [{ scene: 'water', min: 5 }, { scene: 'licht', min: 2 }, { scene: 'wind', min: 2 }], 2 * MIN);
+  assert.equal(k.i, 0);
+  assert.equal(k.steps.length, 3);
+  assert.equal(leftAt(k, 2 * MIN), 8 * MIN);
+  // its own length set longer: the time played so far is kept
+  k = reshapeRun(createRun([{ scene: 'water', min: 5 }], 0), [{ scene: 'water', min: 10 }], 2 * MIN);
+  assert.equal(leftAt(k, 2 * MIN), 8 * MIN);
+  // shorter than it has played: its time is up (the next tick moves on)
+  k = reshapeRun(createRun([{ scene: 'water', min: 10 }], 0), [{ scene: 'water', min: 2 }], 5 * MIN);
+  assert.equal(leftAt(k, 5 * MIN), 0);
+  // the playing step's scene changed, or it is gone: start again
+  assert.equal(reshapeRun(r, [{ scene: 'zand', min: 5 }], 2 * MIN), null);
+  assert.equal(reshapeRun(nextStep(r, MIN), [{ scene: 'water', min: 5 }], 2 * MIN), null);
 });
 
 // ---------- the carer side's words ----------

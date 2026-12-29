@@ -14,22 +14,34 @@ injury (NAH). Preview only; nothing to a store.
   that plays first, then the next two). Up to **five steps**, each a scene and a length (2, 5, 10, 15 or 20 min): a
   scene from a list, the length with − and +, × to remove a step, "+ Stap erbij". A sequence belongs to the profile.
 - **The player** sees a strip at the bottom edge, in the middle (`#strip`): every step's picture, the one that plays
-  lit and ringed, done steps faint. Under each picture an area; under the step that plays it **slowly shrinks** with
-  the time the step has left (set once a second, gliding over that second; with reduced motion set without a glide).
-  **No digits.** The strip never takes a touch: the scene answers under it. "De speler ziet de strook" can be
-  switched off (the sequence still runs).
+  at full strength, the next ones softer, done steps faint (no ring round any of them: a ring is what switch scanning
+  shows). Under the step that plays an area that **slowly shrinks** with the time the step has left (set once a
+  second, gliding over that second; with reduced motion set without a glide). **No digits.** The strip never takes a
+  touch: the scene answers under it. It fades with the session's end, dims with the carer's brightness, and steps back
+  (to a third) where the scan ring lies over it. "De speler ziet de strook" can be switched off (the sequence still
+  runs).
 - **Between two steps** (`main.js` `turnTo`): dusk falls over the scene (1.2 s), the next step's picture shows in the
-  middle (2.2 s), the new scene comes up (1.6 s). Only opacity changes (also with reduced motion); the sound is at a
-  quarter meanwhile. No signal, nothing that ends with a sound. After the last step, the session's gentle end.
+  middle (2.2 s), the new scene comes up (2.4 s; towards light sand the dusk is a sand-dark tone, not near black).
+  Only opacity changes (also with reduced motion); the sound is at a quarter meanwhile and comes back over about 1.5 s.
+  No signal, nothing that ends with a sound. **Answers stay at the hand**: the light under a touch lies above the dusk
+  all through; a hand held across the change keeps its light and plays on in the new scene once it is up; a touch
+  that comes down during the change gets its light and plays from then; nothing is drawn unseen in the hidden scene.
+  Switch scanning waits out the change (its ring hidden, presses ignored) and starts on the new scene's first place.
+  After the last step, the session's gentle end.
 - **The time is play time**: it stands still while the carer screen or the pincode is open and while the tablet is
   off or in another app (`seq.js` `held`). A carer configuring for two minutes takes nothing from the step.
-- **The carer's hands on a running sequence**: *Pauze* (the step's time stands still; play goes on; *Doorgaan*),
-  *Volgende stap*, *+5 min* (the area grows back), *Opnieuw vanaf stap 1*, and *Nu afronden* (the gentle end now).
-  The carer screen says "Stap 2 van 4: Zand, nog ongeveer 3 min" (digits are for the carer only).
+- **The carer's hands on a running sequence**, in a card at the top of the carer screen while it runs ("Reeks loopt"):
+  *Pauze* (the step's time stands still; play goes on; *Doorgaan*; a pause belongs to its step, *Volgende stap* runs
+  the next), *Volgende stap* (past the last step: the gentle end, straight back to play), *+5 min* (the area grows
+  back), *Opnieuw vanaf stap 1*; and *Nu afronden* (Sessie). It says "Stap 2 van 4: Zand, nog ongeveer 3 min" (digits
+  are for the carer only).
 - **The same start every time** (for NAH and memory): with a sequence every start is its first step, also when the
-  profile says "Eerst kiezen". A change of the steps on the carer screen starts it again from step 1 when play
-  resumes (the screen says so). While a sequence is on, the sequence chooses the scene: "Andere scène kiezen" goes
-  from the bar and the scene pictures are off.
+  profile says "Eerst kiezen", and on a device's very first start. Changing later steps, or the playing step's length,
+  while it runs keeps the playing step (its time played so far kept, `seq.js` `reshapeRun`); changing the playing
+  step's scene, removing it, or switching the sequence off and on starts it again from step 1 when play resumes (the
+  screen says so first). **Each profile keeps its own run** while the app is open: a carer who looks at another
+  resident's settings and comes back takes nothing from the one who plays. While a sequence is on, the sequence
+  chooses the scene: "Andere scène kiezen" goes from the bar and the scene pictures are off.
 
 ### 2. Touch sensitivity per profile ("Aanraken")
 
@@ -38,10 +50,14 @@ with what the step means in plain words under it, and **a test pad** to try it. 
 
 | Value | Slider steps 0 to 4 | What it does (`gate.js`) |
 |---|---|---|
-| A touch counts once it stays (`tapMin`) | 0, 0.1, 0.2, 0.35, 0.6 s | Lifted sooner: nothing (too short). Until then nothing answers, then the scene answers where the finger is. |
-| It may slide while it waits (`slide`) | 1, 1.5, 2, 2.5, 3 cm (40 to 120 CSS px) | Slid further before it counted: a brush (an arm's sweep, a chorea movement), nothing. As iOS Touch Accommodations' movement tolerance. |
-| Tapping again at the same place counts not within (`repeatGap`) | 0.25, 0.5, 0.5, 1, 1.5 s | A touch back within that time, within `slide` of where one lifted, is the same touch: no new answer (a double tap, a bounce, a tremor). Never less than v3's 0.25 s and 40 px. Further or later than v3's bounce, nothing is drawn across. |
-| Ignore large contacts (`ignoreBig`) | off, off, off, on, on | A contact of 60 px or more (a palm, an arm), or one that grows to it, never answers. Default (off): a palm is one gentle touch, as before. |
+| A touch counts once it stays (`tapMin`) | 0, 0.1, 0.2, 0.35, 0.6 s | Lifted sooner: nothing (a brush, an arm's sweep, a jerk). While it waits a faint light shows under it (no sound, no ring); when it counts, that light swells and the scene answers **where the finger is then**, however far it went: a deliberate swipe in Wind or a line in Zand still answers, a moment later. |
+| Tapping again counts not within (`repeatGap`) | 0.25, 0.5, 0.5, 1, 1.5 s | A touch back within that time near where one lifted is that touch again: no new answer (a double tap, a bounce, a tremor), its light swells again. The window runs from the first lift, so a tremor's third tap is a repeat too. Never less than v3's 0.25 s and 40 px; further or later than v3's bounce, nothing is drawn across. |
+| ... near: the same place within (`slide`) | 1, 1.5, 2, 2.5, 3 cm (about 40 to 120 CSS px) | How near a repeat is. (A tablet's CSS pixel is 0.2 to 0.26 mm, so "about".) The test pad calls a too-short touch that also slid far "geschoven". |
+
+**Ignore large contacts** (`ignoreBig`) is a switch of its own under "Uitgebreid", never set by the slider (a player
+who plays with a flat hand must not be silenced by "less sensitive"): a contact of 60 px or more (a palm, an arm), or
+one that grows to it, never answers. Default (off): a palm is one gentle touch, as before. The summary under the
+slider says it does not work on an iPad.
 
 - It holds for the profile in every scene, never as one scene's own (a person's hand is the same everywhere), and on
   the player's picture chooser too: a quick tap picks nothing, a brush picks nothing, the ring shows once a touch has
@@ -49,8 +65,9 @@ with what the step means in plain words under it, and **a test pad** to try it. 
 - **Pressure is not measured, and the screen says so**: a finger on a tablet gives no real pressure. "Too hard"
   becomes a large or long contact; "not hard enough" a contact too short.
 - **Large contacts only where the tablet reports them**: an iPad reports 1 for every contact; many Android tablets
-  report the size. The test pad shows "Deze tablet geeft de grootte van een aanraking door" once it has seen a real
-  size, so a carer knows whether the switch works on this tablet.
+  report the size. The test pad shows "Deze tablet geeft de grootte van een aanraking door" once it has seen a contact
+  of 20 px or more or two different sizes (a device that reports one fixed size does not count), so a carer knows
+  whether the switch works on this tablet.
 - **The test pad** (`#trypad`) runs the very model play uses (`createPad`): each touch leaves a soft light ("telt") or
   a ring with a word ("te kort", "geschoven", "herhaling", "groot") and one line under it says the same.
 - Switches keep their own acceptance time and debounce (Bediening), as before.
@@ -58,8 +75,9 @@ with what the step means in plain words under it, and **a test pad** to try it. 
 ### 3. Presets and the scene's colours
 
 - **"Prikkels in één keer"** at the top of the carer screen: three buttons, the one in use marked.
-  - *Prikkelarm*: grey, very soft (volume 0.2), dimmed (0.7), slow, little at once.
-  - *Gewoon*: Luwte's calm start (the defaults).
+  - *Prikkelarm*: grey, very soft (volume 0.2), dimmed (0.7), still (nothing moves by itself; every touch still gets
+    its light and its answer in place), little at once.
+  - *Gewoon*: as Luwte starts (the defaults).
   - *Prikkelrijk*: richer colour, louder (0.65), full brightness, normal motion, more at once. Never a flash: the
     scenes have none at any setting (WCAG 2.3.1).
   - A preset holds for every scene of the profile and ends the scenes' own values for its settings. **Contrast is
@@ -75,11 +93,13 @@ with what the step means in plain words under it, and **a test pad** to try it. 
 - **The player**: nothing new on the play screen but the strip (small, at the edge, optional, no words, no buttons, no
   digits) and the gentle change between steps. Answers stay at the hand (the light under every touch). The same
   start every time with a sequence. Adult look throughout.
-- **The carer**: the corner held one second, then the carer screen in plain **Dutch or English** (NL | EN beside the
-  title; it follows the tablet's language until chosen, `i18n.js`; the play screen has no words in either). **The first
+- **The carer**: the corner held one second, then the carer screen in plain **Dutch or English** (Dit apparaat › Taal /
+  Language, and on the setup's first step; it follows the tablet's language until chosen, `i18n.js`; the play screen
+  has no words in either). **The first
   time** the carer screen opens on a device, a **setup in three steps** shows the same cards one at a time: (1) the
   profile's symbol and a preset, (2) touch with the test pad, (3) the sequence. *Overslaan* or *Klaar* ends it for
-  good; "Instellen in 3 stappen" opens it again.
+  good; "Instellen in 3 stappen" opens it again. Its buttons stay at the bottom of the screen. (A device that ran v3
+  and had its carer screen opened before does not get it by itself; the button is there.)
 - **Privacy**: profiles stay four anonymous symbols (no names, no free text); the sequence, the touch values and the
   language are kept on the tablet only. Nothing leaves the device; nothing is measured or counted about the player.
 

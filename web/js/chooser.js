@@ -9,8 +9,7 @@
 // moves over the tiles (createScan) and keyboard focus goes with it; a press picks the ringed tile. On a pick the
 // chooser fades out over the scene (at once with reduced motion).
 // v4: the profile's touch sensitivity holds here too (gate.js): a large contact is left out if the carer asks, and a
-// touch that must stay a while shows its ring only once it has, picks nothing when lifted sooner, and nothing when it
-// slid further than allowed before that.
+// touch that must stay a while shows its ring only once it has, and picks nothing when lifted sooner.
 import { createScan, scanTick, scanMove, scanActed } from './scan.js';
 import { isLarge, onWaitMove } from './gate.js';
 import { t } from './i18n.js';
