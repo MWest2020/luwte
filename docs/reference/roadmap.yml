@@ -21,13 +21,13 @@ items:
     evidence: "Pages project luwte, Access app 'luwte preview (private)'; luwte-dwc.pages.dev answers 302 to cloudflareaccess.com"
   - id: public-web
     title: "Public web app (Mark, 30 Dec 2026: \"En beide voor Luwte\"): production indexable, previews noindex; about pages for carers (NL, EN), privacy page, Open Graph, PWA install"
-    status: in-progress
-    evidence: "PR #15: web/_headers noindex only on branch and deployment subdomains (curl on public-live.luwte-dwc.pages.dev and dc65577f.luwte-dwc.pages.dev: noindex, nofollow); over.html, about.html, privacy.html; Chromium on the preview: no installability errors, offline start after visiting privacy.html shows the app (the sw.js fix, unit test). Done: production deployed and checked with curl (no X-Robots-Tag, robots.txt, meta) and in a fresh browser"
+    status: done
+    evidence: "PR #15 (merged 25c832d), deployed to production 30 Dec 2026 (deployment d3a95be3, 0.6.3). curl: luwte-dwc.pages.dev and /over, /about, /privacy, robots.txt, sitemap.xml answer 200 with no X-Robots-Tag and no Set-Cookie, no robots meta, title, description, canonical and og:image present; d3a95be3.luwte-dwc.pages.dev and public-live.luwte-dwc.pages.dev answer noindex, nofollow. Fresh Chromium (memory-capped) on production: no installability errors, offline start after visiting /privacy shows the app, no console errors. Opus review: no HIGH; its play.py and Back-guard findings fixed in the PR"
   - id: play-internal
     title: "Google Play internal testing (Mark's OK of 30 Dec 2026): signed AAB, listing nl-NL and en-GB, screenshots, privacy URL, forms' answers, tools/play.py for later builds"
     status: in-progress
     blocked_by: mark
-    evidence: "docs/how-to/android.md (Google Play, The steps for Mark); store/; the Play API answers 404 Package not found until Mark creates the app and uploads the first AAB in Play Console. Done: the app on the internal track and installed from the opt-in link"
+    evidence: "docs/how-to/android.md (Google Play, The steps for Mark); store/ (texts nl and en, 8 screenshots per set for phone, 7\" and 10\" in nl and en, feature graphics, icon); signed AAB 0.6.3 (version code 5, from 25c832d, build checks passed) on the pre-release v0.6.3-test1; privacy URL https://luwte-dwc.pages.dev/privacy; the Play API answers 404 Package not found until Mark creates the app and uploads the first AAB in Play Console (checked 30 Dec 2026). Done: the app on the internal track and installed from the opt-in link"
   - id: carer-playtest
     title: First playtest with one carer (Ipse de Bruggen), only with Mark's yes
     status: todo
