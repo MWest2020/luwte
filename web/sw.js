@@ -6,7 +6,7 @@
 // - Cloudflare Access's own paths (/cdn-cgi/) are never touched, and a redirect (an expired Access session) is passed
 //   on as it is, so the browser can follow it to the login.
 // - VERSION changes with every release that changes a file (tests/unit/files.test.mjs checks the list).
-const VERSION = 'luwte-v0.6.2';
+const VERSION = 'luwte-v0.6.3';
 const FILES = [
   './',
   'app.css',

@@ -117,8 +117,9 @@ const SHOTS = [
     await pg.waitForTimeout(200);
   }],
   ['strooien', 'strooien', async (pg, w, h) => {
-    for (const x of [0.3, 0.55, 0.75]) await pg.rest([[w * x, h * 0.3, 14]], 1800);
-    await pg.waitForTimeout(2500);
+    // slow pours back and forth, so the heaps have grown and every touch's colour shows
+    for (const [a, b] of [[0.18, 0.42], [0.4, 0.62], [0.6, 0.84], [0.84, 0.6], [0.3, 0.5]]) await pg.stroke([[w * a, h * 0.25], [w * b, h * 0.3]], 3200);
+    await pg.waitForTimeout(3000);
   }],
   ['geluiden', 'geluiden', async (pg) => pg.waitForTimeout(1500)],
   ['begeleider', 'water', async (pg) => {
