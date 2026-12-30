@@ -59,6 +59,9 @@ export function createStrooien() {
   let streams = 0; // hands and switch pours pouring now
   let live = []; // reduced motion: the hands pouring now (their trickle lines)
   let sankAt = -Infinity;
+  let sinking = false; // the heap sinks as one body (never full)
+  let sinkOff = 0; // how far (in cells) the sand layer has glided down towards the next whole row
+  let shownOff = '';
   let autoSeq = 0;
   let pourSince = -1; // when the pouring began without a pause (a long pour's hiss eases down)
 
@@ -101,6 +104,10 @@ export function createStrooien() {
     img = ctx.createImageData(fx.width, fx.height);
     pix = new Uint32Array(img.data.buffer);
     P.markAll(tray);
+    sinking = false;
+    sinkOff = 0;
+    shownOff = '';
+    fx.style.transform = '';
     // the spouts a switch pours from: along the upper part, where the heap never reaches
     const n = land ? 5 : 3;
     const gap = w / n;
@@ -179,13 +186,14 @@ export function createStrooien() {
     const fx1 = Math.min(cols - 1, box[2] + 2);
     const fy0 = Math.max(0, box[1] - 2);
     const fy1 = Math.min(rows - 1, box[3] + 2);
-    // (only the grains that lie still make the heap's smooth body; a falling grain is drawn as a small dot, below)
+    // (the heap's smooth body: every grain held up by sand or the floor right under it, or lying still; only a grain
+    // with air under it, falling, is drawn as a small grain, below. So a heap that sinks as it drains stays one body.)
     const sx0 = Math.max(0, fx0 - 1);
     const sx1 = Math.min(cols - 1, fx1 + 1);
     for (let y = Math.max(0, fy0 - 1); y <= Math.min(rows - 1, fy1 + 1); y++) {
       for (let x = sx0; x <= sx1; x++) {
         const i = y * cols + x;
-        sg[i] = g[i] && P.still(tray, i) ? g[i] : 0;
+        sg[i] = g[i] && (y === rows - 1 || g[i + cols] || P.still(tray, i)) ? g[i] : 0;
       }
     }
     for (let y = fy0; y <= fy1; y++) {
@@ -317,11 +325,13 @@ export function createStrooien() {
    */
   function pourAt(src, x, y, col, big) {
     const T = P.POURS[tone];
-    src.carry = (src.carry || 0) + T.rate * (big ? 1.5 : 1) * (faint ? FAINT : 1);
+    // (a palm pours a little more and a little wider, never a solid block: a stream denser than about three grains a
+    // step lands faster than any heap can spread, and stacks into a pillar)
+    src.carry = (src.carry || 0) + T.rate * (big ? 1.2 : 1) * (faint ? FAINT : 1);
     const n = Math.floor(src.carry);
     if (n < 1) return;
     src.carry -= n;
-    const r = T.radius * (big ? 2 : 1);
+    const r = T.radius * (big ? 1.3 : 1);
     const c = toCell(x, y);
     if (reduced) laid += P.land(tray, c.x, col, n, r);
     else P.pour(tray, c.x, c.y, col, n, r);
@@ -351,16 +361,27 @@ export function createStrooien() {
       steps++;
       for (const h of hands) pourAt(h, h.x, h.y, h.col, h.big);
       for (const a of autos) pourAt(a, a.x, a.y, a.col, false);
-      if (reduced) {
-        // (the whole width at its cap: one quiet row down, at most every three seconds; until then the heap only
-        // grows wider: core/strooi.js land)
-        if (tray.full && clock - sankAt >= 3 && P.sink(tray)) sankAt = clock;
-        tray.moving = 0;
-      } else P.step(tray, T.flow);
+      if (reduced) tray.moving = 0;
+      else P.step(tray, T.flow, Infinity); // (no draining of single cells: the heap sinks as one body, below)
+    }
+    // Never full: at the cap the heap only grows wider (sand runs along its flat top to the edge: core/strooi.js);
+    // once the whole width stands at the cap the sand sinks one row as one body, gliding (the layer moves a part of a
+    // cell, then the model a whole row, the bottom row out under the ledge): in half a second, at most every 0.4 s;
+    // with reduced motion in a second, at most every three seconds.
+    if (sinkOff === 0 && tray.full && clock - sankAt >= (reduced ? 3 : 0.4)) sinking = true;
+    if (sinking) {
+      sinkOff += dt * (reduced ? 1 : 2);
+      if (sinkOff >= 1) {
+        shiftLayer();
+        tray.full = false;
+        sankAt = clock;
+        sinking = false;
+        sinkOff = 0;
+      }
     }
     live = reduced ? [...hands, ...autos] : [];
     // (with reduced motion nothing drains by itself: only a full width sinks, so a high heap alone keeps nothing awake)
-    return tray.moving > 0 || streams > 0 || (reduced ? !!tray.full : P.height(tray) > P.FILL);
+    return tray.moving > 0 || streams > 0 || sinking || !!tray.full;
   }
 
   /**
@@ -387,10 +408,11 @@ export function createStrooien() {
       const key = `${Math.round(h.x)}|${Math.round(h.y)}|${Math.round(len)}|${c}`;
       if (el.dataset.k === key) continue;
       el.dataset.k = key;
-      el.style.transform = `translate3d(${(h.x - 1.5 * k).toFixed(1)}px,${h.y.toFixed(1)}px,0)`;
-      el.style.width = `${(3 * k).toFixed(1)}px`;
+      const wd = Math.max(3, 4 * k);
+      el.style.transform = `translate3d(${(h.x - wd / 2).toFixed(1)}px,${h.y.toFixed(1)}px,0)`;
+      el.style.width = `${wd.toFixed(1)}px`;
       el.style.height = `${len.toFixed(0)}px`;
-      el.style.background = `linear-gradient(rgba(${c},0.12), rgba(${c},0.45))`;
+      el.style.background = `linear-gradient(rgba(${c},0.35), rgba(${c},0.75))`;
     }
     for (const [id, el] of trickles) {
       if (seen.has(id)) continue;
@@ -399,8 +421,23 @@ export function createStrooien() {
     }
   }
 
+  /** The model moved everything down a row: the picture too (its pixels moved, the new top row clear), no redraw. */
+  function shiftLayer() {
+    P.shift(tray);
+    if (!pix) return;
+    const pw = tray.cols * PX;
+    pix.copyWithin(pw * PX, 0, pix.length - pw * PX);
+    pix.fill(0, 0, pw * PX);
+    fx.getContext('2d').putImageData(img, 0, 0);
+  }
+
   function draw() {
     paint();
+    const off = sinkOff > 0 ? `translate3d(0,${(sinkOff * cell).toFixed(1)}px,0)` : '';
+    if (off !== shownOff) {
+      fx.style.transform = off;
+      shownOff = off;
+    }
     if (overLayer && (live.length || trickles.size)) drawTrickles();
   }
 

@@ -27,7 +27,7 @@ FOUR SCENES AND THREE ACTIVITIES
 • Wind: long grass at dusk bends with the hand.
 • Klank (tones): tone bars across the whole screen. Every finger plays its own soft tone, with two hands at once too; all tones sound well together.
 • Strooien (pouring): every hand pours soft sand that falls and heaps up, each touch in the next colour. It never runs full.
-• Geluiden (sounds): animals at the edge of a meadow. Touch an animal and it calls, with a real recording; all equally soft, no questions.
+• Geluiden (animals): animals at the edge of a meadow. Touch an animal and it calls, with a real recording; all equally soft, no questions.
 
 Every finger gets its own answer. A whole hand counts as one touch.
 

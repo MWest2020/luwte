@@ -202,6 +202,7 @@ function layout(force = false) {
   }
   const k = Math.min(dpr, Math.sqrt(SCENE_PIXELS / Math.max(1, r.width * r.height)));
   fx.style.top = ''; // a scene may lay its moving layer over part of the screen only (Wind: the grass band)
+  fx.style.transform = ''; // or glide it (Strooien: its sand sinking as one body)
   fx.style.height = '';
   if (!scene.pixelGrid) {
     fx.width = Math.round(r.width * k);

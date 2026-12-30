@@ -62,8 +62,8 @@ export function toneOf(c = {}) {
 
 /** The tones: `gain` of the calls, `glow` how bright an animal's light becomes (0..1), `sway` how far it moves (deg). */
 export const LOOKS = Object.freeze({
-  zacht: Object.freeze({ gain: 0.8, glow: 0.8, sway: 0 }),
-  gewoon: Object.freeze({ gain: 1, glow: 0.85, sway: 1.6 }),
+  zacht: Object.freeze({ gain: 0.8, glow: 0.9, sway: 0 }),
+  gewoon: Object.freeze({ gain: 1, glow: 0.92, sway: 1.6 }),
   rijk: Object.freeze({ gain: 1, glow: 1, sway: 2.2 }),
 });
 

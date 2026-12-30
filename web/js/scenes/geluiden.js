@@ -251,7 +251,10 @@ export function createGeluiden() {
     x.drawImage(im, pad, pad, w, h);
     if (firm) x.drawImage(im, pad, pad, w, h);
     x.shadowColor = 'transparent';
+    // in grey a dark animal (the horse, the hen, the duck) a quarter lighter, so it stands clear of the meadow
+    if (grey && light) x.filter = 'brightness(1.25)';
     x.drawImage(im, pad, pad, w, h);
+    x.filter = 'none';
     sp.w = cw;
     sp.h = ch;
     sp.x = a.foot.x - cw / 2;

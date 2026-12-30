@@ -141,7 +141,7 @@ test('geluiden: Prikkelarm: four animals with soft calls, softer and rounder, no
   s = await G_(page);
   expect(s.calls).toBe(1);
   expect(s.lift[2]).toBe(0);
-  expect(s.lit[2]).toBeLessThanOrEqual(0.8);
+  expect(s.lit[2]).toBeLessThanOrEqual(0.9);
   expect((await state(page)).palette).toBe('grijs');
   await touch(page, 'touchEnd', []);
 });

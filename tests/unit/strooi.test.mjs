@@ -97,7 +97,7 @@ test('strooi: a settled heap stays settled however long the tray runs (no counte
 test('strooi: heavy pouring (five palms at Prikkelrijk\'s rate, on a phone\'s tray) never fills it: the heap stays under the cap', () => {
   const t = P.createTray(78, 168, 3);
   for (let k = 0; k < 9000; k++) {
-    for (let h = 0; h < 5; h++) P.pour(t, 8 + h * 15, 6, 1 + (h % 5), 5, 3.6);
+    for (let h = 0; h < 5; h++) P.pour(t, 8 + h * 15, 6, 1 + (h % 5), 3, 1.95);
     P.step(t, 0.6);
     if (k % 50 === 0) {
       let top = t.rows;
@@ -106,6 +106,21 @@ test('strooi: heavy pouring (five palms at Prikkelrijk\'s rate, on a phone\'s tr
     }
   }
   assert.ok(t.drained > 0);
+});
+
+test('strooi: a palm pouring densely from high (Prikkelrijk\'s rate) builds a heap; nothing runs out in the air', () => {
+  const t = P.createTray(256, 160, 6);
+  for (let k = 0; k < 700; k++) {
+    P.pour(t, 128, 24, 9, 3, 1.95); // (a palm at Prikkelrijk: 2.5 x 1.2 grains, radius 1.5 x 1.3)
+    P.step(t, 0.6);
+    // nothing runs out while the heap stands under FILL (no grain is lost in the air)
+    if (P.height(t) < P.FILL - 0.05) assert.equal(t.drained, 0, `step ${k}`);
+  }
+  run(t, 500, 0.6);
+  assert.ok(P.height(t) >= 0.15, `height ${P.height(t)}`);
+  // a heap, wider than high, not a pillar
+  const tops = Array.from({ length: t.cols }, (_, x) => t.rows - P.topOf(t, x));
+  assert.ok(tops.filter((v) => v > 0).length > Math.max(...tops) * 2);
 });
 
 test('strooi: reduced motion at the cap: the heap grows wider, never higher; only a full width sinks a row', () => {

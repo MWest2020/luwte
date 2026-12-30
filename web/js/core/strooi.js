@@ -126,6 +126,25 @@ export function height(t) {
  * Pour `n` grains of colour v round cell (x, y), within `radius` cells. A grain that would come into sand goes up its
  * column to the first empty cell above (a touch on the heap pours on top of it there). Returns how many it poured.
  */
+/**
+ * A grain on a flat top at the cap, at (x, y): which way the heap is lower (-1, 1), towards the nearer side, or 0
+ * when both sides stand at the cap the whole way to the tray's walls.
+ */
+export function edgeDir(t, x, y, cap) {
+  const { cols } = t;
+  for (let d = 1; d < cols; d++) {
+    const l = x - d;
+    const r = x + d;
+    const lo = l >= 0 && topOf(t, l) > cap;
+    const ro = r < cols && topOf(t, r) > cap;
+    if (lo && ro) return t.rand() < 0.5 ? -1 : 1;
+    if (lo) return -1;
+    if (ro) return 1;
+    if (l < 0 && r >= cols) break;
+  }
+  return 0;
+}
+
 /** The column nearest to x (within `reach`) whose heap stands lower than row `limit` (settled grains only), or -1. */
 export function lowerNear(t, x, limit, reach = REACH, settled = true) {
   for (let d = 0; d <= reach; d++) {
@@ -139,17 +158,13 @@ export function lowerNear(t, x, limit, reach = REACH, settled = true) {
 
 export function pour(t, x, y, v, n, radius) {
   const { cols, rows, g, rand } = t;
-  const limit = Math.floor(rows * (1 - CAP));
   let done = 0;
   for (let k = 0; k < n; k++) {
     let gx = Math.round(x + (rand() * 2 - 1) * radius);
     let gy = Math.round(y + (rand() * 2 - 1) * radius * 0.6);
     if (gx < 0 || gx >= cols) continue;
-    // (the heap under it at its cap: the grain goes to the nearest lower column; none near: it is not poured)
-    if (topOf(t, gx, true) <= limit) {
-      gx = lowerNear(t, gx, limit);
-      if (gx < 0) continue;
-    }
+    // (the whole width at its cap: the tray is full, nothing more until it has sunk a row)
+    if (t.full) continue;
     gy = Math.max(0, Math.min(rows - 1, gy));
     while (gy >= 0 && g[gy * cols + gx]) gy--;
     if (gy < 0) continue;
@@ -231,7 +246,15 @@ export function step(t, flow = 0.55, fill = FILL) {
   const { cols, rows, g, tex, rand } = t;
   t.frame++;
   let moved = 0;
-  if (height(t) > fill) moved += drain(t);
+  // draining starts once the heap (its grains lying still) stands above `fill`, and goes on, gently, until its plain top
+  // is clearly under it again (a draining heap is all in motion, so "lying still" alone would stop it at once)
+  if (!t.draining && fill < 1 && height(t) > fill) t.draining = true;
+  if (t.draining) {
+    let top = rows;
+    for (let x = 0; x < cols; x++) top = Math.min(top, topOf(t, x));
+    if ((rows - top) / rows < fill - 0.03) t.draining = false;
+    else moved += drain(t);
+  }
   const flip = t.frame & 1;
   const cap = Math.floor(rows * (1 - CAP));
   let waiting = 0; // grains that could slide but waited this step (the heap is not settled yet)
@@ -258,24 +281,47 @@ export function step(t, flow = 0.55, fill = FILL) {
           if (x + 2 * s >= 0 && x + 2 * s < cols && !g[i + s] && !g[i + 2 * s] && !g[d + 2 * s]) to = d + 2 * s;
           else if (x - 2 * s >= 0 && x - 2 * s < cols && !g[i - s] && !g[i - 2 * s] && !g[d - 2 * s]) to = d - 2 * s;
         }
+        if (to < 0 && y <= cap && (y === 0 || !g[i - cols])) {
+          // on the flat top at the cap: it runs along the top towards the nearer edge where the heap is lower (the heap
+          // grows wider, never higher); the whole width at the cap: the tray is full (the scene sinks it)
+          const dir = edgeDir(t, x, y, cap);
+          if (dir && x + dir >= 0 && x + dir < cols && !g[i + dir]) to = i + dir;
+          else if (!dir) t.full = true;
+        }
+        if (to < 0 && (y === 0 || !g[i - cols] || t.mv[i - cols] === MOVED)) {
+          // on top of its column and still stuck: a grain beside it may only be falling past, so look at the next
+          // column's heap itself (its unbroken stack from the floor); two or more cells lower, it slides onto it (no
+          // side steeper than 45 degrees: a dense stream builds a heap, never a spire or a pillar)
+          for (const q of [s, -s]) {
+            const nx = x + q;
+            if (nx < 0 || nx >= cols) continue;
+            // (the next column's surface: from this row down, the first grain that is not falling, or the floor)
+            let nt = y + 1;
+            while (nt < rows && (!g[nt * cols + nx] || t.mv[nt * cols + nx] === MOVED)) nt++;
+            if (nt - y >= 2 && !g[(nt - 1) * cols + nx]) {
+              to = (nt - 1) * cols + nx;
+              break;
+            }
+          }
+        }
         if (to >= 0 && rand() >= flow) {
           to = -1;
           waiting++;
         }
       }
       if (to < 0) {
-        if (y < cap && g[d]) {
-          // come to rest above the cap (it was in the air when the heap got there): to the nearest lower column within
-          // reach, on its top; none: it runs out
-          const c = lowerNear(t, x, cap, REACH, false);
+        if (y < cap && g[d] && t.mv[d] === 0) {
+          // come to rest above the cap, on sand that lies still (it was in the air when the heap got there; a grain on
+          // a falling grain is not at rest): to the nearest lower column within reach, on its top; none: it runs out
+          const c = lowerNear(t, x, cap, REACH, false); // (by its plain top: never the same column over and over)
           g[i] = 0;
           mark(t, y, x);
-          if (c < 0) {
+          const ty = c < 0 ? -1 : topOf(t, c) - 1; // (-1: that column's stack, a stream on it, reaches the top)
+          if (ty < 0) {
             t.grains--;
             t.drained++;
             continue;
           }
-          const ty = topOf(t, c) - 1;
           const j = ty * cols + c;
           g[j] = v;
           tex[j] = tex[i];
@@ -308,13 +354,13 @@ export function step(t, flow = 0.55, fill = FILL) {
 }
 
 /**
- * The bottom row runs out a little: about one cell in four of it a step, spread along the row (never one hole), so a
+ * The bottom row runs out a little: about one cell in fourteen of it a step (more than any five hands pour), spread along the row (never one hole), so a
  * tall heap sinks evenly by about a cell every few steps. Returns how many ran out.
  */
 export function drain(t) {
   const { cols, rows, g } = t;
   const row = (rows - 1) * cols;
-  const most = Math.max(1, Math.ceil(cols / 4));
+  const most = Math.max(1, Math.ceil(cols / 14));
   let out = 0;
   for (let k = 0; k < cols && out < most; k++) {
     const x = (k * 7 + t.frame * 13) % cols;
@@ -339,14 +385,29 @@ export function drain(t) {
 export function sink(t, fill = FILL) {
   if (height(t) <= fill) return false;
   t.full = false;
+  shift(t);
+  markAll(t);
+  return true;
+}
+
+/**
+ * Everything in the tray one row down at once, the bottom row out (under the ledge): the heap sinks as one body, no
+ * grain moving against another. The caller redraws (or moves its picture of the sand down a row).
+ */
+export function shift(t) {
   const { cols, g, tex, mv } = t;
   for (let i = g.length - cols; i < g.length; i++) if (g[i]) t.grains--, t.drained++;
   g.copyWithin(cols, 0, g.length - cols);
   tex.copyWithin(cols, 0, g.length - cols);
   mv.copyWithin(cols, 0, g.length - cols);
   g.fill(0, 0, cols);
-  markAll(t);
-  return true;
+}
+
+/** The highest top of the sand (every grain of the unbroken stacks from the floor), 0 .. 1. */
+export function plainHeight(t) {
+  let top = t.rows;
+  for (let x = 0; x < t.cols; x++) top = Math.min(top, topOf(t, x));
+  return (t.rows - top) / t.rows;
 }
 
 /** The same sand in a tray of another size (the screen turned): each cell takes the nearest grain of the old one. */
@@ -393,7 +454,7 @@ export function toneOf(c = {}) {
 export const POURS = Object.freeze({
   zacht: Object.freeze({ rate: 3, radius: 1.2, flow: 0.45, colours: 3, hiss: 0.9, dark: 1100 }),
   gewoon: Object.freeze({ rate: 2, radius: 1.3, flow: 0.55, colours: 5, hiss: 1, dark: 2200 }),
-  rijk: Object.freeze({ rate: 3, radius: 1.8, flow: 0.6, colours: 7, hiss: 0.85, dark: 3000 }),
+  rijk: Object.freeze({ rate: 2.5, radius: 1.5, flow: 0.6, colours: 7, hiss: 0.85, dark: 3000 }),
 });
 
 // ---------- the colours ----------
