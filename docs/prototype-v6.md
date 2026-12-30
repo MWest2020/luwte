@@ -18,15 +18,24 @@ picture to copy, nothing counted.
 - **Each new touch pours the next colour**, and a hand held still turns to the next after four seconds, so the sand
   lies in soft layers. The colours one after another alternate light and dark, so two layers that lie on each other
   always differ clearly, also in grey (`sandColours`: each colour solved for its luminance after the grey filter).
-- **It never runs full.** Once the heap (only the grains lying still; a stream reaching down to it is not the heap)
-  stands above 55 % of the screen, the bottom row runs out a little every step and the whole heap sinks evenly under
-  the ledge. A touch on the heap pours on top of it there: a touch is never refused.
+- **It never runs full, and nothing is ever deleted on the heap.** The peak is the highest surface (each column's first
+  grain from the top that is not falling; a stream in the air is not the heap). While it stands at the cap (58 % of the
+  screen), a stream onto the high heap runs thinner (together never more than the glide carries away, however many
+  hands) and the whole sand sinks as one body in one even glide of 0.6 to 1.2 rows a second (3 to 6 px/s): the layer
+  moves a part of a cell (a CSS transform), then the model a whole row, the bottom row out under the ledge. On and off
+  with hysteresis, so streams never flick thick and thin. A touch on the heap pours on top of it there: a touch is never
+  refused. (Three earlier designs of this, draining single bottom cells, a flow along a plateau and a deleting
+  backstop, failed review: jitter, pillars, sand vanishing; see Scores.)
+- **Heaps, never pillars or spires**: a side steeper than 45 degrees slides at once; a grain falling past does not hold
+  a grain beside it; a palm pours 1.2 times the grains and 1.3 times the width (never a solid falling block).
 - **What a touch shows**: the light under every touch (as in every scene) and the stream; nothing else moves by
-  itself, and once the sand lies still the scene sleeps.
+  itself, and once every grain lies still the scene sleeps (with no hands the heap settles quickly).
 - **Drawn smooth**: the model is a grid of cells of about 5 CSS px; the canvas has three pixels a cell side, each pixel
   reading a soft field of the four cells round it (a cell five parts, its neighbours one each), sand where that is half
-  or more with an anti-aliased edge, in the colour that weighs most there; every pixel its own small shade. Only the
-  pixels round the cells that changed are drawn again.
+  or more with an anti-aliased edge, in the colour that weighs most there; every pixel its own small shade. That body
+  is every grain lying still, on the floor or on a still grain; a grain in the air is a small 2 x 2 px grain (a stream
+  stays grains). Only the pixels round the cells that changed are drawn again; a sinking row moves the picture's pixels
+  (no redraw).
 
 ### The sound: one steady hiss
 
@@ -43,11 +52,13 @@ hands, not an answer. None after the session's end.
 | Colours | three quiet sand tones | five | seven |
 | Stream | thin (one grain a step) | two grains | three, wider |
 | Falling | none: each grain laid at once where it rests | falls, heaps, slides | the same, a little readier to slide |
+| At the cap | the heap grows wider; a full width sinks a row in 1 s, at most every second | thinner streams, a slow glide | the same |
 | Hiss | darker and softer | | |
 
-**Reduced motion** (the tablet's setting, and Beweging Stil): no grain falls or flows across the screen; each is laid
-at once where it would come to rest (down its column, then down the heap's side as a grain would roll), and a high
-heap sinks by one row at once.
+Prikkelarm here means grey and still (Beweging Stil with Kleuren Grijs); Alles stil keeps Gewoon's colours. **Reduced
+motion** (the tablet's setting, and Beweging Stil): no grain falls or flows across the screen; each is laid at once
+where it would come to rest (down its column, then down the heap's side as a grain would roll), a faint still line
+runs from the pouring hand down to the heap, and what was still falling when reduced motion began comes down at once.
 
 ## Geluiden: animals that call when touched
 
@@ -58,8 +69,10 @@ heap sinks by one row at once.
   held upright, each area at least 120 px either way); a touch anywhere calls the animal of its area. A finger that
   slides well into the next area calls that animal too; a tremor on a border is not a new touch.
 - **What a touch shows**: the animal's call (its real recording), a soft warm light that comes up behind it and fades
-  when the call is over, and a lift: it turns up from its feet by about two degrees (three at Prikkelrijk) while it
+  when the call is over, and a lift: it turns up from its feet by about 1.6 degrees (2.2 at Prikkelrijk) while it
   calls and settles over 0.6 s, never a bounce or a shake. A hand that rests on it keeps its light softly on.
+- **A slide or a tremor**: the next animal calls only once the hand is at least 40 px (or the carer's slide) into its
+  area for 0.2 s, never back to the one it just called within a second; the screen's own edges are not borders.
 - **One voice per animal**: a touch on an animal that still calls adds no second call (its light comes back up, the
   lift goes on). **At most three animals call at once**; a fourth fades the oldest over a moment, and each new call is
   softer the more call already (1/sqrt(1 + n)).
@@ -90,10 +103,10 @@ anything on the screen any more). The service worker caches them (offline).
 
 | | Prikkelarm (Beweging Stil) | Gewoon | Prikkelrijk (Drukte Meer) |
 |---|---|---|---|
-| Animals | cow, sheep, horse, duck | and hen, cat | and pig, dog |
+| Animals | cow, sheep, horse, duck (grey and still) | and hen, cat | and pig, dog |
 | Calls | a fifth softer, rounder (low-pass), a slower rise | as measured | as measured |
-| Light | half | most | full |
-| Lift | none | about two degrees | about three |
+| Light | 0.9 | 0.92 | full |
+| Lift | none | about 1.6 degrees | about 2.2 |
 
 A preset that changes the set of animals lays the meadow out anew (the scan ring follows: `sigOf` in the scene, the
 ring's count checked in `main.js`). **Reduced motion**: no lift, the light only (opacity).
@@ -119,7 +132,57 @@ ring's count checked in `main.js`). **Reduced motion**: no lift, the light only 
 
 ## Checks
 
-SCORES AND COUNTS FOLLOW
+- **Unit tests** (`npm test`): 141, all green; 24 new in `tests/unit/strooi.test.mjs` and `tests/unit/geluiden.test.mjs`
+  (falling and heaping, nothing lost, the stream thinning, a touch on the heap, never full with heavy pouring and
+  palms, nothing deleted at the cap, settled stays settled (no wrapping counter), still once nothing moves, reduced
+  motion's laying and its cap, settleAir, resize, the dirty rectangle, the presets, the colours' steps in grey and
+  against the wall, the hiss caps; the animals' sets, areas over the whole screen, voices and gains, the pose, every
+  recording's CC0 row, every picture's provenance row).
+- **Playwright e2e**: 277 (213 before; 27 in `tests/e2e/strooien.spec.mjs`, 25 in `tests/e2e/geluiden.spec.mjs`, both
+  activities added to the scan ring's measured contrast and the light under every touch; the chooser tests for seven
+  tiles). Among them: the sand kept through a preset and Alles stil (opaque pixels at 95 % or more), the hiss stopped on
+  the carer screen, the chooser and a hidden page, five hands at Prikkelrijk at the cap for 30 s (height at most 0.62,
+  the glide at most 1.25 rows a second, the change between frames after taking out the glide at most 5 % in the
+  median), ten fingers on a phone never filling it, nothing left in the air when Prikkelarm is chosen mid-pour; every
+  call and the hiss rendered offline and K-weighted (`tests/e2e/loudness.mjs`), the animals at least 1.8:1 against the
+  meadow in grey, every sand colour at least 2:1 against the wall in grey, a 2 x 25 px tremor on a border, a slide along
+  the screen's edge, Alles stil keeping the animals, axe on the chooser and the carer screen.
+- **Loudness** (`tools/call-loudness.mjs`, the loudest 400 ms K-weighted): see the two sound sections; checked in the
+  e2e tests, never by ear.
+- **Films**: `tools/shoot-v6.mjs` (both activities, the presets, a phone, the chooser), GIFs with `tools/gifs-v3.sh`, on
+  the agent host in `~/.local/state/experiments/luwte-strooien-geluiden/films/`.
+
+## Scores
+
+Four rounds on 30 Dec 2026, from both stakeholders' views. Opus: two independent reviewers, one for the player (calm,
+safety, response, access, NAH and adult fit), one for the carer (words, speed, layout, correctness, access), both
+driving the branch preview in a memory-capped browser and measuring (pixels, loudness offline, frame cost, the model in
+node). agy (Gemini, read-only, from the code and screenshots; it also ran the model in node) scored both views. Target
+8, a goal, not a gate.
+
+**Strooien**
+
+| Round | Opus player (calm / safety / response / access / fit) | Opus carer (words / speed / layout / correct / access) | agy player (calm / safety / response / access) | agy carer (words / speed / layout / correct) | Main changes after it |
+|---|---|---|---|---|---|
+| 1 | 6 / 7 / 7 / 6 / 8 | 7 / 8 / 8 / 4 / 8 | 8 / 6 / 7 / 7 | 7 / 8 / 7 / 5 | Sand turned invisible after a preset (palette shrank); the hiss went on over the carer screen and the chooser; the heap could fill the screen; reduced motion sank row by row |
+| 2 | 6 / 7 / 8 / 8 / 7 | 8 / 8 / 8 / 6 / 9 | 8 / 8 / 8 / 8 | 8 / 9 / 9 / 6 | An 8-bit step stamp wrapped (heaps flickered); draining made the heap shimmer; sand ran out in mid-air at Prikkelrijk (a pillar) |
+| 3 | 7 / 8 / 7 / 8 / 8 | 8 / 8 / 8 / 7 / 9 | 8 / 8 / 7 / 8 | 8 / 9 / 9 / 5 | The plateau flow and backstop deleted most sand at the cap and cost 20x; pours cut off while full; the glide paused |
+| 4 | 8 / 8 / 8 / 8 / 8 | 9 / 8 / 9 / 8 / 9 | 8 / 8 / 8 / 8 | 9 / 9 / 9 / 7 | (agy's four: falling grains froze when reduced motion began; ten fingers on a phone outpoured the glide; a steep-slide off-by-one; a resize marked falling grains still: all fixed after round 4, with tests) |
+
+**Geluiden**
+
+| Round | Opus player | Opus carer | agy player | agy carer | Main changes after it |
+|---|---|---|---|---|---|
+| 1 | 7 / 8 / 6 / 6 / 7 | 7 / 8 / 8 / 8 / 8 | 7 / 8 / 8 / 7 | 7 / 8 / 6 / 7 | A tremor on a border made back-and-forth calls; the glow clipped; horse and hen too dark in grey; the phone chooser clipped a tile; blue fringe on the pictures; Alles stil took animals away |
+| 2 | 8 / 9 / 8 / 7 / 7 | 8 / 8 / 8 / 8 / 9 | 9 / 8 / 8 / 8 | 9 / 9 / 9 / 7 | The slide rule counted the screen's own edges; calls queued through the end; the first scan ring before the picture loaded |
+| 3 | 8 / 9 / 8 / 8 / 7 | 8 / 8 / 8 / 8 / 9 | 9 / 9 / 9 / 9 | 9 / 9 / 9 / 9 | The hen a quarter lighter in grey |
+| 4 | 8 / 9 / 8 / 8 / 7 | 9 / 8 / 9 / 8 / 9 | 9 / 9 / 9 / 9 | 9 / 9 / 9 / 9 | The pig drawn again (it smiled) |
+
+No HIGH or MEDIUM finding is open. Under 8: Geluiden's adult fit (7, Opus player): farm animals are a classic toddler
+toy; a dusk or nature set (birdsong, an owl, frogs, rain) would suit NAH adults better, and needs new CC0 recordings
+checked as Bazibo's were (not done here). Open LOW: at Prikkelarm a long pour with several hands lays thin wavy stripes
+in the heap's top band; at the cap a thinned stream looks dotted; Prikkelarm's full-width sink is a 1 s glide, not a
+crossfade; the lower flanks of a full heap look speckled; a little speckle under the horse's mane.
 
 ## Not done here
 

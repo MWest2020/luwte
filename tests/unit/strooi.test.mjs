@@ -156,6 +156,25 @@ test('strooi: once nothing moves, every grain lies still (the loop may sleep)', 
   for (let i = 0; i < t.g.length; i++) if (t.g[i]) assert.ok(P.still(t, i), `grain ${i} not still after ${k} steps`);
 });
 
+test('strooi: settleAir brings every grain in the air down onto what is under it, lying still; nothing lost', () => {
+  const t = P.createTray(60, 50, 4);
+  for (let k = 0; k < 40; k++) {
+    P.pour(t, 30, 3, 1, 2, 1);
+    P.step(t);
+  }
+  const n = t.grains;
+  P.settleAir(t);
+  let count = 0;
+  for (let i = 0; i < t.g.length; i++) {
+    if (!t.g[i]) continue;
+    count++;
+    assert.ok(i >= t.g.length - t.cols || t.g[i + t.cols], 'none in the air');
+    assert.ok(P.still(t, i));
+  }
+  assert.equal(count, n);
+  assert.equal(t.grains, n);
+});
+
 test('strooi: reduced motion at the cap: the heap grows wider, never higher; only a full width sinks a row', () => {
   const t = P.createTray(60, 50, 2);
   for (let k = 0; k < 3000; k++) P.land(t, 30, 1, 2, 1);

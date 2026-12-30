@@ -1,11 +1,12 @@
 // Strooien: soft sand poured from the hands, seen from the side, on a dark ledge in the evening: Luwte's second Bazibo
 // activity (the idea of Bazibo's Rusttafel "Strooien"; core/strooi.js). Every hand pours its own stream where it is;
 // each new touch pours the next colour, and a long pour turns slowly to the next, so the sand lies in soft layers. The
-// grains fall, heap up and slide gently off a steep side. Nothing is scored, nothing fails, nothing runs full: past
-// FILL the sand runs out slowly under the ledge. A touch on the heap pours on top of it there.
+// grains fall, heap up and slide gently off a steep side. Nothing is scored, nothing fails, nothing runs full: at the
+// cap a stream onto the high heap runs thinner and the whole sand sinks slowly as one body under the ledge. A touch on
+// the heap pours on top of it there.
 //
 // Reduced motion (or Beweging Stil, so Prikkelarm): no grain falls or flows across the screen; each is laid at once
-// where it would come to rest, so the heap grows quietly under the hand (and sinks by one row at once when it is high).
+// where it would come to rest, so the heap grows quietly under the hand (wider at the cap; a full width sinks a row).
 //
 // The sound is one soft, steady hiss of sand while anything pours (audio.js `pour`, read every frame from `hum`), a
 // little fuller for more hands, never a burst. Layers: `base` (the wall, drawn once per size), `fx` (the sand: three
@@ -63,7 +64,9 @@ export function createStrooien() {
   let sinkOff = 0; // how far (in cells) the sand layer has glided down towards the next whole row
   let shownOff = '';
   let over = 0; // how far (a share of the height) the peak stands over the cap
-  let atCap = false; // the peak at the cap: the streams run thinner
+  let atCap = false; // the peak at the cap: the streams onto it run thinner
+  let thinNow = 0.25; // how thin they run then
+  let wasReduced = false;
   let shifts = 0; // rows the sand has sunk (tests)
   let autoSeq = 0;
   let pourSince = -1; // when the pouring began without a pause (a long pour's hiss eases down)
@@ -330,9 +333,10 @@ export function createStrooien() {
     const T = P.POURS[tone];
     // (a palm pours a little more and a little wider, never a solid block: a stream denser than about three grains a
     // step lands faster than any heap can spread, and stacks into a pillar)
-    // (at the cap a stream runs thinner, a quarter, more so the further the peak stands over it: the heap sinks slowly)
-    const thin = atCap ? (over > 0.02 ? 0.12 : 0.25) : 1;
-    src.carry = (src.carry || 0) + T.rate * (big ? 1.2 : 1) * (faint ? FAINT : 1) * thin;
+    // (at the cap a stream onto the high heap runs thinner; one onto a low part of it pours as ever)
+    const c0 = toCell(x, y);
+    const high = atCap && P.surfaceOf(tray, clamp(Math.round(c0.x), 0, tray.cols - 1)) <= tray.rows * (1 - P.CAP) + 6;
+    src.carry = (src.carry || 0) + T.rate * (big ? 1.2 : 1) * (faint ? FAINT : 1) * (high ? thinNow : 1);
     const n = Math.floor(src.carry);
     if (n < 1) return;
     src.carry -= n;
@@ -345,6 +349,9 @@ export function createStrooien() {
   function step(dt, hands, motion) {
     clock += dt;
     reduced = !!motion.reduced;
+    // reduced motion begins: what was still falling comes down at once (nothing hangs in the air while nothing moves)
+    if (reduced && !wasReduced && tray) P.settleAir(tray);
+    wasReduced = reduced;
     for (let q = autos.length - 1; q >= 0; q--) if (autos[q].until <= clock) autos.splice(q, 1);
     // a long pour turns slowly to the next colour
     for (const h of hands) {
@@ -381,6 +388,9 @@ export function createStrooien() {
     const T = P.POURS[tone];
     // the model's clock: slower at Langzaam and as the session ends (motion.speed follows the fade)
     const rate = 22 + 24 * clamp(Number.isFinite(motion.speed) ? motion.speed : 0.6, 0.1, 1);
+    // at the cap the streams onto the high heap run thinner, smoothly: together never more than the slow glide carries
+    // away (about a row a second of the tray's width), however many hands; thinner again the further the peak is over
+    thinNow = Math.min(0.25, (0.85 * tray.cols) / (Math.max(1, streams) * T.rate * rate)) * clamp(1 - over * 10, 0.4, 1);
     acc = Math.min(MAX_STEPS, acc + dt * rate);
     while (acc >= 1) {
       acc -= 1;
@@ -388,7 +398,7 @@ export function createStrooien() {
       for (const h of hands) pourAt(h, h.x, h.y, h.col, h.big);
       for (const a of autos) pourAt(a, a.x, a.y, a.col, false);
       if (reduced) tray.moving = 0;
-      else P.step(tray, T.flow);
+      else P.step(tray, streams ? T.flow : 0.9); // (no hands: the heap settles quickly, it does not slump for long)
     }
     live = reduced ? [...hands, ...autos] : [];
     // (with reduced motion nothing drains by itself: only a full width sinks, so a high heap alone keeps nothing awake)
@@ -502,6 +512,7 @@ export function createStrooien() {
       shifts,
       atCap,
       rowPx: tray ? H / tray.rows : 0,
+      air: tray ? tray.g.reduce((n, v, i) => n + (v && i < tray.g.length - tray.cols && !tray.g[i + tray.cols] ? 1 : 0), 0) : 0,
     }),
   };
 }

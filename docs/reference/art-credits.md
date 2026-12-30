@@ -27,5 +27,5 @@ The prompt, the same for every animal, followed by the animal:
 | eend | `web/img/dieren/eend.png` | 2026-12-30 00:53 | a mallard duck standing, muted green head, warm grey-brown body | mirrored (it faced left) | `8477253e0bb8c546` |
 | kip | `web/img/dieren/kip.png` | 2026-12-30 00:53 | a hen, warm chestnut-brown feathers, small muted red comb | - | `c0ae1d4a13eb712d` |
 | kat | `web/img/dieren/kat.png` | 2026-12-30 00:56 | a cat sitting upright in side view, grey tabby with soft muted stripes, tail curled round its feet | mirrored (it faced left) | `12b92fd14f061ada` |
-| varken | `web/img/dieren/varken.png` | 2026-12-30 00:52 | a pig, muted dusty pink with a soft warm grey tone | mirrored (it faced left) | `52bd4ba5462b43a2` |
+| varken | `web/img/dieren/varken.png` | 2026-12-30 02:56 | a pig, muted dusty pink with a soft warm grey tone, its mouth closed and straight, neutral, absolutely no smile or upturned mouth corners, the snout seen from the side | mirrored (it faced left); made again on 30 Dec (the first pig smiled: Opus player review, round 4) | `6f18d27a9db31e22` |
 | hond | `web/img/dieren/hond.png` | 2026-12-30 00:55 | a medium-sized farm dog, sitting upright in side view, warm tan and cream coat | mirrored (it faced left) | `f585c884443a3bcf` |

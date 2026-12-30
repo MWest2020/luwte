@@ -19,7 +19,6 @@ export const CELLS = 48000;
 export const CAP = 0.58;
 /** (Reduced motion, `sink`: a full width at the cap sinks a row.) */
 export const FILL = 0.55;
-export const REACH = 14;
 /** How often a grain on a ridge runs two across and one down (so a heap lies at about 35 degrees, not 45). */
 export const SPREAD = 0.4;
 /** s: a long pour turns to the next colour after this long (so one hand held still makes layers too). */
@@ -135,7 +134,7 @@ export function surfaceOf(t, x) {
  * The column nearest to x (within `reach`) whose heap stands lower than row `limit`, or -1. `settled`: by its grains
  * lying still (true), or by its surface (false: its first grain from the top that is not falling).
  */
-export function lowerNear(t, x, limit, reach = REACH, settled = true) {
+export function lowerNear(t, x, limit, reach = t.cols, settled = true) {
   for (let d = 0; d <= reach; d++) {
     for (const c of d ? [x - d, x + d] : [x]) {
       if (c < 0 || c >= t.cols) continue;
@@ -269,7 +268,7 @@ export function step(t, flow = 0.55) {
           const nx = to - d + x;
           let nt = y + 1;
           while (nt < rows && (!g[nt * cols + nx] || t.mv[nt * cols + nx] === MOVED)) nt++;
-          steep = nt - y >= 2;
+          steep = nt - y >= 3; // (the cell it slides to has its surface two cells further down: steeper than 45)
         }
         if (to >= 0 && !steep && rand() >= flow) {
           to = -1;
@@ -341,6 +340,30 @@ export function peak(t) {
   return (t.rows - top) / t.rows;
 }
 
+/**
+ * Every grain in the air comes down at once onto what is under it in its column, lying still (reduced motion begins
+ * while grains are still falling: none may hang in the air while nothing moves).
+ */
+export function settleAir(t) {
+  const { cols, rows, g, tex, mv } = t;
+  for (let x = 0; x < cols; x++) {
+    let floor = rows - 1; // the lowest free cell so far, from the floor up
+    while (floor >= 0 && g[floor * cols + x]) floor--;
+    for (let y = floor - 1; y >= 0; y--) {
+      const i = y * cols + x;
+      if (!g[i]) continue;
+      const j = floor * cols + x;
+      g[j] = g[i];
+      tex[j] = tex[i];
+      g[i] = 0;
+      floor--;
+    }
+    for (let y = rows - 1; y >= 0; y--) if (g[y * cols + x]) mv[y * cols + x] = 0;
+  }
+  markAll(t);
+  t.moving = 0;
+}
+
 /** The highest top of the sand (every grain of the unbroken stacks from the floor), 0 .. 1. */
 export function plainHeight(t) {
   let top = t.rows;
@@ -362,7 +385,7 @@ export function resize(from, cols, rows, seed = 7) {
       if (!v) continue;
       to.g[y * cols + x] = v;
       to.tex[y * cols + x] = from.tex[sy * from.cols + sx];
-      to.mv[y * cols + x] = 0; // lying still
+      to.mv[y * cols + x] = from.mv[sy * from.cols + sx]; // (lying still stays still, falling stays falling)
       to.grains++;
     }
   }
@@ -385,8 +408,8 @@ export function toneOf(c = {}) {
 }
 
 /**
- * The three ways to pour: `rate` grains a hand pours a step (a palm half again), `radius` of the stream in cells (a palm
- * twice), `flow` how readily a grain slides off a heap's side (lower: a slower, softer settling), `colours` how many,
+ * The three ways to pour: `rate` grains a hand pours a step (a palm 1.2 times), `radius` of the stream in cells (a palm
+ * 1.3 times), `flow` how readily a grain slides off a heap's side (lower: a slower, softer settling), `colours` how many,
  * `hiss` the pouring sound's level (relative) and `dark` its low-pass (Hz).
  */
 export const POURS = Object.freeze({
