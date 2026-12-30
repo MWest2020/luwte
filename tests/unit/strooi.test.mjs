@@ -158,12 +158,15 @@ test('strooi: once nothing moves, every grain lies still (the loop may sleep)', 
 
 test('strooi: settleAir brings every grain in the air down onto what is under it, lying still; nothing lost', () => {
   const t = P.createTray(60, 50, 4);
-  for (let k = 0; k < 40; k++) {
-    P.pour(t, 30, 3, 1, 2, 1);
+  for (let k = 0; k < 160; k++) {
+    P.pour(t, 30, 3, 1, 2, 1.3);
     P.step(t);
   }
   const n = t.grains;
   P.settleAir(t);
+  // a heap, not a needle: no column's top more than two rows above both its neighbours
+  const tops = Array.from({ length: t.cols }, (_, x) => t.rows - P.topOf(t, x));
+  for (let x = 1; x < t.cols - 1; x++) assert.ok(tops[x] - Math.max(tops[x - 1], tops[x + 1]) <= 2, `column ${x}: ${tops[x - 1]} ${tops[x]} ${tops[x + 1]}`);
   let count = 0;
   for (let i = 0; i < t.g.length; i++) {
     if (!t.g[i]) continue;

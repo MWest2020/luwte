@@ -345,21 +345,22 @@ export function peak(t) {
  * while grains are still falling: none may hang in the air while nothing moves).
  */
 export function settleAir(t) {
-  const { cols, rows, g, tex, mv } = t;
-  for (let x = 0; x < cols; x++) {
-    let floor = rows - 1; // the lowest free cell so far, from the floor up
-    while (floor >= 0 && g[floor * cols + x]) floor--;
-    for (let y = floor - 1; y >= 0; y--) {
+  const { cols, rows, g, mv } = t;
+  // (each grain in the air, from the lowest up, taken out and laid again as `land` lays one: down its column, then down
+  // the heap's side; so a stream becomes a heap, never a needle)
+  const air = [];
+  for (let y = rows - 2; y >= 0; y--) {
+    for (let x = 0; x < cols; x++) {
       const i = y * cols + x;
-      if (!g[i]) continue;
-      const j = floor * cols + x;
-      g[j] = g[i];
-      tex[j] = tex[i];
-      g[i] = 0;
-      floor--;
+      if (g[i] && !g[i + cols]) {
+        air.push([x, g[i]]);
+        g[i] = 0;
+        t.grains--;
+      }
     }
-    for (let y = rows - 1; y >= 0; y--) if (g[y * cols + x]) mv[y * cols + x] = 0;
   }
+  for (const [x, v] of air) land(t, x, v, 1, 0);
+  for (let i = 0; i < g.length; i++) if (g[i]) mv[i] = 0;
   markAll(t);
   t.moving = 0;
 }
