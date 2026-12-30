@@ -44,6 +44,10 @@ for Android.
 - **The back button never leaves the app** (`MainActivity.java`). Back goes to the WebView's history, where the web
   app keeps its guard entry and decides: it closes the carer screen or the pincode; on the play screen it does nothing,
   or asks the pincode when there is one. Before the first touch there is no entry, and back does nothing.
+- **No links out of the app.** On the web the carer screen's foot links to the about and privacy pages; in the app
+  that foot is hidden (`main.js`, when `Capacitor.isNativePlatform()`): a page opened there, and its link back to the
+  app, would leave a history in which Back leads out of the app before the first touch. The privacy page is the Play
+  listing's privacy URL.
 - **No system bars** (`MainActivity.java`): immersive, hidden again whenever the window gets the focus. A swipe from an
   edge shows the bars for a moment, over the scene; that is the carer's way out (then Home). The Home button and the
   recent-apps gesture are Android's and cannot be taken away by an app. For a player who finds them: Android's own
