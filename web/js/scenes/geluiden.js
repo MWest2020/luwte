@@ -69,6 +69,7 @@ export function createGeluiden() {
   let tone = 'gewoon';
   let grey = false; // Kleuren: Grijs (the rims are drawn firmer, so every animal stands clear)
   const pending = []; // calls that come after their touch (a slide that stayed): main.js `later`
+  let zonesChanged = () => {};
   let set = 'gewoon';
   const bumped = []; // per animal: when a touch came while it was still calling (its light comes back up, nothing more)
   let names = [];
@@ -106,6 +107,8 @@ export function createGeluiden() {
       bumped.push(-Infinity);
     }
     held = new Set();
+    pending.length = 0;
+    zonesChanged = opts.zonesChanged || (() => {});
     for (const layer of [opts.under, opts.over]) layer.replaceChildren();
     sprites = animals.map((a) => makeSprite(a, opts));
     drawBase(opts.base.getContext('2d'), opts.baseScale);
@@ -256,6 +259,7 @@ export function createGeluiden() {
     c.style.transformOrigin = `50% ${((h + pad) / ch) * 100}%`; // it turns up from its feet
     // the switch's ring round the whole animal (its picture as drawn), not round a guess made before it loaded
     zones[a.i] = onScreen({ x: a.foot.x, y: a.foot.y - h / 2, r: Math.max(64, Math.min(Math.hypot(w, h) / 2 + 8, Math.min(a.area.w, a.area.h) * 0.55)) }, W, H);
+    zonesChanged(a.i);
     sp.tf = `translate3d(${sp.x.toFixed(1)}px,${sp.y.toFixed(1)}px,0) rotate(0deg)`;
     c.style.transform = sp.tf;
     loaded++;
@@ -296,7 +300,8 @@ export function createGeluiden() {
     }
     const ar = animals[j].area;
     const m = Math.min(Math.max(40, slide), Math.min(ar.w, ar.h) * 0.3);
-    const into = Math.min(hand.x - ar.x, ar.x + ar.w - hand.x, hand.y - ar.y, ar.y + ar.h - hand.y);
+    // (only the borders with other animals count: along the screen's own edge a hand is never near another animal)
+    const into = Math.min(ar.x > 0 ? hand.x - ar.x : Infinity, ar.x + ar.w < W - 1 ? ar.x + ar.w - hand.x : Infinity, ar.y > 0 ? hand.y - ar.y : Infinity, ar.y + ar.h < H - 1 ? ar.y + ar.h - hand.y : Infinity);
     if (into < m) {
       hand.cand = -1;
       return null;

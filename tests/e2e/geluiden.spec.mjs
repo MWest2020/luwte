@@ -103,6 +103,18 @@ test('geluiden: a larger tremor (2 x 25 px, 8 s) on a border calls at most once 
   expect((await G_(page)).calls).toBeLessThanOrEqual(2);
 });
 
+test('geluiden: a finger sliding along the bottom edge of the screen still calls each animal it comes to', async ({ page }) => {
+  await open(page, { scene: 'geluiden' });
+  await touch(page, 'touchStart', [[20, 792]]);
+  for (let x = 20; x <= 1260; x += 20) {
+    await touch(page, 'touchMove', [[x, 792]]);
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(400);
+  expect((await G_(page)).calls).toBe(3); // the three of the front row
+  await touch(page, 'touchEnd', []);
+});
+
 test('geluiden: a hand that slides into the next animal and stops there calls it (a moment later)', async ({ page }) => {
   await open(page, { scene: 'geluiden' });
   const s = await G_(page);

@@ -207,7 +207,11 @@ function layout(force = false) {
     fx.width = Math.round(r.width * k);
     fx.height = Math.round(r.height * k);
   }
-  scene.resize(r.width, r.height, { busy: c.busy, contrast: c.contrast, base, fx, top, under, over, above, baseScale: ks, fxScale: k, spriteScale: dpr });
+  scene.resize(r.width, r.height, {
+    busy: c.busy, contrast: c.contrast, base, fx, top, under, over, above, baseScale: ks, fxScale: k, spriteScale: dpr,
+    // (a scene whose zone is known only later, Geluiden's picture once loaded: the ring goes round it at once)
+    zonesChanged: (i) => scan && scan.i === i && placeScan(true),
+  });
   scan = null;
   newScan();
   scene.draw(fx.getContext('2d'), motion());
@@ -1186,7 +1190,8 @@ function frame(t) {
   const hum = !over_ && scene.hum ? scene.hum() : null;
   audio.pour(hum ? hum.n : 0, hum ? hum.tone : 'gewoon', !!hum?.ease);
   // a scene's answer that comes later than its touch (Geluiden: a hand that stayed long enough on the next animal)
-  if (scene.later && !over_) for (const ev of scene.later()) sound(ev);
+  // (always taken, so none waits through the end to sound all at once when the carer adds time)
+  if (scene.later) for (const ev of scene.later()) if (!over_) sound(ev);
   if (scan && scan.auto && !scan.held && !turning && !ended() && scanTick(scan, Math.min(1, real))) {
     placeScan();
     say();

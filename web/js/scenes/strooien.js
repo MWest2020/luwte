@@ -59,6 +59,7 @@ export function createStrooien() {
   let streams = 0; // hands and switch pours pouring now
   let live = []; // reduced motion: the hands pouring now (their trickle lines)
   let sankAt = -Infinity;
+  let autoSeq = 0;
   let pourSince = -1; // when the pouring began without a pause (a long pour's hiss eases down)
 
   const toCell = (x, y) => ({ x: (x / W) * tray.cols, y: (y / H) * tray.rows });
@@ -302,7 +303,7 @@ export function createStrooien() {
   function act(i) {
     const z = zones[i % zones.length];
     if (!z) return null;
-    autos.push({ x: z.x, y: z.y, until: clock + AUTO, col: nextColour() });
+    autos.push({ id: `a${++autoSeq}`, x: z.x, y: z.y, until: clock + AUTO, col: nextColour() });
     while (autos.length > zones.length) autos.shift();
     pours++;
     return null;
@@ -357,8 +358,9 @@ export function createStrooien() {
         tray.moving = 0;
       } else P.step(tray, T.flow);
     }
-    live = reduced ? hands : [];
-    return tray.moving > 0 || streams > 0 || P.height(tray) > P.FILL;
+    live = reduced ? [...hands, ...autos] : [];
+    // (with reduced motion nothing drains by itself: only a full width sinks, so a high heap alone keeps nothing awake)
+    return tray.moving > 0 || streams > 0 || (reduced ? !!tray.full : P.height(tray) > P.FILL);
   }
 
   /**

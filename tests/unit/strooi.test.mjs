@@ -74,6 +74,26 @@ test('strooi: it never runs full: pouring on and on at one place, the heap stays
   assert.ok(t.drained > 0 && t.grains < poured);
 });
 
+test('strooi: a settled heap stays settled however long the tray runs (no counter that wraps), also after a resize', () => {
+  const t = P.createTray(80, 50, 4);
+  for (let k = 0; k < 200; k++) {
+    P.pour(t, 40, 5, 1, 2, 1);
+    P.step(t);
+  }
+  run(t, 300);
+  const h = P.height(t);
+  assert.ok(h > 0.1);
+  for (let k = 0; k < 600; k++) {
+    P.step(t);
+    assert.equal(P.height(t), h, `step ${k}`);
+  }
+  for (let i = 0; i < t.g.length; i++) if (t.g[i]) assert.ok(P.still(t, i));
+  const u = P.resize(t, 70, 60);
+  const hu = P.height(u);
+  for (let k = 0; k < 400; k++) P.step(u);
+  assert.ok(Math.abs(P.height(u) - hu) < 0.05, `${hu} -> ${P.height(u)}`);
+});
+
 test('strooi: heavy pouring (five palms at Prikkelrijk\'s rate, on a phone\'s tray) never fills it: the heap stays under the cap', () => {
   const t = P.createTray(78, 168, 3);
   for (let k = 0; k < 9000; k++) {
@@ -136,7 +156,9 @@ test('strooi: only the cells that changed are drawn again (a rectangle round the
 });
 
 test('strooi: the presets: Prikkelarm soft (three tones, a narrow stream), Gewoon, Prikkelrijk (seven colours, fuller)', () => {
-  assert.equal(P.toneOf({ motion: 'stil', busy: 'meer' }), 'zacht');
+  assert.equal(P.toneOf({ motion: 'stil', palette: 'grijs', busy: 'weinig' }), 'zacht');
+  assert.equal(P.toneOf({ motion: 'stil', palette: 'kleur' }), 'gewoon', 'Alles stil keeps the colours');
+  assert.equal(P.toneOf({ motion: 'stil', palette: 'grijs', busy: 'meer' }), 'rijk');
   assert.equal(P.toneOf({ motion: 'langzaam', busy: 'meer' }), 'rijk');
   assert.equal(P.toneOf({}), 'gewoon');
   const { zacht, gewoon, rijk } = P.POURS;

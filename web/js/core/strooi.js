@@ -53,7 +53,7 @@ export function createTray(cols, rows, seed = 7) {
     rows,
     g: new Uint8Array(cols * rows),
     tex: new Uint8Array(cols * rows),
-    mv: new Uint8Array(cols * rows), // the step (its low 8 bits) a grain last moved or was poured
+    mv: new Uint8Array(cols * rows), // per grain: steps until it counts as lying still (0: still; MOVED: it just moved)
     rand: rng(seed),
     grains: 0,
     moving: 0,
@@ -94,12 +94,14 @@ export function takeDirty(t) {
 function put(t, i, v, rest = false) {
   t.g[i] = v;
   t.tex[i] = (t.rand() * 256) | 0;
-  t.mv[i] = (t.frame - (rest ? 8 : 0)) & 255; // (laid at rest: lies still at once)
+  t.mv[i] = rest ? 0 : MOVED; // (laid at rest: lies still at once)
   t.grains++;
 }
 
 /** Whether the grain in cell i lies still (has not moved for a few steps): part of a heap, not falling. */
-export const still = (t, i) => ((t.frame - t.mv[i]) & 255) > 3;
+export const still = (t, i) => t.mv[i] === 0;
+/** A grain that moves is not part of the heap until it has lain still MOVED - 1 steps (and it falls faster next step). */
+const MOVED = 5;
 
 /**
  * The row of the heap's top in column x (the highest grain of the unbroken stack from the floor up), or rows when the
@@ -245,7 +247,7 @@ export function step(t, flow = 0.55, fill = FILL) {
       if (!g[d]) {
         // a grain that fell last step too has gathered speed: two cells, if both are free (a stream thins as it falls)
         to = d;
-        if (y + 2 < rows && !g[d + cols] && ((t.frame - 1 - t.mv[i]) & 255) === 0) to = d + cols;
+        if (y + 2 < rows && !g[d + cols] && t.mv[i] === MOVED) to = d + cols;
       } else {
         const s = rand() < 0.5 ? -1 : 1;
         if (x + s >= 0 && x + s < cols && !g[d + s] && !g[i + s]) to = d + s;
@@ -277,18 +279,18 @@ export function step(t, flow = 0.55, fill = FILL) {
           const j = ty * cols + c;
           g[j] = v;
           tex[j] = tex[i];
-          t.mv[j] = t.frame & 255;
+          t.mv[j] = MOVED;
           mark(t, ty, c);
           moved++;
           continue;
         }
-        // a grain that has just come to rest is drawn as part of the heap from now on: draw it again
-        if (((t.frame - t.mv[i]) & 255) === 4) mark(t, y, x);
+        // one step more at rest; once it lies still it is drawn as part of the heap: draw it again
+        if (t.mv[i] > 0 && --t.mv[i] === 0) mark(t, y, x);
         continue;
       }
       g[to] = v;
       tex[to] = tex[i];
-      t.mv[to] = t.frame & 255;
+      t.mv[to] = MOVED;
       g[i] = 0;
       moved++;
       if (y < t.lo) t.lo = y;
@@ -299,6 +301,8 @@ export function step(t, flow = 0.55, fill = FILL) {
       if (Math.max(x, tx) + 1 > t.xh) t.xh = Math.max(x, tx) + 1;
     }
   }
+  // the floor row (the loop above starts above it): its grains count down to lying still too
+  for (let i = (rows - 1) * cols; i < rows * cols; i++) if (g[i] && t.mv[i] > 0 && --t.mv[i] === 0) mark(t, rows - 1, i - (rows - 1) * cols);
   t.moving = moved + waiting;
   return moved;
 }
@@ -359,7 +363,7 @@ export function resize(from, cols, rows, seed = 7) {
       if (!v) continue;
       to.g[y * cols + x] = v;
       to.tex[y * cols + x] = from.tex[sy * from.cols + sx];
-      to.mv[y * cols + x] = 248; // lying still
+      to.mv[y * cols + x] = 0; // lying still
       to.grains++;
     }
   }
@@ -370,13 +374,14 @@ export function resize(from, cols, rows, seed = 7) {
 // ---------- the presets ----------
 
 /**
- * How Strooien pours and shows, from the profile's settings (the presets set these): 'zacht' when Beweging is Stil
- * (Prikkelarm: three quiet sand tones, a thin stream, a soft dark sound), 'rijk' at Drukte Meer (Prikkelrijk: seven
- * colours, a fuller stream), else 'gewoon'.
+ * How Strooien pours and shows, from the profile's settings (the presets set these): 'rijk' at Drukte Meer (Prikkelrijk:
+ * seven colours, a fuller stream), 'zacht' when the scene is grey and still (Prikkelarm: three quiet sand tones, a soft
+ * dark sound), else 'gewoon'. (Alles stil stops motion and sound but keeps the colours: it keeps Gewoon's five.) Whether
+ * grains fall is reduced motion's (the scene's `step`), not the tone's.
  */
 export function toneOf(c = {}) {
-  if (c.motion === 'stil') return 'zacht';
   if (c.busy === 'meer') return 'rijk';
+  if (c.motion === 'stil' && c.palette === 'grijs') return 'zacht';
   return 'gewoon';
 }
 
