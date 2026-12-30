@@ -202,7 +202,7 @@ production tracks are a new decision (a store release: ask Mark first).
 |---|---|
 | Package | `work.westerweel.luwte`: **permanent from the first upload** (Play never lets a package name be reused or changed). No user sees it, so a different app name later is no problem: the name in Play, on the launcher and in the app can change with every update (`node tools/brand.mjs --name …`, docs/how-to/preview.md) |
 | App name in Play | `Leelight` (`brand.json`; Mark, 30 Dec 2026) |
-| AAB | `luwte-<version>.aab`, signed with the upload key (`tools/build-apk.sh`); for Mark on the GitHub pre-release `v<version>-test1` |
+| AAB | `luwte-<version>.aab`, signed with the upload key (`tools/build-apk.sh`); for Mark on the GitHub pre-release `v<version>-test1` (now v0.7.0-test1, the first with the name Leelight) |
 | Play App Signing | Google keeps the app signing key; ours is the upload key (SHA-256 below, step 12) |
 | Privacy policy URL | https://luwte-dwc.pages.dev/privacy |
 | Website | https://luwte-dwc.pages.dev/over |
