@@ -8,7 +8,7 @@ address of the Pages project, a branch's and a deployment's, keeps asking search
 |---|---|
 | Production | https://luwte-dwc.pages.dev (`brand.json` "origin"): indexable; `robots.txt` allows all and names `sitemap.xml` |
 | Pages for people | `/over` (Dutch), `/about` (English), `/privacy` (both): linked from the carer screen's foot |
-| Previews | `<branch>.luwte-dwc.pages.dev` and `<hash>.luwte-dwc.pages.dev`: `X-Robots-Tag: noindex, nofollow` (a host rule in `web/_headers`, and Pages adds it to previews by itself) |
+| Previews | `<branch>.luwte-dwc.pages.dev` and `<hash>.luwte-dwc.pages.dev`: `X-Robots-Tag: noindex, nofollow` (the host rule `https://:sub.luwte-dwc.pages.dev/*` in `web/_headers`; checked with curl on a branch and a deployment address, 30 Dec 2026) |
 | Pages project | `luwte` (direct upload, production branch `main`), created 24 Dec 2026 |
 | Access app | "luwte preview (private)", id `1d6079e5-ae0b-4f66-898b-7750c0afaacf`; not in front of any address since 28 Dec 2026 |
 | Headers | `web/_headers`: a strict CSP (`connect-src 'self'`, nothing from another origin), no referrer, no framing |
