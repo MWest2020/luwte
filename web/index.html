@@ -104,7 +104,6 @@
     <span class="gap"></span>
     <div class="acts">
     <button type="button" id="choose-now" class="big kies"><svg class="tiles4" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1.4" y="5" width="4.4" height="6" rx="1.2"/><rect x="7" y="5" width="4.4" height="6" rx="1.2"/><rect x="12.6" y="5" width="4.4" height="6" rx="1.2"/><rect x="18.2" y="5" width="4.4" height="6" rx="1.2"/><rect x="4.2" y="13" width="4.4" height="6" rx="1.2"/><rect x="9.8" y="13" width="4.4" height="6" rx="1.2"/><rect x="15.4" y="13" width="4.4" height="6" rx="1.2"/></svg><span data-t="c.choose">Andere scène kiezen<small data-t="c.choose.sub">met de plaatjes</small></span></button>
-    <button type="button" id="start-over" class="big over" aria-describedby="over-sub"><svg class="redo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.2 13.4a7 7 0 1 0 1.9-6.3"/><path d="M5.6 3.6v4.6h4.6"/></svg><span data-t="c.over">Opnieuw beginnen<small id="over-sub" data-t="c.over.sub">zoals bij het openen</small></span></button>
     <button type="button" id="all-still" class="big stil" aria-pressed="false"><span class="bars" aria-hidden="true"></span><span data-t="c.still">Alles stil<small data-t="c.still.sub">zet geluid en beweging uit</small></span></button>
     <button type="button" id="resume" class="big verder"><span data-t="c.resume">Verder spelen</span><svg class="chev" viewBox="0 0 12 20" aria-hidden="true" focusable="false"><path d="M2 2l8 8-8 8"/></svg></button>
     </div>
@@ -125,6 +124,11 @@
   </div>
 
   <div class="grid">
+    <section class="card restart" aria-labelledby="h-restart">
+      <h2 id="h-restart" class="sr" data-t="c.over">Opnieuw beginnen</h2>
+      <button type="button" id="start-over" class="big over" aria-describedby="over-note"><svg class="redo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.2 13.4a7 7 0 1 0 1.9-6.3"/><path d="M5.6 3.6v4.6h4.6"/></svg><span data-t="c.over">Opnieuw beginnen</span></button>
+      <p class="note" id="over-note"><b id="over-sub" data-t="c.over.sub">zoals bij het openen</b><span data-t="c.over.note">Stopt wat nu speelt. De instellingen blijven zoals ze zijn.</span></p>
+    </section>
     <section class="card seq-run" id="seq-run" hidden aria-labelledby="h-run">
       <h2 id="h-run" data-t="r.running">Reeks loopt</h2>
       <p class="seq-status" id="seq-status" aria-live="polite"></p>
@@ -148,7 +152,7 @@
       <button type="button" class="pill" id="wiz-open" data-t="q.wizard">Instellen in 3 stappen</button>
       <div class="preset-reset">
         <button type="button" class="out" id="preset-reset" aria-describedby="preset-reset-note">Instellingen terug naar Gewoon</button>
-        <p class="note" id="preset-reset-note">Geluid, licht, kleur en beweging zoals bij Gewoon, en elke scène weer gelijk. Contrast, aanraken, bediening en reeks blijven.</p>
+        <p class="note" id="preset-reset-note">Geluid, licht, kleur en beweging weer zoals bij Gewoon, ook in elke scène. Contrast, aanraken, bediening en reeks blijven.</p>
         <p class="note done" id="preset-reset-done" role="status"></p>
       </div>
     </section>

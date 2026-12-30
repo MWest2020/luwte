@@ -70,6 +70,7 @@ export const T = {
   'c.over.kiezen': ['terug naar de plaatjes', 'back to the pictures'],
   'c.over.scene': ['{s} weer leeg en rustig', '{s} empty and calm again'],
   'c.over.say': ['Opnieuw begonnen', 'Started over'],
+  'c.over.note': ['Stopt wat nu speelt. De instellingen blijven zoals ze zijn.', 'Stops what plays now. The settings stay as they are.'],
   // the three-step setup
   'w.title': ['Instellen in 3 stappen', 'Set up in 3 steps'],
   'w.steps': ['Stappen', 'Steps'],
@@ -91,7 +92,8 @@ export const T = {
   'q.gewoon': ['Gewoon', 'Standard'],
   // Instellingen terug (0.7): the profile's stimuli back to its preset, behind a second tap
   'q.reset': ['Instellingen terug naar {p}', 'Settings back to {p}'],
-  'q.reset.note': ['Geluid, licht, kleur en beweging zoals bij {p}, en elke scène weer gelijk. Contrast, aanraken, bediening en reeks blijven.', 'Sound, light, colour and motion as in {p}, and every scene the same again. Contrast, touch, switches and the sequence stay.'],
+  'q.reset.note': ['Geluid, licht, kleur en beweging weer zoals bij {p}, ook in elke scène. Contrast, aanraken, bediening en reeks blijven.', 'Sound, light, colour and motion as in {p} again, also in every scene. Contrast, touch, switches and the sequence stay.'],
+  'q.reset.sure': ['Zeker? Tik nog eens: terug naar {p}', 'Sure? Tap again: back to {p}'],
   'q.reset.done': ['Terug naar {p}.', 'Back to {p}.'],
   'q.gewoon.sub': ['zoals Leelight begint', 'as Leelight starts'],
   'q.rijk': ['Prikkelrijk', 'Rich in stimuli'],

@@ -52,6 +52,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
   let wizard = 0; // 0: the whole screen; 1 to 3: the three-step setup's step
   let sureUntil = 0; // "Opnieuw vanaf stap 1" asks a second tap until then
   let resetSure = 0; // "Instellingen terug naar …" asks a second tap until then
+  let resetFrom = 0; // when it asked
 
   const sceneNow = () => playing();
   const here = () => S.effective(get(), sceneNow());
@@ -179,15 +180,19 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
   // Instellingen terug naar <preset>: a second tap within four seconds confirms it (it changes this profile's settings)
   $('#preset-reset').addEventListener('click', () => {
     const btn = $('#preset-reset');
-    if (performance.now() > resetSure) {
-      resetSure = performance.now() + 4000;
-      btn.textContent = t('r.sure');
+    const at = performance.now();
+    const name = t(`q.${S.presetTarget(get())}`);
+    if (at > resetSure) {
+      resetSure = at + 4000;
+      resetFrom = at;
+      btn.textContent = t('q.reset.sure', { p: name });
+      $('#preset-reset-done').textContent = t('q.reset.sure', { p: name }); // (a screen reader hears the question)
       btn.classList.add('sure');
       setTimeout(() => performance.now() > resetSure && render(), 4100);
       return;
     }
+    if (at - resetFrom < 500) return; // a bounce or a double tap is not a second, deliberate tap
     resetSure = 0;
-    const name = t(`q.${S.presetTarget(get())}`);
     set(S.resetToPreset(get()), 'setting');
     beforeStill = null;
     render();
@@ -204,6 +209,8 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     if (!b) return;
     set(S.useProfile(get(), b.dataset.profile), 'profile');
     beforeStill = null;
+    resetSure = 0; // a second tap never resets another profile than the one it asked for
+    $('#preset-reset-done').textContent = '';
     render();
   });
   // arrow keys move between the profiles (a radio group)
@@ -644,6 +651,7 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     if (performance.now() > resetSure) {
       $('#preset-reset').textContent = t('q.reset', { p: back });
       $('#preset-reset').classList.remove('sure');
+      if ($('#preset-reset-done').textContent.startsWith(t('q.reset.sure', { p: '' }).split(':')[0])) $('#preset-reset-done').textContent = '';
     }
     setText('#preset-reset-note', t('q.reset.note', { p: back }));
     setText('#over-sub', b.seq.on ? t('c.over.seq') : S.opensChooser(st) ? t('c.over.kiezen') : t('c.over.scene', { s: sceneName(b.scene) }));

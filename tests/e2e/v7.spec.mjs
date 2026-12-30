@@ -29,7 +29,10 @@ test('name: Leelight in the title, the wordmarks, the manifest and the link prev
 
 test('reset: Opnieuw beginnen is only on the carer screen; one tap: the scene empty and calm again, a new session, settings kept', async ({ page }) => {
   await open(page, { scene: 'strooien', session: 10 });
-  await expect(page.locator('#start-over')).toBeHidden(); // the play screen has no buttons
+  // the play screen has no buttons: Opnieuw beginnen lies inside the carer screen only
+  expect(await page.locator('#play button:visible, #play [role=button]:visible').count()).toBe(0); // (the chooser's tiles are hidden)
+  expect(await page.locator('#carer #start-over').count()).toBe(1);
+  await expect(page.locator('#start-over')).toBeHidden();
   await touch(page, 'touchStart', [[640, 200]]);
   await page.waitForTimeout(1200);
   await touch(page, 'touchEnd', []);
@@ -118,8 +121,11 @@ test('reset: Instellingen terug naar <preset> asks a second tap, then the stimul
   const btn = page.locator('#preset-reset');
   await expect(btn).toHaveText('Instellingen terug naar Prikkelarm');
   await btn.click();
-  await expect(btn).toHaveText('Zeker? Tik nog eens');
+  await expect(btn).toHaveText('Zeker? Tik nog eens: terug naar Prikkelarm');
+  await expect(page.locator('#preset-reset-done')).toHaveText('Zeker? Tik nog eens: terug naar Prikkelarm');
+  await btn.click(); // at once (a bounce): not a second tap
   expect((await state(page)).settings.volume).toBe(0.9); // nothing changed yet
+  await page.waitForTimeout(600);
   await btn.click();
   const s = (await state(page)).settings;
   expect(s).toMatchObject({ sound: true, volume: 0.2, brightness: 0.7, palette: 'grijs', motion: 'stil', busy: 'weinig', contrast: 'hoog', access: 'toetsenbord' });
@@ -128,7 +134,7 @@ test('reset: Instellingen terug naar <preset> asks a second tap, then the stimul
   expect((await state(page)).carer).toBe(true); // it stays on the carer screen
   // the second tap is needed again after four seconds
   await btn.click();
-  await expect(btn).toHaveText('Zeker? Tik nog eens');
+  await expect(btn).toHaveText('Zeker? Tik nog eens: terug naar Prikkelarm');
   await page.waitForTimeout(4300);
   await expect(btn).toHaveText('Instellingen terug naar Prikkelarm');
 });
@@ -141,17 +147,22 @@ test('reset: in English; the carer screen with the new buttons passes axe; on a 
   await expect(page.locator('#preset-reset')).toHaveText('Settings back to Standard');
   const res = await new AxeBuilder({ page }).include('#carer').analyze();
   expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
+  // a tablet: the bar is one row as in 0.6 (Verder spelen stays top right), Opnieuw beginnen first under it
+  const bar = await page.locator('#carer .bar').boundingBox();
+  expect(bar.height).toBeLessThan(110);
+  const resume = await page.locator('#resume').boundingBox();
+  expect(resume.x + resume.width).toBeGreaterThan(1180);
+  let over = await page.locator('#start-over').boundingBox();
+  expect(over.y).toBeGreaterThan(bar.y + bar.height);
+  expect(over.y + over.height).toBeLessThan(800);
+  expect(over.height).toBeGreaterThanOrEqual(64);
+  // a phone: big, whole, inside the screen
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
-  const over = await page.locator('#start-over').boundingBox();
-  const kies = await page.locator('#choose-now').boundingBox();
-  const still = await page.locator('#all-still').boundingBox();
+  over = await page.locator('#start-over').boundingBox();
   expect(over.height).toBeGreaterThanOrEqual(56);
-  expect(over.width).toBeGreaterThanOrEqual(140);
-  for (const o of [kies, still]) {
-    const apart = over.x + over.width <= o.x + 1 || o.x + o.width <= over.x + 1 || over.y + over.height <= o.y + 1 || o.y + o.height <= over.y + 1;
-    expect(apart).toBe(true);
-  }
+  expect(over.width).toBeGreaterThanOrEqual(300);
+  expect(over.x).toBeGreaterThanOrEqual(0);
   expect(over.x + over.width).toBeLessThanOrEqual(390);
 });
 

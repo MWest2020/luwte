@@ -90,18 +90,35 @@ test('reset: a preset is remembered per profile; a damaged one is dropped; a pro
   assert.equal(S.presetTarget(st), 'gewoon');
 });
 
+test('reset: a profile saved before 0.7 (no preset remembered) goes back to the preset it lies nearest to, never up', () => {
+  const old = (p) => S.cleanState({ device: { profile: 'maan' }, profiles: { maan: p } });
+  // Prikkelarm, then one tweak: still Prikkelarm (not Gewoon: that would raise the stimuli)
+  assert.equal(S.presetTarget(old({ ...S.PRESETS.arm, volume: 0.3 })), 'arm');
+  assert.equal(S.presetTarget(old({ ...S.PRESETS.rijk, brightness: 0.9 })), 'rijk');
+  assert.equal(S.presetTarget(old({})), 'gewoon');
+  // half way between two: the calmer one
+  assert.equal(S.nearestPreset({ ...S.PRESETS.gewoon, palette: 'grijs', motion: 'stil', volume: 0.2 }), 'arm');
+  assert.equal(S.nearestPreset({ sound: true, volume: 0.2, brightness: 1, palette: 'kleur', motion: 'normaal', busy: 'weinig' }), 'arm', 'three each: the calmest');
+});
+
 test('reset: settings back to the preset: stimuli as the preset, every scene the same again; what is about the person stays', () => {
   let st = S.applyPreset(fresh(), 'arm');
   st = S.update(st, { contrast: 'hoog', access: 'schakelaar', scanSeconds: 3, session: 30, start: 'kiezen', ignoreBig: true });
   st = S.setTouchLevel(st, 3);
   st = S.setSeq(st, { on: true, strip: true, steps: [{ scene: 'water', min: 5 }, { scene: 'strooien', min: 10 }] });
   st = S.update(st, { volume: 1, brightness: 1, palette: 'rijk', busy: 'meer' });
-  st = S.update(st, { volume: 0.9, motion: 'normaal', access: 'twee' }, 'strooien'); // a scene's own values
+  // a scene's own values: stimuli, and what is about the person (a switch user plays Klank by switch, in high contrast)
+  st = S.update(st, { volume: 0.9, motion: 'normaal' }, 'strooien');
+  st = S.update(st, { access: 'twee', contrast: 'normaal', scanSeconds: 4, fade: 120 }, 'klank');
   st = S.allStill(st); // and Alles stil on top
   const before = prof(st);
-  const after = prof(S.resetToPreset(st));
+  const reset = S.resetToPreset(st);
+  const after = prof(reset);
   for (const [k, v] of Object.entries(S.PRESETS.arm)) assert.deepEqual(after[k], v, k);
-  assert.deepEqual(after.own, {}, 'every scene follows the profile again');
+  for (const sc of S.SCENES) for (const [k, v] of Object.entries(S.PRESETS.arm)) assert.deepEqual(S.effective(reset, sc)[k], v, `${sc} ${k}`);
+  assert.deepEqual(after.own.strooien, undefined, 'a scene\'s own stimuli go');
+  assert.deepEqual(after.own.klank, { access: 'twee', contrast: 'normaal', scanSeconds: 4, fade: 120 }, 'a scene\'s own way of playing stays');
+  assert.equal(S.effective(reset, 'klank').access, 'twee');
   for (const k of ['contrast', 'access', 'scanSeconds', 'session', 'start', 'ignoreBig', 'tapMin', 'repeatGap', 'slide', 'seq', 'key1', 'key2', 'scene']) {
     assert.deepEqual(after[k], before[k], `${k} stays`);
   }
@@ -232,4 +249,13 @@ test('mix: it costs little: a whole tray of pouring on a tablet grid stays well 
   const per = (performance.now() - t0) / 300;
   assert.ok(t.mixed > 0);
   assert.ok(per < 8, `${per.toFixed(2)} ms a step`);
+  // the same without blending: the blend adds little (a generous bound: the host is shared)
+  const u = P.createTray(cols, rows, 11);
+  const t1 = performance.now();
+  for (let k = 0; k < 300; k++) {
+    for (let h = 0; h < 5; h++) P.pour(u, 20 + h * 40, 10, g + 1 + ((k >> 4) + h) % 7, 3, 1.5);
+    P.step(u, 0.6);
+  }
+  const plain = (performance.now() - t1) / 300;
+  assert.ok(per < plain * 1.6 + 0.5, `with blending ${per.toFixed(2)} ms, without ${plain.toFixed(2)} ms`);
 });

@@ -399,20 +399,31 @@ export function applyPreset(state, name) {
  */
 export function presetTarget(state) {
   const p = state.profiles[state.device.profile];
-  return p.preset || presetOf(state) || 'gewoon';
+  return p.preset || presetOf(state) || nearestPreset(p);
+}
+
+/**
+ * The preset a profile lies nearest to (a profile from before 0.7 does not know which one the carer chose): the one
+ * with the most of its stimuli values; a tie goes to the calmer one (Prikkelarm, then Gewoon), never up.
+ */
+export function nearestPreset(p) {
+  let best = 'gewoon';
+  let most = -1;
+  for (const name of ['arm', 'gewoon', 'rijk']) {
+    const n = PRESET_KEYS.filter((k) => p[k] === PRESETS[name][k]).length;
+    if (n > most) (most = n), (best = name);
+  }
+  return best;
 }
 
 /**
  * "Instellingen terug naar <preset>" (behind a second tap): the profile's stimuli back to its preset (presetTarget),
- * and every scene follows the profile again (each scene's own values go, for every setting). What is about the person
- * and not about stimuli stays: contrast (sight), the way they play (touch, switches, keys), the sequence, the start,
- * the session's length, the language, the pincode.
+ * in every scene (a scene's own values for those settings go, as with the preset's own button). What is about the
+ * person and not about stimuli stays, also where a scene has its own: contrast (sight), the way they play (touch,
+ * switches, keys, the scan's pace), the sequence, the start, the session's length and fade, the language, the pincode.
  */
 export function resetToPreset(state) {
-  const id = state.device.profile;
-  const name = presetTarget(state);
-  const p = state.profiles[id];
-  return applyPreset({ ...state, profiles: { ...state.profiles, [id]: { ...p, own: {} } } }, name);
+  return applyPreset(state, presetTarget(state));
 }
 
 /** Which preset the active profile is at now (every scene, no scene's own value for a preset's settings), or ''. */

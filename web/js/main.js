@@ -1169,6 +1169,7 @@ function startOver() {
   syncHeld();
   paintStrip(true);
   if (S.opensChooser(state)) showChooser(state.device.started ? 'speler' : 'eerst');
+  else if (cur().access !== 'geen') wakeLock(); // (as a picked scene: a switch player may not touch for a while)
   $('#say').textContent = t('c.over.say');
   overs++;
   schedule();
