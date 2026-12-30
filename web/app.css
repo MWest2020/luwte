@@ -265,9 +265,19 @@ body.still #kiezen, body.still .k-pic { transition: none; }
 .stil .bars { flex: none; width: 14px; height: 22px; border-left: 4.5px solid currentColor; border-right: 4.5px solid currentColor; border-radius: 2px; }
 .stil[aria-pressed="true"] { background: var(--clay); color: #FBF3EE; }
 .verder { background: var(--moss); color: var(--cream); padding-right: 22px; }
+/* Opnieuw beginnen (0.7): the carer's way back to the start, one tap; a ring like Andere scène kiezen, a turning arrow */
+.over { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2.5px var(--sel); padding: 0 22px; }
+.over small { color: var(--sub); }
+.redo { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--sel); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Instellingen terug naar <preset>: under the presets, a second tap confirms */
+.preset-reset { display: grid; gap: 6px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); flex-basis: 100%; }
+.preset-reset .out { justify-self: start; padding: 0 18px; }
+#carer[data-wizard] .preset-reset { display: none; }
+.preset-reset .out.sure { background: var(--clay); color: #FBF3EE; box-shadow: none; }
+.preset-reset .done:empty { display: none; }
 /* narrower bars: the two buttons' small lines go, the words stay */
 @media (max-width: 1420px) {
-  .kies small, .stil small { display: none; }
+  .kies small, .stil small, .over small { display: none; }
   .big { padding: 0 18px; gap: 12px; }
   .bar { gap: 14px 16px; }
   .profiles { padding-left: 14px; }
@@ -538,7 +548,7 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
   .wiz-nav { flex-wrap: nowrap; gap: 6px; }
   .wiz-nav .out { padding: 0 10px; font-size: 14.5px; }
   .wiz-nav .big { padding: 0 12px; font-size: 17px; gap: 6px; }
-  .bar:has(#choose-now[hidden]) { top: -144px; } /* with a sequence there is no third row (Andere scène kiezen) */
+  .bar:has(#choose-now[hidden]) { top: -212px; } /* with a sequence there is no Andere scène kiezen row */
   .acts { display: contents; }
   .seq-run .out.wide { width: 100%; }
 }
@@ -559,9 +569,9 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
 @media (max-width: 720px) {
   .sheet h1 { font-size: 24px; }
   /* the bar stays, but only its last row: scrolled, the title and the profiles slide away under the top edge and the two
-     big buttons remain (rows of fixed height, so the offset is known: 14 + 50 + 12 + 64 + 12 + 56 + 12, less 8 of air;
-     Andere scène kiezen is the third row and slides away too) */
-  .bar { top: -212px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 12px 10px; }
+     big buttons remain (rows of fixed height, so the offset is known: 14 + 50 + 12 + 64 + 12 + 56 + 12 + 56 + 12, less 8
+     of air; Andere scène kiezen and Opnieuw beginnen are the third and fourth rows and slide away too) */
+  .bar { top: -280px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 12px 10px; }
   .who, .profiles { grid-column: 1 / -1; }
   .who { height: 50px; align-content: center; }
   .profiles { gap: 6px; padding: 0 8px 0 16px; font-size: 14.5px; min-height: 0; height: 64px; }
@@ -571,7 +581,8 @@ body.hc #strip .tm { background: rgba(255, 244, 220, 0.3); }
   .big { font-size: 18px; padding: 0 16px; justify-content: center; }
   .stil { margin: 0; }
   .stil small { display: none; }
-  .kies { grid-column: 1 / -1; margin: 0; justify-content: center; }
+  .kies, .over { grid-column: 1 / -1; margin: 0; justify-content: center; }
+  .kies small, .over small { display: none; }
   .back-hint { top: 24px; right: 64px; left: 14px; max-width: none; font-size: 16px; padding: 10px 14px; }
   .scope .seg { min-width: 0; width: 100%; }
   .scope fieldset { width: 100%; }

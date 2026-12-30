@@ -65,6 +65,7 @@ export const DEFAULTS = Object.freeze({
   slide: 40,
   ignoreBig: false,
   seq: { on: false, strip: true, steps: [] },
+  preset: '', // the preset the carer chose last for this profile ('' never: the profile began at Gewoon)
 });
 
 // ---------- touch sensitivity (v4) ----------
@@ -184,6 +185,7 @@ function cleanFields(p = {}) {
     slide: pick(Number(p.slide), SLIDES, d.slide),
     ignoreBig: p.ignoreBig === true,
     seq: cleanSeq(p.seq),
+    preset: typeof p.preset === 'string' && Object.hasOwn(PRESETS, p.preset) ? p.preset : '',
   };
 }
 
@@ -388,7 +390,29 @@ export function applyPreset(state, name) {
   const p = state.profiles[id];
   const own = {};
   for (const [sc, o] of Object.entries(p.own || {})) own[sc] = Object.fromEntries(Object.entries(o).filter(([k]) => !PRESET_KEYS.includes(k)));
-  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...p, ...pr, own }) } };
+  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...p, ...pr, own, preset: name }) } };
+}
+
+/**
+ * The preset "Instellingen terug" goes back to: the one the carer chose last for this profile, else the one it is at
+ * now, else Gewoon (where every profile begins).
+ */
+export function presetTarget(state) {
+  const p = state.profiles[state.device.profile];
+  return p.preset || presetOf(state) || 'gewoon';
+}
+
+/**
+ * "Instellingen terug naar <preset>" (behind a second tap): the profile's stimuli back to its preset (presetTarget),
+ * and every scene follows the profile again (each scene's own values go, for every setting). What is about the person
+ * and not about stimuli stays: contrast (sight), the way they play (touch, switches, keys), the sequence, the start,
+ * the session's length, the language, the pincode.
+ */
+export function resetToPreset(state) {
+  const id = state.device.profile;
+  const name = presetTarget(state);
+  const p = state.profiles[id];
+  return applyPreset({ ...state, profiles: { ...state.profiles, [id]: { ...p, own: {} } } }, name);
 }
 
 /** Which preset the active profile is at now (every scene, no scene's own value for a preset's settings), or ''. */

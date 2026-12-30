@@ -1,4 +1,8 @@
-# Luwte (working name)
+# Leelight
+
+The name since 0.7.0 (Mark, 30 Dec 2026: "Leelight it is"; until 0.6.3 Luwte). Lee is the sheltered side (in
+Dutch: luwte), plus light. The repository, the Pages project, the package id `work.westerweel.luwte` and the storage key
+keep the old name: nobody sees them. `brand.json` and `node tools/brand.mjs` hold the name in one place.
 
 Calm, wordless touch play for adults and teens with acquired brain injury (NAH) or an intellectual, physical or
 multiple disability, and for the people who care for them. Every touch, switch press or key gets a soft answer: water,
@@ -11,7 +15,9 @@ behind a carer lock. Offline, no accounts, no tracking.
 leaves, a dragonfly), the corner held for one second; v4 (29 Dec): the carer's tools (a sequence, touch sensitivity per
 profile, Prikkelarm/Prikkelrijk, a three-step setup, Dutch and English); v5 (30 Dec): **Klank**, the first activity from
 Bazibo (tone bars: every finger its own soft note); v6 (30 Dec): **Strooien** (soft sand poured from the hands) and
-**Geluiden** (animals that call when touched, real CC0 recordings), the second and third activities. Design: [docs/plans/design-v0.md](docs/plans/design-v0.md); mockups: [docs/design/mockups-v0/](docs/design/mockups-v0/);
+**Geluiden** (animals that call when touched, real CC0 recordings), the second and third activities; 0.7 (30 Dec): the
+name **Leelight**, **Opnieuw beginnen** (the carer's one-tap way back to the profile's start) and sand that blends where
+two colours land on each other ([docs/prototype-v7.md](docs/prototype-v7.md)). Design: [docs/plans/design-v0.md](docs/plans/design-v0.md); mockups: [docs/design/mockups-v0/](docs/design/mockups-v0/);
 what the prototype does and how it was checked: [docs/prototype-v0.md](docs/prototype-v0.md) and
 [docs/prototype-v1.md](docs/prototype-v1.md) (Licht, Wind, the chooser) and [docs/prototype-v2.md](docs/prototype-v2.md)
 (fingers, settings for every scene, the way back) and [docs/prototype-v3.md](docs/prototype-v3.md) (what a touch

@@ -12,6 +12,15 @@
 // wider, and only a full width sinks). Pure; tests/unit/strooi.test.mjs.
 
 export const EMPTY = 0;
+/**
+ * Mixing (0.7, Mark: "zandstrooien ook kunnen mixen"): a cell's value is a pure colour (1 .. SLOTS) or, from MIXED on,
+ * a blend: one colour tinted by another (`mixOf(own, other)`). Where a grain comes to rest on a grain of another colour
+ * it may take the blend of the two (chance `t.mix`, from the tone), and the grain under it now and then too, so the line
+ * between two layers is a soft seam of in-between grains. A blend never blends again, and a seam does not creep up a
+ * layer (a grain on a blend of its own colour copies it only rarely), so layers stay layers. Nothing is scored and
+ * nothing can go wrong: it is only how the grains look.
+ */
+export const MIXED = 16;
 /** A cell is about this many CSS px (square), and there are never more than CELLS of them (a large screen: larger). */
 export const CELL = 5;
 export const CELLS = 48000;
@@ -55,6 +64,8 @@ export function createTray(cols, rows, seed = 7) {
     moving: 0,
     frame: 0,
     drained: 0,
+    mix: 0, // the chance a grain that comes to rest on another colour blends with it (the scene sets it; 0: none)
+    mixed: 0, // grains blended so far (tests)
     // the cells that changed since the last draw: rows lo..hi, columns xl..xh (inclusive); lo > hi: none
     lo: 0,
     hi: rows - 1,
@@ -92,6 +103,63 @@ function put(t, i, v, rest = false) {
   t.tex[i] = (t.rand() * 256) | 0;
   t.mv[i] = rest ? 0 : MOVED; // (laid at rest: lies still at once)
   t.grains++;
+}
+
+/** The blend of colour `own` tinted by `other` (both pure, 1 .. SLOTS, not the same): a value from MIXED on. */
+export function mixOf(own, other) {
+  return MIXED + (own - 1) * (SLOTS - 1) + (other < own ? other - 1 : other - 2);
+}
+
+/** A value's two colours: [own, other] for a blend, [v, v] for a pure colour. */
+export function partsOf(v) {
+  if (v < MIXED) return [v, v];
+  const k = v - MIXED;
+  const own = Math.floor(k / (SLOTS - 1)) + 1;
+  let other = (k % (SLOTS - 1)) + 1;
+  if (other >= own) other++;
+  return [own, other];
+}
+
+/** How much of `other` a blend carries: half, and less between Prikkelarm's three quiet tones (a muted seam). */
+export const mixWeight = (own, other) => (own <= SLOT.gewoon && other <= SLOT.gewoon ? 0.3 : 0.5);
+
+/**
+ * The grain in cell i has just come to rest: on a grain of another colour (the cell under it) it may blend with it.
+ * Returns whether it did. Uses t.mix (0: never).
+ */
+export function blend(t, i) {
+  const chance = t.mix || 0;
+  if (!chance) return false;
+  const { cols, g, rand } = t;
+  const j = i + cols;
+  if (j >= g.length) return false;
+  const a = g[i];
+  const b = g[j];
+  if (!a || !b || a === b || a >= MIXED) return false;
+  let v = 0;
+  if (b < MIXED) {
+    if (rand() < chance) {
+      v = mixOf(a, b);
+      // the grain it lies on (lying still, pure) takes the other side's blend now and then: the seam is two grains soft
+      if (t.mv[j] === 0 && rand() < chance * 0.4) {
+        g[j] = mixOf(b, a);
+        const y = ((j / cols) | 0);
+        mark(t, y, j - y * cols);
+      }
+    }
+  } else {
+    const [p, q] = partsOf(b);
+    // on a blend of its own colour: rarely the same blend (the seam stays thin); on another blend: tinted by its colour
+    if (a === p || a === q) {
+      if (rand() < chance * 0.35) v = mixOf(a, a === p ? q : p);
+    } else if (rand() < chance) v = mixOf(a, p);
+  }
+  if (!v) return false;
+  g[i] = v;
+  const y = (i / cols) | 0;
+  mark(t, y, i - y * cols);
+  t.mixed++;
+  return true;
 }
 
 /** Whether the grain in cell i lies still (has not moved for a few steps): part of a heap, not falling. */
@@ -218,6 +286,7 @@ export function land(t, x, v, n, radius) {
     if (gy < 0) continue;
     put(t, gy * cols + gx, v, true);
     mark(t, gy, gx);
+    blend(t, gy * cols + gx);
     done++;
   }
   return done;
@@ -276,8 +345,12 @@ export function step(t, flow = 0.55) {
         }
       }
       if (to < 0) {
-        // one step more at rest; once it lies still it is drawn as part of the heap: draw it again
-        if (t.mv[i] > 0 && --t.mv[i] === 0) mark(t, y, x);
+        // one step more at rest; once it lies still it is drawn as part of the heap: draw it again (and where it lies on
+        // another colour, it may blend with it)
+        if (t.mv[i] > 0 && --t.mv[i] === 0) {
+          mark(t, y, x);
+          blend(t, i);
+        }
         if (t.mv[i] > 0) settling++;
         continue;
       }
@@ -411,12 +484,13 @@ export function toneOf(c = {}) {
 /**
  * The three ways to pour: `rate` grains a hand pours a step (a palm 1.2 times), `radius` of the stream in cells (a palm
  * 1.3 times), `flow` how readily a grain slides off a heap's side (lower: a slower, softer settling), `colours` how many,
- * `hiss` the pouring sound's level (relative) and `dark` its low-pass (Hz).
+ * `hiss` the pouring sound's level (relative) and `dark` its low-pass (Hz), `mix` the chance a grain that comes to rest
+ * on another colour blends with it (`blend`; Prikkelarm: less often, and a fainter blend, `mixWeight`).
  */
 export const POURS = Object.freeze({
-  zacht: Object.freeze({ rate: 3, radius: 1.2, flow: 0.45, colours: 3, hiss: 0.9, dark: 1100 }),
-  gewoon: Object.freeze({ rate: 2, radius: 1.3, flow: 0.55, colours: 5, hiss: 1, dark: 2200 }),
-  rijk: Object.freeze({ rate: 2.5, radius: 1.5, flow: 0.6, colours: 7, hiss: 0.85, dark: 3000 }),
+  zacht: Object.freeze({ rate: 3, radius: 1.2, flow: 0.45, colours: 3, hiss: 0.9, dark: 1100, mix: 0.45 }),
+  gewoon: Object.freeze({ rate: 2, radius: 1.3, flow: 0.55, colours: 5, hiss: 1, dark: 2200, mix: 0.7 }),
+  rijk: Object.freeze({ rate: 2.5, radius: 1.5, flow: 0.6, colours: 7, hiss: 0.85, dark: 3000, mix: 0.8 }),
 });
 
 // ---------- the colours ----------
@@ -451,6 +525,11 @@ export const GREY = ([r, g, b]) => lin((0.2126 * r + 0.7152 * g + 0.0722 * b) / 
  */
 export const SLOT = Object.freeze({ zacht: 0, gewoon: 3, rijk: 8 });
 export const SLOTS = 15;
+/** Every value a cell can hold: empty, the pure colours, and the blends of each colour with each other one. */
+export const VALUES = MIXED + SLOTS * (SLOTS - 1);
+
+/** A blend's colour: `own` [r, g, b] tinted by `other`, w its share (0.5: half way). */
+export const mixRgb = (own, other, w = 0.5) => own.map((c, k) => Math.round(c * (1 - w) + other[k] * w));
 
 /** The sand colours for a tone ('zacht', 'gewoon', 'rijk') and contrast: [[r, g, b]], in the order they are poured. */
 export function sandColours(tone = 'gewoon', contrast = 'normaal') {

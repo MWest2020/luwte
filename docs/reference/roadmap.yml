@@ -1,7 +1,7 @@
-# Luwte roadmap: read by the overview at westerweel.work/nu/. An item is done only with evidence.
+# Leelight (until 0.6.3 Luwte) roadmap: read by the overview at westerweel.work/nu/. An item is done only with evidence.
 project: luwte
 phase: playtest
-goal: Luwte, calm wordless touch play for adults and teens with NAH or a disability and their carers (care homes and home), first on the web, then an Android tablet app; offline, no accounts, no tracking
+goal: Leelight (until 0.6.3 named Luwte), calm wordless touch play for adults and teens with NAH or a disability and their carers (care homes and home), first on the web, then an Android tablet app; offline, no accounts, no tracking
 items:
   - id: design
     title: Design v0 (who, principles, what differs from Bazibo's Rusttafel, access, model, risks)
@@ -67,3 +67,8 @@ items:
     title: "First Bazibo games as Luwte activities in Luwte's adult style (Mark, 29 Dec): Klank, Strooien, Geluiden, Kleur vloeit, Samen"
     status: in-progress
     evidence: "Klank done (docs/prototype-v5.md, PR #12, test APK v0.6.1-test1). Strooien and Geluiden done (docs/prototype-v6.md, PR #14, test APK v0.6.2-test1): soft sand poured by every hand, in layers, never full (at the cap thinner streams and the whole sand sinking in one slow glide, nothing deleted); animals that call with Bazibo's CC0 recordings, each measured offline (K-weighted) at 1 dB under a Water note, one voice per animal, three at most, tremor-safe, new flat adult pictures (generated, issue #13). Both follow touch sensitivity, presets and grey, reduced motion, switch scanning, the corner, the sequence, the chooser (seven pictures) and the carer screen. 141 unit and 277 e2e tests; four review rounds: Strooien Opus player 8/8/8/8/8, carer 9/8/9/8/9; Geluiden Opus player 8/9/8/8/7 (farm animals only), carer 9/8/9/8/9, agy 9 on every score. To do: Kleur vloeit, Samen; a nature set of sounds for Geluiden (new CC0 recordings)"
+  - id: leelight-0.7
+    title: "0.7 on Mark's mail of 30 Dec 2026: the name Leelight everywhere a player, carer or store sees it (package id, repo and Pages project unchanged, no domain); Opnieuw beginnen, the carer's one-tap way back to the profile's start (and Instellingen terug naar <preset> behind a second tap); Strooien's colours blend where they land on each other (muted at Prikkelarm)"
+    status: in-progress
+    blocked_by: mark
+    evidence: "PENDING"

@@ -1020,6 +1020,7 @@ const carer = createCarer({
     backToPlay();
     showChooser('speler');
   },
+  startOver: () => startOver(),
   playing: sceneName,
   run: () => run,
   reduced: prefersReduced,
@@ -1135,6 +1136,44 @@ function backToPlay() {
   else maybeHint();
   schedule();
 }
+
+/**
+ * Opnieuw beginnen (0.7, the carer's easy reset): what plays ends, and the profile starts as when the app opens. With a
+ * sequence: its step 1. Else "Eerst kiezen": the pictures. Else its scene, empty and calm (the sand smooth, no
+ * ripples). Always a new session from now (also after the gentle end), the carer screen and the pincode closed. No
+ * setting changes (Alles stil stays as the carer set it); nothing to confirm.
+ */
+function startOver() {
+  clearTimeout(pinIdle);
+  clearTimeout(carerIdle);
+  lock.hidden = true;
+  carerEl.hidden = true;
+  play.inert = false;
+  $('#lock-note').textContent = t('lock.note');
+  letGo();
+  dropPresses();
+  hideBackHint(true);
+  if (chooser.isOpen()) chooser.close(false);
+  runs.delete(state.device.profile); // (this profile's run is thrown away; another profile's is kept)
+  if (S.base(state).seq.on) {
+    state = S.setStarted(state);
+    S.save(store, state);
+  }
+  startRun(); // the sequence from step 1, or no run
+  session = newSession();
+  shown = 1;
+  sessionSet = false;
+  applyLook();
+  useScene(cur().scene, true);
+  setAudio();
+  syncHeld();
+  paintStrip(true);
+  if (S.opensChooser(state)) showChooser(state.device.started ? 'speler' : 'eerst');
+  $('#say').textContent = t('c.over.say');
+  overs++;
+  schedule();
+}
+let overs = 0; // how often Opnieuw beginnen was pressed (tests)
 
 // ---------- the loop ----------
 
@@ -1604,6 +1643,7 @@ if (TEST) {
       palette: document.body.dataset.palette,
       waiting: waiting.size,
       audio: audio.stats(),
+      overs,
     }),
     skip: (ms) => {
       clockSkip += ms;

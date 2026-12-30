@@ -1,5 +1,10 @@
 # The Android app
 
+**The name is Leelight** since 0.7.0 (Mark, mail of 30 Dec 2026: "Leelight it is"). The package id stays
+`work.westerweel.luwte`, and so do the file names (`luwte-<version>.apk`), the build folder, the keystore and its
+certificate's `CN=Luwte upload key`: no user sees them. A tablet with a Luwte build updates in place to Leelight (same
+package, same key).
+
 **Google Play, internal testing: Mark's OK of 30 Dec 2026** ("En beide voor Luwte": a public web app and Play
 internal testing). Not in Play yet: the app has to be created in Play Console by Mark, who also uploads the first AAB
 ([The steps for Mark](#the-steps-for-mark-internal-testing)). Everything for it is ready: the signed AAB, the texts,
@@ -12,7 +17,7 @@ the tablet test must show ([What the first tablet test must show](#what-the-firs
 | | |
 |---|---|
 | App id (package) | `work.westerweel.luwte` (the debug build: `work.westerweel.luwte.debug`) |
-| App name | Luwte (a working name) |
+| App name | Leelight (Mark, 30 Dec 2026: "Leelight it is"; until 0.6.3 Luwte). `brand.json`, `node tools/brand.mjs` |
 | Version name | `version` in `package.json` |
 | Version code | `versionCode` in `android/version.properties`: one higher for every build given to anyone |
 | Android | 7.0 and later (minSdk 24), built for Android 16 (targetSdk 36) |
@@ -51,7 +56,7 @@ for Android.
 - **No system bars** (`MainActivity.java`): immersive, hidden again whenever the window gets the focus. A swipe from an
   edge shows the bars for a moment, over the scene; that is the carer's way out (then Home). The Home button and the
   recent-apps gesture are Android's and cannot be taken away by an app. For a player who finds them: Android's own
-  **app pinning** (Settings › Security › App pinning, then pin Luwte from the recent-apps view) keeps one app in front
+  **app pinning** (Settings › Security › App pinning, then pin Leelight from the recent-apps view) keeps one app in front
   until the carer unpins it.
 - **The screen stays on during a session** (`KeepAwakePlugin.java`, `res/raw/keep_awake.js`). The web app asks with
   the Screen Wake Lock API and lets go after the session's gentle end. A WebView may lack that API, so the app puts its
@@ -102,8 +107,8 @@ or `android/` held uncommitted changes.
 `npm test` runs `tests/unit/android.test.mjs`: the manifest (no permission, backup off), the app id in every place, the
 strip hook, the store texts' lengths and `keep_awake.js` in a stand-in page.
 
-A new build for a tablet that already has Luwte: raise `versionCode` in `android/version.properties` by one first.
-Android installs an APK only over a lower or equal code signed with the same key.
+A new build for a tablet that already has the app (Luwte or Leelight: the same package): raise `versionCode` in
+`android/version.properties` by one first. Android installs an APK only over a lower or equal code signed with the same key.
 
 ## Signing
 
@@ -128,7 +133,7 @@ Never print, commit or mail the keystore or its password (`*.jks`, `*.keystore`,
 
 What the key is, in each path:
 
-- **Sideloaded APK** (now): the key *is* the app's signature. Lose it and a tablet that has Luwte cannot update in
+- **Sideloaded APK** (now): the key *is* the app's signature. Lose it and a tablet that has the app cannot update in
   place: uninstall, install the new one, set the settings again.
 - **Google Play** (later, if Mark says so): with Play App Signing Google keeps the app's signing key and this key is
   only the *upload key*. Lose it and Play Console can reset it (Setup › App signing › Request upload key reset). An
@@ -182,7 +187,7 @@ Nothing in this list has been seen on Android yet.
 
 There is no server and no data outside the tablet.
 
-- **Take it away:** uninstall Luwte (hold the icon › Uninstall). Its settings go with it.
+- **Take it away:** uninstall Leelight (hold the icon › Uninstall). Its settings go with it.
 - **Back to an earlier build:** every build stays in `~/luwte-builds/`. Android does not install an older version code
   over a newer one: uninstall first, then install the older APK. The settings start again at the defaults.
 - **A build that is not right and not yet on a tablet:** do not hand it out; nothing was published.
@@ -196,7 +201,7 @@ production tracks are a new decision (a store release: ask Mark first).
 | | |
 |---|---|
 | Package | `work.westerweel.luwte`: **permanent from the first upload** (Play never lets a package name be reused or changed). No user sees it, so a different app name later is no problem: the name in Play, on the launcher and in the app can change with every update (`node tools/brand.mjs --name …`, docs/how-to/preview.md) |
-| App name in Play | `Luwte` until Mark picks the name (`brand.json`) |
+| App name in Play | `Leelight` (`brand.json`; Mark, 30 Dec 2026) |
 | AAB | `luwte-<version>.aab`, signed with the upload key (`tools/build-apk.sh`); for Mark on the GitHub pre-release `v<version>-test1` |
 | Play App Signing | Google keeps the app signing key; ours is the upload key (SHA-256 below, step 12) |
 | Privacy policy URL | https://luwte-dwc.pages.dev/privacy |
@@ -222,7 +227,7 @@ uv run --with google-auth --with requests python -I tools/play.py internal ~/luw
 `internal` uploads to Internal testing only. While the app has never been published, Play accepts only a *draft*
 release there; the script then makes it a draft and Mark presses **Roll out** once. If `check` answers 403 instead of
 404, the service account lacks rights on the new app: Play Console › **Users and permissions** › the service account ›
-**Edit** › **App permissions** › **Add app** › Luwte, with *Release apps to testing tracks* and *Manage store
+**Edit** › **App permissions** › **Add app** › Leelight, with *Release apps to testing tracks* and *Manage store
 presence* (Bazibo's account has them for Bazibo only if it was given app rights rather than account rights).
 
 ### The steps for Mark (internal testing)
@@ -233,7 +238,7 @@ Needed: the Play Console account that has Bazibo, and the AAB from the pre-relea
 2. Fill in:
    - App name:
      ```
-     Luwte
+     Leelight
      ```
    - Default language: `Nederlands – nl-NL`
    - App or game: `App`
@@ -243,12 +248,12 @@ Needed: the Play Console account that has Bazibo, and the AAB from the pre-relea
 4. Left menu: **Test and release** › **Testing** › **Internal testing** › tab **Testers** › **Create email list**.
    List name:
    ```
-   Luwte intern
+   Leelight intern
    ```
    Add the testers' Google accounts (your own first), **Save changes**, tick the list, **Save**.
 5. Tab **Releases** › **Create new release**. Under *App integrity* keep **Use a Google-generated key** (the default).
-6. **Upload** the AAB, downloaded from the pre-release (for 0.6.3, version code 5:
-   https://github.com/MWest2020/luwte/releases/download/v0.6.3-test1/luwte-0.6.3.aab). Play shows package
+6. **Upload** the AAB, downloaded from the pre-release (for 0.7.0, version code 6, the name Leelight:
+   https://github.com/MWest2020/luwte/releases/download/v0.7.0-test1/luwte-0.7.0.aab). Play shows package
    `work.westerweel.luwte`; this is the moment the package name becomes permanent.
 7. Release notes:
    ```
@@ -307,7 +312,7 @@ that leaves the device).
 | Health | `My app does not have any health features` | see below |
 | News | `No` | |
 
-*Health.* Luwte is play. It makes no claim about treatment, therapy, diagnosis or wellbeing, and the listing says
+*Health.* Leelight is play. It makes no claim about treatment, therapy, diagnosis or wellbeing, and the listing says
 "not a treatment and not a medical device". Play's health form lists "stress management, relaxation, mental acuity"
 among health features; a calm app for people with a brain injury can be read that way by a reviewer. The proposed
 answer is "no health features", with a listing that keeps to play. If Mark or Google sees it differently, tick that
@@ -345,18 +350,18 @@ unsuitable in it), not about who the app is for.
 
 The reasoning:
 
-- Luwte is made for adults and teens with an acquired brain injury or a disability, and their carers. That is the
+- Leelight is made for adults and teens with an acquired brain injury or a disability, and their carers. That is the
   honest answer, and the design says so (docs/plans/design-v0.md: not a children's app; no characters, no rewards, no
   childish look).
 - Ticking any group under 13 makes the app a Families app: the Families policy then applies in full (the content
-  rules, the Teacher Approved programme's questions, a stricter review of the listing). Luwte would pass its data
+  rules, the Teacher Approved programme's questions, a stricter review of the listing). Leelight would pass its data
   rules, since it collects nothing and shows no ads, but it would be listed and judged as a children's app, which it
   is not, and which adults with a brain injury should not be handed.
 - With only 13 and over ticked, the Families policy does not apply. Play then asks whether the listing could appeal
   to children by accident. `No`: the listing names its audience in the first sentence and shows no cartoon figures.
   If a reviewer disagrees (a touch-and-ripples app can look child-friendly), Play gives two ways out: answer `Yes`,
   and the listing gets the label "Not designed for children" (fine, and true), or change the listing. Neither makes
-  Luwte a Families app.
+  Leelight a Families app.
 - `18 and over` only would be the most distant from the Families policy, but it is not true (teens are in the
   audience) and Play may then hide the app from accounts of minors, also from a 16-year-old's own tablet.
 - A low content rating (PEGI 3) next to a 13+ target audience is normal and allowed: many utility apps have it.
