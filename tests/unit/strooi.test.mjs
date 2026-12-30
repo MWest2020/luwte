@@ -8,6 +8,11 @@ const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 const run = (t, n, f = 0.55) => {
   for (let k = 0; k < n; k++) P.step(t, f);
 };
+// what the scene does: while the peak stands at the cap, the whole sand a row down (here at once, there gliding)
+const play = (t, f = 0.55) => {
+  P.step(t, f);
+  if (P.peak(t) >= P.CAP) P.shift(t);
+};
 
 test('strooi: cells of about 5 CSS px, never more than CELLS; a phone and a tablet', () => {
   for (const [w, h] of [[1280, 800], [390, 844], [820, 1180], [2560, 1600]]) {
@@ -62,13 +67,13 @@ test('strooi: a touch on the heap pours on top of it there (never into it, never
   assert.ok([...t.g.slice(0, 40 * 80)].filter((v) => v === 1).length === 5, 'the five lie above it');
 });
 
-test('strooi: it never runs full: pouring on and on at one place, the heap stays under FILL and the sand runs out below', () => {
+test('strooi: it never runs full: pouring on and on at one place, the peak stays at the cap and the sand sinks out below', () => {
   const t = P.createTray(100, 70, 9);
   let poured = 0;
   for (let k = 0; k < 6000; k++) {
     poured += P.pour(t, 50, 4, 1 + (k % 5), 3, 1.6);
-    P.step(t);
-    assert.ok(P.height(t) <= P.FILL + 0.08, `step ${k}: height ${P.height(t)}`);
+    play(t);
+    assert.ok(P.peak(t) <= P.CAP + 0.04, `step ${k}: peak ${P.peak(t)}`);
   }
   assert.ok(poured >= 6000 * 3 * 0.95, 'every step still pours: a touch is never refused');
   assert.ok(t.drained > 0 && t.grains < poured);
@@ -94,16 +99,12 @@ test('strooi: a settled heap stays settled however long the tray runs (no counte
   assert.ok(Math.abs(P.height(u) - hu) < 0.05, `${hu} -> ${P.height(u)}`);
 });
 
-test('strooi: heavy pouring (five palms at Prikkelrijk\'s rate, on a phone\'s tray) never fills it: the heap stays under the cap', () => {
+test('strooi: heavy pouring (five palms at Prikkelrijk\'s rate, on a phone\'s tray) never fills it: the peak stays at the cap', () => {
   const t = P.createTray(78, 168, 3);
   for (let k = 0; k < 9000; k++) {
     for (let h = 0; h < 5; h++) P.pour(t, 8 + h * 15, 6, 1 + (h % 5), 3, 1.95);
-    P.step(t, 0.6);
-    if (k % 50 === 0) {
-      let top = t.rows;
-      for (let x = 0; x < t.cols; x++) top = Math.min(top, P.topOf(t, x, true));
-      assert.ok((t.rows - top) / t.rows <= P.CAP + 0.06, `step ${k}: ${(t.rows - top) / t.rows}`);
-    }
+    play(t, 0.6);
+    if (k % 50 === 0) assert.ok(P.peak(t) <= P.CAP + 0.06, `step ${k}: ${P.peak(t)}`);
   }
   assert.ok(t.drained > 0);
 });
@@ -121,6 +122,38 @@ test('strooi: a palm pouring densely from high (Prikkelrijk\'s rate) builds a he
   // a heap, wider than high, not a pillar
   const tops = Array.from({ length: t.cols }, (_, x) => t.rows - P.topOf(t, x));
   assert.ok(tops.filter((v) => v > 0).length > Math.max(...tops) * 2);
+});
+
+test('strooi: at the cap nothing is deleted on the heap: only what sinks under the ledge leaves; most of the poured sand stays', () => {
+  const t = P.createTray(120, 80, 8);
+  let poured = 0;
+  let shifted = 0;
+  for (let k = 0; k < 3000; k++) {
+    for (let h = 0; h < 5; h++) poured += P.pour(t, 40 + h * 10, 4, 1 + h, 2.5, 1.5);
+    P.step(t, 0.6);
+    if (P.peak(t) >= P.CAP) {
+      let bottom = 0;
+      for (let x = 0; x < t.cols; x++) if (t.g[(t.rows - 1) * t.cols + x]) bottom++;
+      P.shift(t);
+      shifted += bottom;
+    }
+  }
+  assert.equal(t.drained, shifted, 'every grain that left went out under the ledge, a row at a time');
+  assert.equal(t.grains + t.drained, poured);
+});
+
+test('strooi: once nothing moves, every grain lies still (the loop may sleep)', () => {
+  const t = P.createTray(60, 40, 9);
+  for (let k = 0; k < 100; k++) {
+    P.pour(t, 30, 3, 1, 2, 1);
+    P.step(t);
+  }
+  let k = 0;
+  while (t.moving && k < 2000) {
+    P.step(t);
+    k++;
+  }
+  for (let i = 0; i < t.g.length; i++) if (t.g[i]) assert.ok(P.still(t, i), `grain ${i} not still after ${k} steps`);
 });
 
 test('strooi: reduced motion at the cap: the heap grows wider, never higher; only a full width sinks a row', () => {

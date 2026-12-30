@@ -6,22 +6,19 @@
 // Soft sand poured from the hands, seen from the side, on a dark ledge in the evening. Every hand pours its own stream;
 // each new touch pours the next colour, and a long pour turns slowly to the next one, so the sand lies in soft layers.
 // A grain that lands slides off a steep side gently (not at once: a heap settles over a moment). Nothing is scored and
-// nothing fails: the tray never fills up, because once the heap rises past FILL the sand runs out slowly at the bottom
-// (the whole heap sinks), and a touch on the heap itself pours on top of it there. With reduced motion a grain does
-// not fall: it is laid at once where it would come to rest (`land`). Pure; tests/unit/strooi.test.mjs.
+// nothing fails: the tray never fills up, because while the heap's peak stands at CAP the whole sand sinks a row at a
+// time as one body (`shift`, the scene glides it), and a touch on the heap itself pours on top of it there. With reduced
+// motion a grain does not fall: it is laid at once where it would come to rest (`land`; at the cap the heap grows
+// wider, and only a full width sinks). Pure; tests/unit/strooi.test.mjs.
 
 export const EMPTY = 0;
 /** A cell is about this many CSS px (square), and there are never more than CELLS of them (a large screen: larger). */
 export const CELL = 5;
 export const CELLS = 48000;
-/** The highest a heap may stand (a share of the tray's height): above it the sand runs out at the bottom. */
+/** The highest the heap's peak may stand (a share of the tray's height): there the whole sand sinks as one body. */
+export const CAP = 0.58;
+/** (Reduced motion, `sink`: a full width at the cap sinks a row.) */
 export const FILL = 0.55;
-/**
- * The highest a heap is ever let grow (a share of the height): a grain that would land on sand standing higher is laid
- * in the nearest column that is lower (within REACH cells of the hand), so heavy pouring can never fill the screen
- * while the sand above FILL runs out.
- */
-export const CAP = 0.6;
 export const REACH = 14;
 /** How often a grain on a ridge runs two across and one down (so a heap lies at about 35 degrees, not 45). */
 export const SPREAD = 0.4;
@@ -126,31 +123,23 @@ export function height(t) {
  * Pour `n` grains of colour v round cell (x, y), within `radius` cells. A grain that would come into sand goes up its
  * column to the first empty cell above (a touch on the heap pours on top of it there). Returns how many it poured.
  */
-/**
- * A grain on a flat top at the cap, at (x, y): which way the heap is lower (-1, 1), towards the nearer side, or 0
- * when both sides stand at the cap the whole way to the tray's walls.
- */
-export function edgeDir(t, x, y, cap) {
-  const { cols } = t;
-  for (let d = 1; d < cols; d++) {
-    const l = x - d;
-    const r = x + d;
-    const lo = l >= 0 && topOf(t, l) > cap;
-    const ro = r < cols && topOf(t, r) > cap;
-    if (lo && ro) return t.rand() < 0.5 ? -1 : 1;
-    if (lo) return -1;
-    if (ro) return 1;
-    if (l < 0 && r >= cols) break;
-  }
-  return 0;
+
+/** The row of column x's surface: from the top down, its first grain that is not falling (rows when it is empty). */
+export function surfaceOf(t, x) {
+  const { cols, rows, g, mv } = t;
+  for (let y = 0; y < rows; y++) if (g[y * cols + x] && mv[y * cols + x] !== MOVED) return y;
+  return rows;
 }
 
-/** The column nearest to x (within `reach`) whose heap stands lower than row `limit` (settled grains only), or -1. */
+/**
+ * The column nearest to x (within `reach`) whose heap stands lower than row `limit`, or -1. `settled`: by its grains
+ * lying still (true), or by its surface (false: its first grain from the top that is not falling).
+ */
 export function lowerNear(t, x, limit, reach = REACH, settled = true) {
   for (let d = 0; d <= reach; d++) {
     for (const c of d ? [x - d, x + d] : [x]) {
       if (c < 0 || c >= t.cols) continue;
-      if (topOf(t, c, settled) > limit) return c;
+      if ((settled ? topOf(t, c, true) : surfaceOf(t, c)) > limit) return c;
     }
   }
   return -1;
@@ -163,8 +152,6 @@ export function pour(t, x, y, v, n, radius) {
     let gx = Math.round(x + (rand() * 2 - 1) * radius);
     let gy = Math.round(y + (rand() * 2 - 1) * radius * 0.6);
     if (gx < 0 || gx >= cols) continue;
-    // (the whole width at its cap: the tray is full, nothing more until it has sunk a row)
-    if (t.full) continue;
     gy = Math.max(0, Math.min(rows - 1, gy));
     while (gy >= 0 && g[gy * cols + gx]) gy--;
     if (gy < 0) continue;
@@ -189,12 +176,13 @@ export function land(t, x, v, n, radius) {
     let gx = Math.round(x + (rand() * 2 - 1) * radius);
     if (gx < 0 || gx >= cols) continue;
     // at the cap: the nearest lower column along the heap (it grows wider, never higher); none at all: the tray is full
+    // (the scene sinks it soon), and until it has, the grain is still laid under the hand, up to three rows over the cap
     if (topOf(t, gx) <= limit + 1) {
-      gx = lowerNear(t, gx, limit + 1, cols, false);
-      if (gx < 0) {
+      const c = lowerNear(t, gx, limit + 1, cols, false);
+      if (c < 0) {
         t.full = true;
-        continue;
-      }
+        if (topOf(t, gx) <= limit - 2) continue;
+      } else gx = c;
     }
     let gy = topOf(t, gx) - 1;
     if (gy < 0) continue;
@@ -239,25 +227,16 @@ export function land(t, x, v, n, radius) {
 /**
  * One step: from the bottom row up, each grain falls into the empty cell under it, else, with chance `flow`, slides
  * down to one side (the side at random, the order of the row turned every step, so heaps grow evenly). `flow` under 1 is
- * what makes a heap settle gently rather than at once. Then, while the highest heap stands above FILL, a few grains of
- * the bottom row run out (the heap sinks). Returns how many grains moved.
+ * what makes a heap settle gently rather than at once (a side steeper than 45 degrees slides at once). Never full is the
+ * caller's: while `peak` stands at CAP it moves everything down a row with `shift`. Returns how many grains moved.
  */
-export function step(t, flow = 0.55, fill = FILL) {
+export function step(t, flow = 0.55) {
   const { cols, rows, g, tex, rand } = t;
   t.frame++;
   let moved = 0;
-  // draining starts once the heap (its grains lying still) stands above `fill`, and goes on, gently, until its plain top
-  // is clearly under it again (a draining heap is all in motion, so "lying still" alone would stop it at once)
-  if (!t.draining && fill < 1 && height(t) > fill) t.draining = true;
-  if (t.draining) {
-    let top = rows;
-    for (let x = 0; x < cols; x++) top = Math.min(top, topOf(t, x));
-    if ((rows - top) / rows < fill - 0.03) t.draining = false;
-    else moved += drain(t);
-  }
   const flip = t.frame & 1;
-  const cap = Math.floor(rows * (1 - CAP));
   let waiting = 0; // grains that could slide but waited this step (the heap is not settled yet)
+  let settling = 0; // grains at rest that do not yet count as lying still
   for (let y = rows - 2; y >= 0; y--) {
     const row = y * cols;
     for (let n = 0; n < cols; n++) {
@@ -273,65 +252,34 @@ export function step(t, flow = 0.55, fill = FILL) {
         if (y + 2 < rows && !g[d + cols] && t.mv[i] === MOVED) to = d + cols;
       } else {
         const s = rand() < 0.5 ? -1 : 1;
-        if (x + s >= 0 && x + s < cols && !g[d + s] && !g[i + s]) to = d + s;
-        else if (x - s >= 0 && x - s < cols && !g[d - s] && !g[i - s]) to = d - s;
+        // (a grain beside it that is only falling past does not hold it: a stream cannot prop up a spire)
+        const side = (j) => !g[j] || t.mv[j] === MOVED;
+        if (x + s >= 0 && x + s < cols && !g[d + s] && side(i + s)) to = d + s;
+        else if (x - s >= 0 && x - s < cols && !g[d - s] && side(i - s)) to = d - s;
         else if (rand() < SPREAD) {
           // a grain on a ridge sometimes runs a little further: two across and one down (so heaps lie lower than 45
           // degrees, as dry sand does)
           if (x + 2 * s >= 0 && x + 2 * s < cols && !g[i + s] && !g[i + 2 * s] && !g[d + 2 * s]) to = d + 2 * s;
           else if (x - 2 * s >= 0 && x - 2 * s < cols && !g[i - s] && !g[i - 2 * s] && !g[d - 2 * s]) to = d - 2 * s;
         }
-        if (to < 0 && y <= cap && (y === 0 || !g[i - cols])) {
-          // on the flat top at the cap: it runs along the top towards the nearer edge where the heap is lower (the heap
-          // grows wider, never higher); the whole width at the cap: the tray is full (the scene sinks it)
-          const dir = edgeDir(t, x, y, cap);
-          if (dir && x + dir >= 0 && x + dir < cols && !g[i + dir]) to = i + dir;
-          else if (!dir) t.full = true;
+        // steeper than 45 degrees (the next column's surface, its first grain not falling, two or more cells lower):
+        // it slides now, never waits, so the next grain cannot bury a steep side into a spire
+        let steep = false;
+        if (to === d + 1 || to === d - 1) {
+          const nx = to - d + x;
+          let nt = y + 1;
+          while (nt < rows && (!g[nt * cols + nx] || t.mv[nt * cols + nx] === MOVED)) nt++;
+          steep = nt - y >= 2;
         }
-        if (to < 0 && (y === 0 || !g[i - cols] || t.mv[i - cols] === MOVED)) {
-          // on top of its column and still stuck: a grain beside it may only be falling past, so look at the next
-          // column's heap itself (its unbroken stack from the floor); two or more cells lower, it slides onto it (no
-          // side steeper than 45 degrees: a dense stream builds a heap, never a spire or a pillar)
-          for (const q of [s, -s]) {
-            const nx = x + q;
-            if (nx < 0 || nx >= cols) continue;
-            // (the next column's surface: from this row down, the first grain that is not falling, or the floor)
-            let nt = y + 1;
-            while (nt < rows && (!g[nt * cols + nx] || t.mv[nt * cols + nx] === MOVED)) nt++;
-            if (nt - y >= 2 && !g[(nt - 1) * cols + nx]) {
-              to = (nt - 1) * cols + nx;
-              break;
-            }
-          }
-        }
-        if (to >= 0 && rand() >= flow) {
+        if (to >= 0 && !steep && rand() >= flow) {
           to = -1;
           waiting++;
         }
       }
       if (to < 0) {
-        if (y < cap && g[d] && t.mv[d] === 0) {
-          // come to rest above the cap, on sand that lies still (it was in the air when the heap got there; a grain on
-          // a falling grain is not at rest): to the nearest lower column within reach, on its top; none: it runs out
-          const c = lowerNear(t, x, cap, REACH, false); // (by its plain top: never the same column over and over)
-          g[i] = 0;
-          mark(t, y, x);
-          const ty = c < 0 ? -1 : topOf(t, c) - 1; // (-1: that column's stack, a stream on it, reaches the top)
-          if (ty < 0) {
-            t.grains--;
-            t.drained++;
-            continue;
-          }
-          const j = ty * cols + c;
-          g[j] = v;
-          tex[j] = tex[i];
-          t.mv[j] = MOVED;
-          mark(t, ty, c);
-          moved++;
-          continue;
-        }
         // one step more at rest; once it lies still it is drawn as part of the heap: draw it again
         if (t.mv[i] > 0 && --t.mv[i] === 0) mark(t, y, x);
+        if (t.mv[i] > 0) settling++;
         continue;
       }
       g[to] = v;
@@ -345,41 +293,22 @@ export function step(t, flow = 0.55, fill = FILL) {
       if (ty > t.hi) t.hi = ty;
       if (Math.min(x, tx) - 1 < t.xl) t.xl = Math.min(x, tx) - 1;
       if (Math.max(x, tx) + 1 > t.xh) t.xh = Math.max(x, tx) + 1;
+      // (moved along the row the way the row is read: not read again in this step, so it never races across the top)
+      if (to === i + (flip ? 1 : -1)) n++;
     }
   }
   // the floor row (the loop above starts above it): its grains count down to lying still too
-  for (let i = (rows - 1) * cols; i < rows * cols; i++) if (g[i] && t.mv[i] > 0 && --t.mv[i] === 0) mark(t, rows - 1, i - (rows - 1) * cols);
-  t.moving = moved + waiting;
+  for (let i = (rows - 1) * cols; i < rows * cols; i++) {
+    if (g[i] && t.mv[i] > 0 && --t.mv[i] === 0) mark(t, rows - 1, i - (rows - 1) * cols);
+    if (g[i] && t.mv[i] > 0) settling++;
+  }
+  t.moving = moved + waiting + settling;
   return moved;
 }
 
-/**
- * The bottom row runs out a little: about one cell in fourteen of it a step (more than any five hands pour), spread along the row (never one hole), so a
- * tall heap sinks evenly by about a cell every few steps. Returns how many ran out.
- */
-export function drain(t) {
-  const { cols, rows, g } = t;
-  const row = (rows - 1) * cols;
-  const most = Math.max(1, Math.ceil(cols / 14));
-  let out = 0;
-  for (let k = 0; k < cols && out < most; k++) {
-    const x = (k * 7 + t.frame * 13) % cols;
-    if (g[row + x]) {
-      g[row + x] = 0;
-      t.grains--;
-      out++;
-    }
-  }
-  if (out) {
-    t.drained += out;
-    mark(t, rows - 1, 0);
-    mark(t, rows - 1, cols - 1);
-  }
-  return out;
-}
 
 /**
- * Reduced motion: while the highest heap stands above FILL, the whole tray moves down one row at once (the bottom row
+ * Reduced motion (and the tests): while the highest heap stands above FILL, the whole tray moves down one row (the bottom row
  * goes): a quiet sink of one cell, no grain flowing. Returns whether it sank.
  */
 export function sink(t, fill = FILL) {
@@ -401,6 +330,15 @@ export function shift(t) {
   tex.copyWithin(cols, 0, g.length - cols);
   mv.copyWithin(cols, 0, g.length - cols);
   g.fill(0, 0, cols);
+  mv.fill(0, 0, cols);
+}
+
+/** How high the heap's peak stands, 0 .. 1: the highest surface (each column's first grain from the top that is not
+ * falling; a stream in the air is not the heap). */
+export function peak(t) {
+  let top = t.rows;
+  for (let x = 0; x < t.cols; x++) top = Math.min(top, surfaceOf(t, x));
+  return (t.rows - top) / t.rows;
 }
 
 /** The highest top of the sand (every grain of the unbroken stacks from the floor), 0 .. 1. */

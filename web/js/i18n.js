@@ -6,7 +6,7 @@
 
 export const T = {
   // the chooser, the scenes
-  'k.title': ['Kies een scène of activiteit', 'Choose a scene or activity'],
+  'k.title': ['Kies een scène of activiteit', 'Choose what to play'],
   'k.hint': ['Later een andere scène of andere instellingen: houd de hoek rechtsboven {h} vast.', 'Later, for another scene or other settings: hold the top right corner for {h}.'],
   'k.say': ['{name}, {i} van {n}', '{name}, {i} of {n}'],
   's.water': ['Water', 'Water'],
@@ -19,8 +19,8 @@ export const T = {
   'r.activities': ['Activiteiten', 'Activities'],
   's.strooien': ['Strooien', 'Pouring'],
   's.geluiden': ['Geluiden', 'Animals'],
-  's.strooien.note': ['Strooien: elke hand strooit zacht zand, met een zacht ruisend geluid; elke aanraking een volgende kleur. Het loopt nooit vol. Prikkelarm: drie rustige tinten, en het zand ligt meteen op zijn plek. Prikkelrijk: zeven kleuren.', 'Pouring: every hand pours soft sand, with a soft hiss; each touch the next colour. It never fills up. Low stimulus: three quiet tones, and the sand lies in place at once. Rich in stimuli: seven colours.'],
-  's.geluiden.note': ['Geluiden: raak een dier aan en het laat zijn geluid horen (een echte opname, alle even zacht) en beweegt even mee. Geen vragen, niets fout. Prikkelarm: vier rustige dieren, niets beweegt. Prikkelrijk: acht, ook varken en blaffende hond.', 'Animals: touch an animal and it makes its sound (a real recording, all equally soft) and moves a little. No questions, nothing wrong. Low stimulus: four calm animals, nothing moves. Rich in stimuli: eight, also the pig and the barking dog.'],
+  's.strooien.note': ['Strooien: elke hand strooit zacht zand, met een zacht ruisend geluid; elke aanraking een volgende kleur. Het loopt nooit vol. Prikkelarm (grijs en stil): drie rustige tinten, en het zand ligt meteen op zijn plek. Prikkelrijk: zeven kleuren.', 'Pouring: every hand pours soft sand, with a soft hiss; each touch the next colour. It never fills up. Low stimulus (grey and still): three quiet tones, and the sand lies in place at once. Rich in stimuli: seven colours.'],
+  's.geluiden.note': ['Geluiden: raak een dier aan en het laat zijn geluid horen (een echte opname, alle even zacht) en beweegt even mee. Geen vragen, niets fout. Prikkelarm (grijs en stil): vier rustige dieren, niets beweegt. Prikkelrijk: acht, ook varken en blaffende hond.', 'Animals: touch an animal and it makes its sound (a real recording, all equally soft) and moves a little. No questions, nothing wrong. Low stimulus (grey and still): four calm animals, nothing moves. Rich in stimuli: eight, also the pig and the barking dog.'],
   's.klank.note': ['Klank: klankstaven over het hele scherm, elke aanraking een zachte toon; alle tonen passen bij elkaar. Prikkelarm: een zachtere toon, minder licht, geen kringen. Prikkelrijk: tot zeven staven en een vollere toon.', 'Tones: tone bars across the whole screen, every touch a soft tone; all tones sound well together. Low stimulus: a softer tone, less light, no rings. Rich in stimuli: up to seven bars and a fuller tone.'],
   'aria.water': ['Water: een vijver in de avond, van boven gezien. Raak het water aan.', 'Water: a pond in the evening, seen from above. Touch the water.'],
   'aria.zand': ['Zand: geharkt zand rond stenen, van boven gezien. Raak het zand aan.', 'Sand: raked sand round stones, seen from above. Touch the sand.'],

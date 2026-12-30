@@ -67,33 +67,57 @@ test('strooien: it never runs full: five hands pouring on and on, the heap stays
   await expect.poll(async () => (await S_(page)).height, { timeout: 20000 }).toBeLessThanOrEqual(0.56);
 });
 
-test('strooien: at the cap it stays calm: five hands at Prikkelrijk, the heap grows wider and hardly flickers (at most 5 % of it changes in 0.1 s)', async ({ page }) => {
+test('strooien: at the cap it stays calm: five hands at Prikkelrijk, the sand sinks in one slow even glide and hardly flickers', async ({ page }) => {
   test.setTimeout(90000);
   const { PNG } = await import('pngjs');
   await open(page, { scene: 'strooien', busy: 'meer', motion: 'normaal' });
   await touch(page, 'touchStart', [0, 1, 2, 3, 4].map((i) => [500 + i * 60, 120]));
   await page.waitForTimeout(30000);
-  expect((await S_(page)).height).toBeLessThanOrEqual(0.62);
-  const shots = [];
+  let s = await S_(page);
+  expect(s.height).toBeLessThanOrEqual(0.62);
+  expect(s.atCap).toBe(true);
+  // the glide: slow, at most about 1.2 rows a second (the thinner streams at the cap mean it hardly has to sink)
+  const a0 = s.shifts + s.sink;
+  await page.waitForTimeout(4000);
+  s = await S_(page);
+  expect(s.shifts + s.sink - a0).toBeLessThanOrEqual(4 * 1.25);
+  expect(s.height).toBeLessThanOrEqual(0.62);
+  // what changes besides that glide: each frame against the one before it moved down by the glide
+  const frames = [];
   for (let i = 0; i < 4; i++) {
-    shots.push(PNG.sync.read(await page.screenshot()));
+    const st = await S_(page);
+    frames.push({ png: PNG.sync.read(await page.screenshot()), off: (st.shifts + st.sink) * st.rowPx });
     await page.waitForTimeout(100);
   }
   for (let i = 1; i < 4; i++) {
-    const a = shots[i - 1].data;
-    const c = shots[i].data;
+    const a = frames[i - 1].png.data;
+    const c = frames[i].png.data;
+    const dy = Math.round(frames[i].off - frames[i - 1].off);
+    // (4 x 4 px blocks, averaged: the sand's fine grain, moved by less than a pixel of rounding, is not a flicker)
+    const blk = (d, x, y) => {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let v = 0; v < 4; v++) for (let u = 0; u < 4; u++) {
+        const k = ((y + v) * 1280 + x + u) * 4;
+        r += d[k];
+        g += d[k + 1];
+        b += d[k + 2];
+      }
+      return [r / 16, g / 16, b / 16];
+    };
     let n = 0;
     let ch = 0;
-    // the heap below the streams (sand is lighter than the dark wall)
-    for (let y = 330; y < 790; y += 2) {
-      for (let x = 0; x < 1280; x += 2) {
-        const k = (y * 1280 + x) * 4;
-        if (a[k] + a[k + 1] + a[k + 2] <= 200) continue;
+    for (let y = 344; y < 776; y += 4) {
+      for (let x = 0; x < 1276; x += 4) {
+        const now = blk(c, x, y);
+        if (now[0] + now[1] + now[2] <= 200) continue;
+        const was = blk(a, x, y - dy);
         n++;
-        if (Math.abs(a[k] - c[k]) + Math.abs(a[k + 1] - c[k + 1]) + Math.abs(a[k + 2] - c[k + 2]) > 60) ch++;
+        if (Math.abs(was[0] - now[0]) + Math.abs(was[1] - now[1]) + Math.abs(was[2] - now[2]) > 45) ch++;
       }
     }
-    expect(n).toBeGreaterThan(5000);
+    expect(n).toBeGreaterThan(1500);
     expect(ch / n, `frame ${i}`).toBeLessThanOrEqual(0.05);
   }
   await touch(page, 'touchEnd', []);

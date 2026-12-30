@@ -62,6 +62,9 @@ export function createStrooien() {
   let sinking = false; // the heap sinks as one body (never full)
   let sinkOff = 0; // how far (in cells) the sand layer has glided down towards the next whole row
   let shownOff = '';
+  let over = 0; // how far (a share of the height) the peak stands over the cap
+  let atCap = false; // the peak at the cap: the streams run thinner
+  let shifts = 0; // rows the sand has sunk (tests)
   let autoSeq = 0;
   let pourSince = -1; // when the pouring began without a pause (a long pour's hiss eases down)
 
@@ -186,14 +189,14 @@ export function createStrooien() {
     const fx1 = Math.min(cols - 1, box[2] + 2);
     const fy0 = Math.max(0, box[1] - 2);
     const fy1 = Math.min(rows - 1, box[3] + 2);
-    // (the heap's smooth body: every grain held up by sand or the floor right under it, or lying still; only a grain
-    // with air under it, falling, is drawn as a small grain, below. So a heap that sinks as it drains stays one body.)
+    // (the heap's smooth body: every grain lying still, on the floor, or resting on a grain that lies still; a grain in
+    // the air or on a falling one is drawn as a small grain, below: a stream stays grains, never a rod)
     const sx0 = Math.max(0, fx0 - 1);
     const sx1 = Math.min(cols - 1, fx1 + 1);
     for (let y = Math.max(0, fy0 - 1); y <= Math.min(rows - 1, fy1 + 1); y++) {
       for (let x = sx0; x <= sx1; x++) {
         const i = y * cols + x;
-        sg[i] = g[i] && (y === rows - 1 || g[i + cols] || P.still(tray, i)) ? g[i] : 0;
+        sg[i] = g[i] && (y === rows - 1 || P.still(tray, i) || (g[i + cols] && P.still(tray, i + cols))) ? g[i] : 0;
       }
     }
     for (let y = fy0; y <= fy1; y++) {
@@ -327,7 +330,9 @@ export function createStrooien() {
     const T = P.POURS[tone];
     // (a palm pours a little more and a little wider, never a solid block: a stream denser than about three grains a
     // step lands faster than any heap can spread, and stacks into a pillar)
-    src.carry = (src.carry || 0) + T.rate * (big ? 1.2 : 1) * (faint ? FAINT : 1);
+    // (at the cap a stream runs thinner, a quarter, more so the further the peak stands over it: the heap sinks slowly)
+    const thin = atCap ? (over > 0.02 ? 0.12 : 0.25) : 1;
+    src.carry = (src.carry || 0) + T.rate * (big ? 1.2 : 1) * (faint ? FAINT : 1) * thin;
     const n = Math.floor(src.carry);
     if (n < 1) return;
     src.carry -= n;
@@ -352,6 +357,27 @@ export function createStrooien() {
     streams = hands.length + autos.length;
     if (!streams) pourSince = -1;
     else if (pourSince < 0) pourSince = clock;
+    // Never full: while the heap's peak (its first grain from the top that is not falling) stands at the cap, every
+    // stream runs thinner and the whole sand sinks as one body in one slow, even glide (the layer moves a part of a
+    // cell, then the model a whole row, the bottom row out under the ledge): 0.6 to 1.2 rows a second (3 to 6 px/s),
+    // never in jerks or pauses. With reduced motion the heap grows wider at the cap instead (core/strooi.js land) and
+    // only a full width sinks, a row in a second, at most every second. (First, before this frame's steps: the picture
+    // and the model move together.)
+    over = P.peak(tray) - P.CAP;
+    // (on at the cap, off only once the peak is clearly under it: the streams never flick between thick and thin)
+    atCap = !reduced && (atCap ? over >= -0.03 : over >= -0.005);
+    if (sinkOff === 0) sinking = reduced ? !!tray.full && clock - sankAt >= 1 : over >= 0;
+    if (sinking) {
+      sinkOff += dt * (reduced ? 1 : clamp(0.6 + over * tray.rows * 0.4, 0.6, 1.2));
+      if (sinkOff >= 1) {
+        shiftLayer();
+        shifts++;
+        tray.full = false;
+        sankAt = clock;
+        sinkOff = 0;
+        sinking = reduced ? false : P.peak(tray) - P.CAP >= 0; // (still at the cap: the glide goes on, no pause)
+      }
+    }
     const T = P.POURS[tone];
     // the model's clock: slower at Langzaam and as the session ends (motion.speed follows the fade)
     const rate = 22 + 24 * clamp(Number.isFinite(motion.speed) ? motion.speed : 0.6, 0.1, 1);
@@ -362,22 +388,7 @@ export function createStrooien() {
       for (const h of hands) pourAt(h, h.x, h.y, h.col, h.big);
       for (const a of autos) pourAt(a, a.x, a.y, a.col, false);
       if (reduced) tray.moving = 0;
-      else P.step(tray, T.flow, Infinity); // (no draining of single cells: the heap sinks as one body, below)
-    }
-    // Never full: at the cap the heap only grows wider (sand runs along its flat top to the edge: core/strooi.js);
-    // once the whole width stands at the cap the sand sinks one row as one body, gliding (the layer moves a part of a
-    // cell, then the model a whole row, the bottom row out under the ledge): in half a second, at most every 0.4 s;
-    // with reduced motion in a second, at most every three seconds.
-    if (sinkOff === 0 && tray.full && clock - sankAt >= (reduced ? 3 : 0.4)) sinking = true;
-    if (sinking) {
-      sinkOff += dt * (reduced ? 1 : 2);
-      if (sinkOff >= 1) {
-        shiftLayer();
-        tray.full = false;
-        sankAt = clock;
-        sinking = false;
-        sinkOff = 0;
-      }
+      else P.step(tray, T.flow);
     }
     live = reduced ? [...hands, ...autos] : [];
     // (with reduced motion nothing drains by itself: only a full width sinks, so a high heap alone keeps nothing awake)
@@ -433,7 +444,7 @@ export function createStrooien() {
 
   function draw() {
     paint();
-    const off = sinkOff > 0 ? `translate3d(0,${(sinkOff * cell).toFixed(1)}px,0)` : '';
+    const off = sinkOff > 0 ? `translate3d(0,${((sinkOff * H) / tray.rows).toFixed(1)}px,0)` : '';
     if (off !== shownOff) {
       fx.style.transform = off;
       shownOff = off;
@@ -487,6 +498,10 @@ export function createStrooien() {
       cell: Math.round(cell * 10) / 10,
       next: (next % ncol) + 1,
       trickles: trickles.size,
+      sink: Math.round(sinkOff * 1000) / 1000,
+      shifts,
+      atCap,
+      rowPx: tray ? H / tray.rows : 0,
     }),
   };
 }
