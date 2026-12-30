@@ -1,8 +1,8 @@
 # Store listing (Nederlands)
 
 Voor Play Console (hoofdvermelding in de winkel, Nederlands). De limiet van de winkel staat tussen haakjes;
-`tests/unit/android.test.mjs` telt mee. Niets hiervan staat in een winkel: zie
-[docs/how-to/android.md](../docs/how-to/android.md). Luwte is een werknaam; verandert de naam, dan ook deze tekst.
+`tests/unit/android.test.mjs` telt mee. Nog niet in Play: zie [docs/how-to/android.md](../docs/how-to/android.md);
+`tools/play.py listing` zet het erin. Luwte is een werknaam: `node tools/brand.mjs --name …` past ook deze tekst aan.
 
 Alles hier moet waar zijn van de app zoals die nu is. Geen medische of therapeutische claims.
 

@@ -1,8 +1,8 @@
 // The pictures of the public site and the Play listing, all from the real app (nothing painted by hand):
 //   web/icon-192.png, icon-512.png, icon-maskable-512.png, icon-180.png  from web/icon.svg (PWA install, iOS home screen)
 //   web/og.jpg                          1200 x 630, the link preview (Open Graph) and the about pages' picture
-//   store/feature-graphic-1024x500.jpg   Play's feature graphic
-//   store/screenshots/<set>/NN-<name>.jpg Play's screenshots: phone, 7" and 10" tablet, all 16:9 landscape
+//   store/feature-graphic-1024x500.jpg   Play's feature graphic (nl; -en- for English)
+//   store/screenshots/<lang>/<set>/NN-<name>.jpg  Play's screenshots: phone, 7" and 10" tablet, all 16:9 landscape
 // The name on og.jpg and the feature graphic is brand.json's wordmark. JPEG (no alpha), as Play wants.
 // Needs the dev server:   npm run serve   (or node tools/serve.mjs <port>)   then   node tools/store-art.mjs [port] [only]
 // only: icons | og | feature | shots
@@ -40,7 +40,7 @@ if (want('icons')) {
 
 /** A page of the app at w x h CSS px, `scale` device px per CSS px, with these settings. */
 async function app(w, h, scale, profile = {}, device = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale, hasTouch: true, locale: 'nl-NL' });
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale, hasTouch: true, locale: device.lang === 'en' ? 'en-GB' : 'nl-NL' });
   await ctx.addInitScript(
     ([p, d]) => {
       if (sessionStorage.getItem('seeded')) return;
@@ -131,8 +131,8 @@ const SHOTS = [
   }],
 ];
 
-async function scenePicture(w, h, scale, name, scene, act) {
-  const pg = await app(w, h, scale, scene ? { scene } : {}, scene ? {} : { started: false });
+async function scenePicture(w, h, scale, name, scene, act, lang = 'nl') {
+  const pg = await app(w, h, scale, scene ? { scene } : {}, scene ? { lang } : { started: false, lang });
   if (scene && !(await has(pg, scene))) {
     await pg.context().close();
     return null;
@@ -161,7 +161,10 @@ async function poster(w, h, file, line) {
 }
 
 if (want('og')) await poster(1200, 630, `${root}web/og.jpg`, 'rustig aanraakspel zonder woorden');
-if (want('feature')) await poster(1024, 500, `${root}store/feature-graphic-1024x500.jpg`, 'rustig aanraakspel zonder woorden');
+if (want('feature')) {
+  await poster(1024, 500, `${root}store/feature-graphic-1024x500.jpg`, 'rustig aanraakspel zonder woorden');
+  await poster(1024, 500, `${root}store/feature-graphic-en-1024x500.jpg`, 'calm touch play without words');
+}
 
 if (want('shots')) {
   // Play: 16:9, every side 320 to 3840 px. CSS size x scale = the file's size.
@@ -170,19 +173,21 @@ if (want('shots')) {
     ['tablet-7-1920x1080', 960, 540, 2],
     ['tablet-10-2560x1440', 1280, 720, 2],
   ];
+  // per language: the chooser's title and the carer screen are in the carer language (the scenes have no words)
+  for (const lang of ['nl', 'en'])
   for (const [set, w, h, scale] of SETS) {
-    const dir = `${root}store/screenshots/${set}`;
+    const dir = `${root}store/screenshots/${lang}/${set}`;
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     let n = 0;
     for (const [name, scene, act] of SHOTS) {
       if (n === 8) break; // Play takes up to 8 per set
-      const buf = await scenePicture(w, h, scale, name, scene, act);
+      const buf = await scenePicture(w, h, scale, name, scene, act, lang);
       if (!buf) continue;
       n++;
       writeFileSync(`${dir}/${String(n).padStart(2, '0')}-${name}.jpg`, buf);
     }
-    console.log(`store/screenshots/${set}: ${n}`);
+    console.log(`store/screenshots/${lang}/${set}: ${n}`);
   }
 }
 await browser.close();

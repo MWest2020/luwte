@@ -1,8 +1,9 @@
 # Store listing (English)
 
 For Play Console (store listing, English translation). The store's limit is in brackets;
-`tests/unit/android.test.mjs` counts along. None of this is in a store: see
-[docs/how-to/android.md](../docs/how-to/android.md). Luwte is a working name; if the name changes, change this text too.
+`tests/unit/android.test.mjs` counts along. Not in Play yet: see [docs/how-to/android.md](../docs/how-to/android.md);
+`tools/play.py listing` puts it there (as en-GB). Luwte is a working name: `node tools/brand.mjs --name …` changes this
+text too.
 
 Everything here must be true of the app as it is now. No medical or therapeutic claims.
 

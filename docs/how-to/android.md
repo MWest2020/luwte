@@ -1,8 +1,9 @@
 # The Android app
 
-**Not in any store. Nothing here has been sent to Google Play.** The app exists as files built on the agent host, for
-a test on a tablet by hand. A Play Console app, also one on the internal testing track only, is a new thing outside
-this private repository: it needs Mark's explicit OK first ([Google Play](#google-play-not-done-needs-marks-ok), below).
+**Google Play, internal testing: Mark's OK of 30 Dec 2026** ("En beide voor Luwte": a public web app and Play
+internal testing). Not in Play yet: the app has to be created in Play Console by Mark, who also uploads the first AAB
+([The steps for Mark](#the-steps-for-mark-internal-testing)). Everything for it is ready: the signed AAB, the texts,
+the pictures, the answers to Play's forms, the privacy page, and `tools/play.py` for every build after the first.
 
 **Not yet run on Android.** The agent host has no Android emulator (no KVM) and no tablet. The APK is built, signed
 and checked as a file ([Checks](#build)); that it starts, plays and stays in front on a real tablet is the first thing
@@ -113,9 +114,10 @@ Made on 28 Dec 2026, in the same way and the same kind of place as Bazibo's uplo
 - **certificate SHA-256**:
   `72:E6:19:F2:4E:DD:0D:4F:78:0E:A6:0C:35:12:49:6B:87:98:1C:9F:D3:06:98:A2:38:DC:5B:3B:C1:AB:99:AD`
   (SHA-1 `2E:A9:3A:1D:14:95:C5:ED:97:DE:3F:2D:8B:86:2B:C5:7C:ED:E1:84`); also `CERT` in `tools/build-apk.sh`;
-- **backup: not yet.** Bazibo's key is also in OpenBao (`kv/bubbels/play-upload`: `keystore_b64`, `store_password`,
-  `key_alias`, `key_password`). Luwte's should go to `kv/luwte/play-upload` with the same fields. Until then the key
-  exists in one place only.
+- **backup:** OpenBao KV v2 `kv/luwte/play-upload` (fields `keystore_b64`, `store_password`, `key_alias`,
+  `key_password`; written 28 Dec 2026, 23:33 UTC). Checked on 30 Dec 2026: the stored keystore's SHA-256 is the
+  local file's. To restore: write `keystore_b64` (base64-decoded) to `~/.config/luwte/upload-keystore.jks` and the
+  other three into `keystore.properties` (mode 600).
 
 Never print, commit or mail the keystore or its password (`*.jks`, `*.keystore`, `keystore.properties`, `*.apk` and
 `*.aab` are in `.gitignore`).
@@ -181,75 +183,99 @@ There is no server and no data outside the tablet.
   over a newer one: uninstall first, then install the older APK. The settings start again at the defaults.
 - **A build that is not right and not yet on a tablet:** do not hand it out; nothing was published.
 
-## Google Play: NOT DONE, needs Mark's OK
+## Google Play
 
-Nothing below has been done. No app exists in Play Console, no API was called, no file was uploaded. The repository
-is private; a Play Console app registers the name `work.westerweel.luwte` with Google **for good** (a package name can
-never be reused or changed after the first upload), and Luwte is still a working name. So: only after Mark's explicit
-OK. The internal testing track itself is not public: only people on the testers list, with the opt-in link, can
-install, and Google does not review the app for it.
+Mark's OK for **internal testing** came on 30 Dec 2026. Internal testing is not public: only the Google accounts on the
+testers list can install, through an opt-in link, and Google does not review the app for it. Closed, open and
+production tracks are a new decision (a store release: ask Mark first).
 
-The texts: [store/listing-nl.md](../../store/listing-nl.md), [store/listing-en.md](../../store/listing-en.md), the
-privacy draft [store/privacy.md](../../store/privacy.md), the 512 px icon `store/icon-512.png`. Screenshots and the
-feature graphic (1024 x 500) are not made yet; internal testing does not need them.
+| | |
+|---|---|
+| Package | `work.westerweel.luwte`: **permanent from the first upload** (Play never lets a package name be reused or changed). No user sees it, so a different app name later is no problem: the name in Play, on the launcher and in the app can change with every update (`node tools/brand.mjs --name …`, docs/how-to/preview.md) |
+| App name in Play | `Luwte` until Mark picks the name (`brand.json`) |
+| AAB | `luwte-<version>.aab`, signed with the upload key (`tools/build-apk.sh`); for Mark on the GitHub pre-release `v<version>-test1` |
+| Play App Signing | Google keeps the app signing key; ours is the upload key (SHA-256 below, step 12) |
+| Privacy policy URL | https://luwte-dwc.pages.dev/privacy |
+| Website | https://luwte-dwc.pages.dev/over |
+| Contact e-mail | `mark@westerweel.work` (as on the privacy page) |
+| Category | `App`, `Entertainment` ([why](#before-anything-wider-than-internal-testing)) |
+| Texts | [store/listing-nl.md](../../store/listing-nl.md) (nl-NL, the default) and [store/listing-en.md](../../store/listing-en.md) (en-GB) |
+| Pictures | `store/icon-512.png`; `store/feature-graphic-1024x500.jpg` (nl), `store/feature-graphic-en-1024x500.jpg` (en); `store/screenshots/<nl\|en>/phone-1920x1080/`, `tablet-7-1920x1080/`, `tablet-10-2560x1440/` (16:9, JPEG, up to 8 each). All from the real app: `node tools/store-art.mjs <port>` |
+| Forms | Data safety, content rating, target audience, ads and the rest: [below](#before-anything-wider-than-internal-testing) |
 
-### The steps for Mark (internal testing only)
+**What the Play API can and cannot do.** Our service account (Bazibo's, `~/.config/bubbels/play-service-account.json`)
+reaches an app only once Play knows its package name, and Play learns that from the first AAB uploaded **in Play
+Console**: before, every call answers `404 Package not found: work.westerweel.luwte` (checked 30 Dec 2026). So the
+first upload cannot be scripted; Mark's steps below are the minimum. After them:
 
-Needed: the Play Console account that has Bazibo, and the file
-`~/luwte-builds/<version>-<code>-<commit>/luwte-<version>.aab` from the agent host (ask the agent to send it or put it
-where you can reach it).
+```sh
+uv run --with google-auth --with requests python -I tools/play.py check        # can we reach the app? (changes nothing)
+uv run --with google-auth --with requests python -I tools/play.py listing      # dry run: texts nl-NL + en-GB, screenshots, graphic, icon
+uv run --with google-auth --with requests python -I tools/play.py listing --commit
+uv run --with google-auth --with requests python -I tools/play.py internal ~/luwte-builds/<dir>/luwte-<version>.aab --notes "…" --commit
+```
 
-1. Open https://play.google.com/console and choose **Create app** (top right of **All apps**).
+`internal` uploads to Internal testing only. While the app has never been published, Play accepts only a *draft*
+release there; the script then makes it a draft and Mark presses **Roll out** once. If `check` answers 403 instead of
+404, the service account lacks rights on the new app: Play Console › **Users and permissions** › the service account ›
+**Edit** › **App permissions** › **Add app** › Luwte, with *Release apps to testing tracks* and *Manage store
+presence* (Bazibo's account has them for Bazibo only if it was given app rights rather than account rights).
+
+### The steps for Mark (internal testing)
+
+Needed: the Play Console account that has Bazibo, and the AAB from the pre-release (step 6).
+
+1. Open https://play.google.com/console › **All apps** › **Create app** (top right).
 2. Fill in:
    - App name:
      ```
      Luwte
      ```
-   - Default language: `Dutch (Netherlands) – nl-NL`
+   - Default language: `Nederlands – nl-NL`
    - App or game: `App`
    - Free or paid: `Free`
    - Tick both declarations (Developer Programme Policies, US export laws).
-3. Choose **Create app**.
-4. In the left menu: **Test and release** › **Testing** › **Internal testing**.
-5. Tab **Testers** › **Create email list**. List name:
+3. **Create app**.
+4. Left menu: **Test and release** › **Testing** › **Internal testing** › tab **Testers** › **Create email list**.
+   List name:
    ```
    Luwte intern
    ```
-   Add the Google accounts of the testers (your own first), one per line, **Save changes**, and tick the list.
-   Feedback address: your own e-mail address. **Save**.
-6. Tab **Releases** › **Create new release**.
-7. Under **App integrity** / Play App Signing choose **Use a Google-generated key** (the default; **Choose signing
-   key** only if it is not preselected). Google then keeps the app signing key; the key on the agent host is the
-   upload key.
-8. **Upload** the file `luwte-<version>.aab`. Play Console must show package `work.westerweel.luwte`, the version
-   code and the version name. This is the moment the package name becomes permanent.
-9. Release name: leave what Play fills in. Release notes:
+   Add the testers' Google accounts (your own first), **Save changes**, tick the list, **Save**.
+5. Tab **Releases** › **Create new release**. Under *App integrity* keep **Use a Google-generated key** (the default).
+6. **Upload** the AAB, downloaded from the link in the mail (the pre-release `v<version>-test1`). Play shows package
+   `work.westerweel.luwte`; this is the moment the package name becomes permanent.
+7. Release notes:
    ```
    <nl-NL>
-   Eerste testversie: Water, Zand, Licht en Wind.
+   Eerste testversie via Google Play.
    </nl-NL>
    ```
-10. **Next**, then **Save and publish** (or **Start rollout to Internal testing**). Warnings about a missing store
-    listing do not block internal testing.
-11. Back on the tab **Testers**: **Copy link** under "How testers join your test". Open that link on the tablet,
-    signed in with a tester's Google account, **Accept invitation**, then **Download it on Google Play**.
-12. Check in **Test and release** › **Setup** › **App signing** that the *upload key certificate* SHA-256 is:
-    ```
-    72:E6:19:F2:4E:DD:0D:4F:78:0E:A6:0C:35:12:49:6B:87:98:1C:9F:D3:06:98:A2:38:DC:5B:3B:C1:AB:99:AD
-    ```
+8. **Next** › **Save and publish** (or **Start rollout to Internal testing**). Warnings about the store listing or App
+   content do not block internal testing.
+9. Tab **Testers** › **Copy link** under "How testers join your test". Open it on the tablet with a tester's Google
+   account › **Accept invitation** › **Download it on Google Play**.
+10. Tell the agent it is done. From then on the agent fills the listing (texts, screenshots) and uploads every next
+    build with `tools/play.py`.
+
+Optional, for checking: **Test and release** › **Setup** › **App signing**: the *upload key certificate* SHA-256 must be
+```
+72:E6:19:F2:4E:DD:0D:4F:78:0E:A6:0C:35:12:49:6B:87:98:1C:9F:D3:06:98:A2:38:DC:5B:3B:C1:AB:99:AD
+```
 
 Play Console's wording moves now and then; the order (create app, testers list, release, upload, roll out, opt-in
 link) does not. Every later build needs a higher version code (`android/version.properties`).
+
+**A tablet that has the sideloaded APK** (a GitHub pre-release) must uninstall it before installing from Play: Play's
+copy is signed with Google's app signing key, the APK with the upload key.
 
 ### Before anything wider than internal testing
 
 Closed, open or production tracks need the whole **App content** section, a store listing with screenshots, and
 Google's review. The answers, so they are ready; none has been entered anywhere.
 
-**Privacy policy.** Play wants a public URL for every app, also one that collects nothing. Luwte has no public page.
-The text is drafted in [store/privacy.md](../../store/privacy.md) (nl and en) and published nowhere: where it goes
-(a page on westerweel.work, or a site of Luwte's own) is Mark's decision, and a new public page needs his explicit
-"mag openbaar". Internal testing can start without it.
+**Privacy policy.** https://luwte-dwc.pages.dev/privacy (since 30 Dec 2026; `web/privacy.html`, Dutch and English,
+for the app and the web version). Play wants it for every app, also one that collects nothing.
 
 **Data safety.**
 
