@@ -260,8 +260,8 @@ Needed: the Play Console account that has Bazibo, and the AAB from the pre-relea
    content do not block internal testing.
 9. Tab **Testers** › **Copy link** under "How testers join your test". Open it on the tablet with a tester's Google
    account › **Accept invitation** › **Download it on Google Play**.
-10. Tell the agent it is done. From then on the agent fills the listing (texts, screenshots) and uploads every next
-    build with `tools/play.py`.
+10. Tell the agent it is done. From then on the agent uploads every next build with `tools/play.py`; the listing
+    (texts, screenshots) follows Mark's answer on issue #13 (Geluiden's AI-generated pictures in a store listing).
 
 Optional, for checking: **Test and release** › **Setup** › **App signing**: the *upload key certificate* SHA-256 must be
 ```
