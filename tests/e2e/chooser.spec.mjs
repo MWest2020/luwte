@@ -13,15 +13,15 @@ async function fresh(page) {
 
 const box = (page, sel) => page.locator(sel).boundingBox();
 
-test('a new device opens on the chooser, for the carer: five large tiles (four scenes and Klank), a title and how to come back', async ({ page }) => {
+test('a new device opens on the chooser, for the carer: seven large tiles (four scenes, three activities), a title and how to come back', async ({ page }) => {
   await fresh(page);
   await expect(page.locator('#kiezen')).toBeVisible();
   await expect(page.locator('#kiezen')).toHaveAttribute('data-mode', 'eerst');
   await expect(page.locator('#kiezen-title')).toBeVisible();
   await expect(page.locator('.k-hint')).toContainText('hoek rechtsboven 1 seconde');
   const tiles = page.locator('.k-tile');
-  await expect(tiles).toHaveCount(5);
-  for (let i = 0; i < 5; i++) {
+  await expect(tiles).toHaveCount(7);
+  for (let i = 0; i < 7; i++) {
     const b = await tiles.nth(i).locator('img').boundingBox();
     expect(b.width).toBeGreaterThanOrEqual(120);
     expect(b.height).toBeGreaterThanOrEqual(120);
@@ -148,7 +148,7 @@ test('two switches and the keyboard on the chooser: one moves, the other picks; 
   const p2 = await page.context().newPage();
   await open(p2, { start: 'kiezen', scene: 'water', access: 'toetsenbord' });
   await p2.keyboard.press('ArrowLeft');
-  await expect(p2.locator('.k-tile.on')).toHaveAttribute('data-scene', 'klank'); // (round to the last tile)
+  await expect(p2.locator('.k-tile.on')).toHaveAttribute('data-scene', 'geluiden'); // (round to the last tile)
   await p2.keyboard.press('ArrowRight');
   await p2.keyboard.press('ArrowRight');
   await expect(p2.locator('.k-tile.on')).toHaveAttribute('data-scene', 'zand');
@@ -225,7 +225,7 @@ test('a slow press, a press that drifts and a palm all pick the tile they went d
 
 test('one switch: a press on a ring that has come to rest wakes it; it does not pick (no time limit to look)', async ({ page }) => {
   await open(page, { start: 'kiezen', scene: 'water', access: 'schakelaar', scanSeconds: 1.5 });
-  await expect(page.locator('.k-tile.on')).toHaveClass(/resting/, { timeout: 16000 });
+  await expect(page.locator('.k-tile.on')).toHaveClass(/resting/, { timeout: 26000 }); // (two idle rounds over seven tiles: 21 s)
   await page.keyboard.press('Space');
   expect((await state(page)).chooser).toBe(true);
   await expect(page.locator('.k-tile.on')).not.toHaveClass(/resting/);

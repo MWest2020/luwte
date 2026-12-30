@@ -29,17 +29,19 @@
     <div id="veil" aria-hidden="true"></div>
   </div>
   <div id="strip" aria-hidden="true" hidden></div>
-  <div id="kiezen" hidden data-mode="eerst" tabindex="-1" role="region" aria-label="Kies een scène" data-t-label="k.title">
+  <div id="kiezen" hidden data-mode="eerst" tabindex="-1" role="region" aria-label="Kies een scène of activiteit" data-t-label="k.title">
     <div class="k-head">
       <p class="wordmark" aria-hidden="true">luwte</p>
-      <h1 id="kiezen-title" tabindex="-1" data-t="k.title">Kies een scène</h1>
+      <h1 id="kiezen-title" tabindex="-1" data-t="k.title">Kies een scène of activiteit</h1>
     </div>
-    <div class="k-tiles" role="group" aria-label="Kies een scène" data-t-label="k.title">
+    <div class="k-tiles" role="group" aria-label="Kies een scène of activiteit" data-t-label="k.title">
       <button type="button" class="k-tile" data-scene="water" aria-label="Water" data-t-label="s.water"><span class="k-pic"><img src="img/water.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.water">Water</span></button>
       <button type="button" class="k-tile" data-scene="zand" aria-label="Zand" data-t-label="s.zand"><span class="k-pic"><img src="img/zand.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.zand">Zand</span></button>
       <button type="button" class="k-tile" data-scene="licht" aria-label="Licht" data-t-label="s.licht"><span class="k-pic"><img src="img/licht.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.licht">Licht</span></button>
       <button type="button" class="k-tile" data-scene="wind" aria-label="Wind" data-t-label="s.wind"><span class="k-pic"><img src="img/wind.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.wind">Wind</span></button>
       <button type="button" class="k-tile" data-scene="klank" aria-label="Klank" data-t-label="s.klank"><span class="k-pic"><img src="img/klank.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.klank">Klank</span></button>
+      <button type="button" class="k-tile" data-scene="strooien" aria-label="Strooien" data-t-label="s.strooien"><span class="k-pic"><img src="img/strooien.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.strooien">Strooien</span></button>
+      <button type="button" class="k-tile" data-scene="geluiden" aria-label="Geluiden" data-t-label="s.geluiden"><span class="k-pic"><img src="img/geluiden.jpg" alt="" width="300" height="400"></span><span class="k-name" aria-hidden="true" data-t="s.geluiden">Geluiden</span></button>
     </div>
     <p class="k-hint">Later een andere scène of andere instellingen: houd de hoek rechtsboven 1 seconde vast.</p>
   </div>
@@ -86,7 +88,7 @@
     </div>
     <span class="gap"></span>
     <div class="acts">
-    <button type="button" id="choose-now" class="big kies"><svg class="tiles4" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span data-t="c.choose">Andere scène kiezen<small data-t="c.choose.sub">met de plaatjes</small></span></button>
+    <button type="button" id="choose-now" class="big kies"><svg class="tiles4" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1.4" y="5" width="4.4" height="6" rx="1.2"/><rect x="7" y="5" width="4.4" height="6" rx="1.2"/><rect x="12.6" y="5" width="4.4" height="6" rx="1.2"/><rect x="18.2" y="5" width="4.4" height="6" rx="1.2"/><rect x="4.2" y="13" width="4.4" height="6" rx="1.2"/><rect x="9.8" y="13" width="4.4" height="6" rx="1.2"/><rect x="15.4" y="13" width="4.4" height="6" rx="1.2"/></svg><span data-t="c.choose">Andere scène kiezen<small data-t="c.choose.sub">met de plaatjes</small></span></button>
     <button type="button" id="all-still" class="big stil" aria-pressed="false"><span class="bars" aria-hidden="true"></span><span data-t="c.still">Alles stil<small data-t="c.still.sub">zet geluid en beweging uit</small></span></button>
     <button type="button" id="resume" class="big verder"><span data-t="c.resume">Verder spelen</span><svg class="chev" viewBox="0 0 12 20" aria-hidden="true" focusable="false"><path d="M2 2l8 8-8 8"/></svg></button>
     </div>
@@ -274,9 +276,13 @@
             <label><input type="radio" name="scene" value="zand"><span><img class="pic" src="img/zand.jpg" alt="" width="300" height="400"><i data-t="s.zand">Zand</i></span></label>
             <label><input type="radio" name="scene" value="licht"><span><img class="pic" src="img/licht.jpg" alt="" width="300" height="400"><i data-t="s.licht">Licht</i></span></label>
             <label><input type="radio" name="scene" value="wind"><span><img class="pic" src="img/wind.jpg" alt="" width="300" height="400"><i data-t="s.wind">Wind</i></span></label>
-            <label><input type="radio" name="scene" value="klank"><span><img class="pic" src="img/klank.jpg" alt="" width="300" height="400"><i data-t="s.klank">Klank</i><small class="kind" data-t="s.activity">activiteit</small></span></label>
+            <label class="act"><input type="radio" name="scene" value="klank" aria-describedby="klank-note"><span><img class="pic" src="img/klank.jpg" alt="" width="300" height="400"><i data-t="s.klank">Klank</i><small class="kind" data-t="s.activity">activiteit</small></span></label>
+            <label class="act"><input type="radio" name="scene" value="strooien" aria-describedby="strooien-note"><span><img class="pic" src="img/strooien.jpg" alt="" width="300" height="400"><i data-t="s.strooien">Strooien</i><small class="kind" data-t="s.activity">activiteit</small></span></label>
+            <label class="act"><input type="radio" name="scene" value="geluiden" aria-describedby="geluiden-note"><span><img class="pic" src="img/geluiden.jpg" alt="" width="300" height="400"><i data-t="s.geluiden">Geluiden</i><small class="kind" data-t="s.activity">activiteit</small></span></label>
           </div>
-          <p class="note" id="klank-note" data-t="s.klank.note">Klank: klankstaven over het hele scherm, elke aanraking een zachte toon; alle tonen passen bij elkaar. Prikkelarm: een zachtere toon, minder licht, geen kringen. Prikkelrijk: tot zeven staven en een vollere toon.</p>
+          <p class="note act-note" id="klank-note" data-t="s.klank.note">Klank: klankstaven over het hele scherm, elke aanraking een zachte toon; alle tonen passen bij elkaar. Prikkelarm: een zachtere toon, minder licht, geen kringen. Prikkelrijk: tot zeven staven en een vollere toon.</p>
+          <p class="note act-note" id="strooien-note" data-t="s.strooien.note">Strooien: elke hand strooit zacht zand, met een zacht ruisend geluid; elke aanraking een volgende kleur. Het loopt nooit vol. Prikkelarm (grijs en stil): drie rustige tinten, en het zand ligt meteen op zijn plek. Prikkelrijk: zeven kleuren.</p>
+          <p class="note act-note" id="geluiden-note" data-t="s.geluiden.note">Geluiden: raak een dier aan en het laat zijn geluid horen (een echte opname, alle even zacht) en beweegt even mee. Geen vragen, niets fout. Prikkelarm (grijs en stil): vier rustige dieren, niets beweegt. Prikkelrijk: acht, ook varken en blaffende hond.</p>
         </fieldset>
         <fieldset class="plain" id="start-pick">
           <legend class="lab" data-t="s.open">Bij het openen van Luwte</legend>
