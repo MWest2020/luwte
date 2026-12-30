@@ -1465,6 +1465,11 @@ if ('serviceWorker' in navigator && !TEST && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+// In the Android app the carer screen has no links to the public pages: a page opened there and its "Luwte openen"
+// would leave a history in which Back, before the first touch, leads out of the app to that page (MainActivity lets
+// Back go to the WebView's history). The privacy page is the Play listing's privacy URL; on the web the links stay.
+if (globalThis.Capacitor?.isNativePlatform?.()) $('#c-foot').hidden = true;
+
 // ---------- the picture chooser ----------
 
 /** Open the chooser: "eerst" (a new device, for the carer) or "speler" (pictures only). The scene behind sleeps. */

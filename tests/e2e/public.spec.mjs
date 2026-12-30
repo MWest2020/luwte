@@ -33,3 +33,11 @@ test('the about and privacy pages: readable, no axe violations, a way to the app
     expect(ax.violations.map((v) => v.id), f).toEqual([]);
   }
 });
+
+test('in the Android app (Capacitor) the carer screen has no links out to the public pages', async ({ page }) => {
+  await page.addInitScript(() => (window.Capacitor = { isNativePlatform: () => true }));
+  await open(page, {}, { setup: true });
+  await holdCorner(page, 1200);
+  await expect(page.locator('#carer-title')).toBeVisible();
+  await expect(page.locator('#c-foot')).toBeHidden();
+});
