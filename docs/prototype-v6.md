@@ -184,6 +184,24 @@ checked as Bazibo's were (not done here). Open LOW: at Prikkelarm a long pour wi
 in the heap's top band; at the cap a thinned stream looks dotted; Prikkelarm's full-width sink is a 1 s glide, not a
 crossfade; the lower flanks of a full heap look speckled; a little speckle under the horse's mane.
 
+## Frame rate
+
+`tools/luwte-fps.py` (now with Strooien: two hands pouring and moving, five fingers, switch pours; Geluiden: two hands
+touching animal after animal, five fingers, switch presses, idle) on GitHub Actions' clean runner
+(`.github/workflows/fps.yml`, PR #14 at 0f8253c, 4x CPU slowing, headless Chromium with a software compositor). The
+workflow may now take 30 minutes (seven scenes, three passes).
+
+| | Strooien pour / fingers / scan | Geluiden tap / fingers / scan / idle |
+|---|---|---|
+| Tablet 1180x820, colour | 60 / 60 / 60 fps (work 6.4 / 4.5 / 5.2 ms a frame) | 60 / 60 / 60 / 60 (0.3 to 0.4 ms) |
+| Tablet, grey palette and the strip | 60 / 60 / 60 (8.4 / 5.4 / 6.4 ms; p95 up to 17.6) | 60 / 60 / 60 / 60 (0.6 to 0.9 ms) |
+| Phone 390x844 | 60 / 60 / 60 (3.0 to 3.2 ms) | 60 / 60 / 60 / 60 |
+| Phone, grey and the strip | 58 / 60 / 60 | 60 / 60 / 60 / 60 |
+
+Strooien is the heaviest scene (the sand model and its smooth drawing round what changed); its p95 of up to 17.6 ms in
+grey on the tablet is the first scene near a frame's 16.7 ms on this stand-in. On a real cheap tablet this is to be
+measured (not done).
+
 ## Not done here
 
 - Kleur vloeit and Samen, the research's last two activities.
