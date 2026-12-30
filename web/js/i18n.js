@@ -41,6 +41,10 @@ export const T = {
   'lock.again': ['Probeer opnieuw.', 'Try again.'],
   // the bar
   'c.title': ['Begeleider', 'Carer'],
+  'c.about': ['Over Luwte', 'About Luwte'],
+  'c.about.href': ['over.html', 'about.html'],
+  'c.privacy': ['Privacy', 'Privacy'],
+  'c.privacy.href': ['privacy.html', 'privacy.html#en'],
   'c.for': ['Instellingen voor', 'Settings for'],
   'p.maan': ['Profiel maan', 'Profile moon'],
   'p.blad': ['Profiel blad', 'Profile leaf'],
@@ -306,4 +310,5 @@ function setFirstText(el, text) {
 export function applyDom(root = document) {
   for (const el of root.querySelectorAll('[data-t]')) setFirstText(el, t(el.dataset.t));
   for (const el of root.querySelectorAll('[data-t-label]')) el.setAttribute('aria-label', t(el.dataset.tLabel));
+  for (const el of root.querySelectorAll('[data-t-href]')) el.setAttribute('href', t(el.dataset.tHref));
 }

@@ -6,12 +6,16 @@
 // - Cloudflare Access's own paths (/cdn-cgi/) are never touched, and a redirect (an expired Access session) is passed
 //   on as it is, so the browser can follow it to the login.
 // - VERSION changes with every release that changes a file (tests/unit/files.test.mjs checks the list).
-const VERSION = 'luwte-v0.6.1';
+const VERSION = 'luwte-v0.6.3';
 const FILES = [
   './',
   'app.css',
   'manifest.webmanifest',
   'icon.svg',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png',
+  'icon-180.png',
   'js/main.js',
   'js/carer.js',
   'js/chooser.js',
@@ -63,6 +67,11 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// the app's own address: the scope ('/'), or its index.html
+const isApp = (u) => {
+  const root = new URL('./', self.registration ? self.registration.scope : self.location.href).pathname;
+  return u.pathname === root || u.pathname === `${root}index.html`;
+};
 const timeout = (ms) => new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms));
 
 self.addEventListener('fetch', (e) => {
@@ -70,10 +79,13 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/cdn-cgi/')) return;
   if (req.mode === 'navigate') {
+    // only the app itself is kept as './'. The pages about Luwte and its privacy are network pages: a visit to one
+    // must never take the app's place in the cache (and an offline start then show that page)
+    if (!isApp(url)) return;
     e.respondWith(
       Promise.race([fetch(req), timeout(3000)])
         .then((r) => {
-          if (r.ok && !r.redirected && r.type === 'basic') caches.open(VERSION).then((c) => c.put('./', r.clone()));
+          if (r.ok && !r.redirected && r.type === 'basic' && isApp(new URL(r.url || req.url))) caches.open(VERSION).then((c) => c.put('./', r.clone()));
           return r;
         })
         .catch(() => caches.match('./').then((hit) => hit || fetch(req))),

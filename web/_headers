@@ -1,8 +1,13 @@
+# Cloudflare Pages headers (docs/how-to/preview.md). The production address may be found by search engines (Mark,
+# 30 Dec 2026: "beide" for Luwte, a public web app); every other address of the project (a branch's
+# <branch>.luwte-dwc.pages.dev and a deployment's <hash>.luwte-dwc.pages.dev) keeps noindex. Pages also adds noindex
+# to those by itself; the rule below says it in this file too.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-  X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+https://:sub.luwte-dwc.pages.dev/*
+  X-Robots-Tag: noindex, nofollow
 /sw.js
   Cache-Control: no-cache
