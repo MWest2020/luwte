@@ -14,8 +14,8 @@ const browser = await chromium.launch();
 
 async function shot(scene, act, view = null) {
   // view: { w, h, clip } for a scene whose picture is taken from another layout (Klank: as on a tablet held wide)
-  const ctx = await browser.newContext({ viewport: view ? { width: view.w, height: view.h } : { width: W, height: H }, deviceScaleFactor: view ? 1 : 2, hasTouch: true, locale: 'nl-NL' });
-  await ctx.addInitScript((s) => localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', started: true, hinted: true, setup: true }, profiles: { maan: { scene: s, brightness: 1 } } })), scene);
+  const ctx = await browser.newContext({ viewport: view ? { width: view.w, height: view.h } : { width: W, height: H }, deviceScaleFactor: view ? view.dpr || 1 : 2, hasTouch: true, locale: 'nl-NL' });
+  await ctx.addInitScript(([s, p]) => localStorage.setItem('luwte.v1', JSON.stringify({ device: { profile: 'maan', started: true, hinted: true, setup: true }, profiles: { maan: { scene: s, brightness: 1, ...p } } })), [scene, view?.profile || {}]);
   const pg = await ctx.newPage();
   await pg.goto(url);
   await pg.waitForSelector('html[data-ready="1"]');
@@ -68,4 +68,37 @@ if (!ONLY || ONLY === 'klank')
   },
   { w: 820, h: 760, clip: { x: 180, y: 73, width: 460, height: 613 } },
 );
+// Strooien: layered sand, as poured by a few hands one after another (each touch the next colour), a stream still falling
+// from the last; on a 300 x 400 screen (the picture is the whole screen)
+if (!ONLY || ONLY === 'strooien')
+  await shot(
+    'strooien',
+    async (pg, touch) => {
+      for (const [x, ms] of [[150, 4200], [100, 3000], [200, 3000], [150, 3000], [80, 1800], [220, 1800], [150, 2600], [120, 1400]]) {
+        await touch('touchStart', [[x, 40]]);
+        await pg.waitForTimeout(ms);
+        await touch('touchEnd', []);
+        await pg.waitForTimeout(120);
+      }
+      await pg.waitForTimeout(1500);
+      // the last pour still falling: the stream shows what Strooien is
+      await touch('touchStart', [[168, 26]]);
+      await pg.waitForTimeout(1300); // (taken while the hand still pours: its light at the top, the stream below it)
+    },
+    { w: 300, h: 400, dpr: 2, clip: { x: 0, y: 0, width: 300, height: 400 } },
+  );
+// Geluiden: four animals at the edge of the meadow (as at Prikkelarm, two by two, upright), the cow just touched (its
+// light behind it)
+if (!ONLY || ONLY === 'geluiden')
+  await shot(
+    'geluiden',
+    async (pg, touch) => {
+      await pg.waitForTimeout(800); // (the pictures decoded)
+      await touch('touchStart', [[75, 120]]);
+      await pg.waitForTimeout(500);
+      await touch('touchEnd', []);
+      await pg.waitForTimeout(150);
+    },
+    { w: 300, h: 400, dpr: 2, clip: { x: 0, y: 0, width: 300, height: 400 }, profile: { motion: 'stil' } },
+  );
 await browser.close();

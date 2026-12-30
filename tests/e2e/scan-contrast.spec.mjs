@@ -14,7 +14,7 @@ const at = (png, x, y) => {
 };
 const lum = (c) => ratio(c, [0, 0, 0]);
 
-for (const scene of ['zand', 'water', 'licht', 'wind', 'klank']) {
+for (const scene of ['zand', 'water', 'licht', 'wind', 'klank', 'strooien', 'geluiden']) {
   for (const contrast of ['normaal', 'hoog']) {
     for (const brightness of [0.5, 0.85]) {
       test(`scan ring contrast ≥ 3:1 on ${scene}, contrast ${contrast}, brightness ${brightness}`, async ({ page }) => {

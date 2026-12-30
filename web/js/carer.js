@@ -118,6 +118,11 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
       }
       if (key === 'motion' || key === 'session') beforeStill = null;
       render();
+      // an activity chosen: its line on what it does comes into view (it lies under the pictures, often below the fold)
+      if (key === 'scene' && S.ACTIVITIES.includes(v)) {
+        const note = document.getElementById(`${v}-note`);
+        note?.scrollIntoView?.({ block: 'nearest', behavior: document.body.classList.contains('still') ? 'auto' : 'smooth' });
+      }
     }
   });
   // the session length already chosen, chosen again (e.g. after the end): start it again from now
@@ -363,7 +368,9 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     render();
   });
   function renderSteps(q) {
-    const opts = S.SCENES.map((s) => `<option value="${s}">${sceneName(s)}</option>`).join('');
+    // (scenes and activities in two groups)
+    const group = (label, list) => `<optgroup label="${label}">${list.map((s) => `<option value="${s}">${sceneName(s)}</option>`).join('')}</optgroup>`;
+    const opts = group(t('r.scenes'), S.SCENES.filter((s) => !S.ACTIVITIES.includes(s))) + group(t('r.activities'), [...S.ACTIVITIES]);
     const want = q.steps.map((s) => `${s.scene}:${s.min}`).join(',') + t('r.step', { n: 0 });
     if (stepsEl.dataset.sig === want) return;
     stepsEl.dataset.sig = want;

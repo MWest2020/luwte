@@ -11,6 +11,8 @@ import { createZand } from './scenes/zand.js';
 import { createLicht } from './scenes/licht.js';
 import { createWind } from './scenes/wind.js';
 import { createKlank } from './scenes/klank.js';
+import { createStrooien } from './scenes/strooien.js';
+import { createGeluiden } from './scenes/geluiden.js';
 import { createCarer, sceneName as nameOf } from './carer.js';
 import { createChooser } from './chooser.js';
 import { t, setLang, applyDom } from './i18n.js';
@@ -60,7 +62,7 @@ const dim = $('#dim');
 const veil = $('#veil');
 const corner = $('#corner');
 
-const scenes = { water: createWater(), zand: createZand(), licht: createLicht(), wind: createWind(), klank: createKlank() };
+const scenes = { water: createWater(), zand: createZand(), licht: createLicht(), wind: createWind(), klank: createKlank(), strooien: createStrooien(), geluiden: createGeluiden() };
 const label = (sc) => t(`aria.${S.SCENES.includes(sc) ? sc : 'water'}`);
 let scene = null;
 // eslint-disable-next-line prefer-const
@@ -156,7 +158,9 @@ function setAudio() {
 /** Show a scene. A new one (another scene, contrast, busyness or profile) starts fresh; else the player's sand stays. */
 function useScene(name, fresh = true) {
   const c = cur();
-  const sig = [name, c.contrast, name === 'zand' ? '' : c.busy, state.device.profile].join('|'); // Zand has no busyness
+  // (Zand has no busyness, and Strooien keeps its sand through it: only new pours take the new colours; a scene may add
+  // what else makes it new: Geluiden's set of animals follows the preset)
+  const sig = [name, c.contrast, name === 'zand' || name === 'strooien' ? '' : c.busy, state.device.profile, scenes[name]?.sigOf?.(c) ?? ''].join('|');
   if (!fresh && sig === sceneSig && scene) {
     newScan();
     applyLook();
@@ -164,6 +168,7 @@ function useScene(name, fresh = true) {
   }
   sceneSig = sig;
   scene = scenes[name] || scenes.water;
+  scene.reset?.(); // (a scene that keeps what the player made across a resize starts empty here: Strooien's sand)
   scene.configure?.(c);
   scene.quiet?.(ended());
   wasEnded = ended();
@@ -172,7 +177,7 @@ function useScene(name, fresh = true) {
 
 function newScan() {
   const c = cur();
-  const same = scan && c.access !== 'geen' && scan.auto === (c.access === 'schakelaar') && scan.step === c.scanSeconds;
+  const same = scan && c.access !== 'geen' && scan.auto === (c.access === 'schakelaar') && scan.step === c.scanSeconds && scan.n === scene.zones().length;
   if (!same) scan = c.access === 'geen' ? null : createScan(scene.zones().length, c.scanSeconds, c.access === 'schakelaar');
   placeScan(true);
 }
@@ -197,12 +202,17 @@ function layout(force = false) {
   }
   const k = Math.min(dpr, Math.sqrt(SCENE_PIXELS / Math.max(1, r.width * r.height)));
   fx.style.top = ''; // a scene may lay its moving layer over part of the screen only (Wind: the grass band)
+  fx.style.transform = ''; // or glide it (Strooien: its sand sinking as one body)
   fx.style.height = '';
   if (!scene.pixelGrid) {
     fx.width = Math.round(r.width * k);
     fx.height = Math.round(r.height * k);
   }
-  scene.resize(r.width, r.height, { busy: c.busy, contrast: c.contrast, base, fx, top, under, over, above, baseScale: ks, fxScale: k, spriteScale: dpr });
+  scene.resize(r.width, r.height, {
+    busy: c.busy, contrast: c.contrast, base, fx, top, under, over, above, baseScale: ks, fxScale: k, spriteScale: dpr,
+    // (a scene whose zone is known only later, Geluiden's picture once loaded: the ring goes round it at once)
+    zonesChanged: (i) => scan && scan.i === i && placeScan(true),
+  });
   scan = null;
   newScan();
   scene.draw(fx.getContext('2d'), motion());
@@ -239,6 +249,8 @@ function sound(ev) {
   if (!ev) return;
   // Klank: a tone bar, its own voice (every finger its own note: no gap between two, a cap on the voices, audio.js)
   if (ev.klank) return void audio.klankNote(ev.klank.f, ev.klank);
+  // Geluiden: an animal's recorded call (one voice per animal, at most three at once, audio.js)
+  if (ev.call) return void audio.call(ev.call.name, ev.call);
   // the sand's breath (or the wind's) first, the note a moment later (two sounds at the same instant: the calm limiter
   // drops one)
   if (ev.shh) audio.shh(ev.shh);
@@ -260,6 +272,7 @@ function pointOf(e) {
 }
 
 function letGo() {
+  audio.pour(0); // (Strooien: the hands that poured are let go, so is their hiss)
   for (const h of hands.values()) haloEnd(h);
   hands.clear();
   pointerHand.clear();
@@ -919,12 +932,12 @@ function openLock() {
   hideBackHint(true);
   dropPresses(); // a switch held at that moment does not act behind the sheet
   letGo();
-  setAudio();
   if (!state.device.pin) return openCarer('play');
   typed = '';
   showDots();
   endTurn(false); // a change between two steps is done at once behind the sheet
   lock.hidden = false;
+  setAudio(); // (after the sheet is shown: the scene is silent behind it)
   play.inert = true;
   syncHeld();
   if (performance.now() < waitUntil) $('#lock-note').textContent = t('lock.wait');
@@ -1052,10 +1065,10 @@ function openCarer(from = 'play') {
   carerEl.dataset.from = from;
   stopLoop();
   letGo();
-  setAudio();
   endTurn(false);
   carer.open(first);
   carerEl.hidden = false;
+  setAudio(); // (after the sheet is shown: the scene is silent behind it)
   play.inert = true;
   syncHeld();
   (carer.wizardOn() ? $('#wiz-title') : $('#carer-title')).focus();
@@ -1131,6 +1144,7 @@ const running = () => carerShut() && visible() && !chooser.isOpen();
 function stopLoop() {
   if (raf) cancelAnimationFrame(raf);
   raf = 0;
+  audio.pour(0); // a steady sound needs the loop to hold it: no loop (a sheet, the chooser, a hidden page), no hiss
 }
 
 function schedule() {
@@ -1173,6 +1187,12 @@ function frame(t) {
   }
   let more = scene.step(dt, [...hands.values()], m);
   scene.draw(fx.getContext('2d'), m);
+  // Strooien: the steady hiss of pouring sand, as many streams as pour now (none after the end, none in another scene)
+  const hum = !over_ && scene.hum ? scene.hum() : null;
+  audio.pour(hum ? hum.n : 0, hum ? hum.tone : 'gewoon', !!hum?.ease);
+  // a scene's answer that comes later than its touch (Geluiden: a hand that stayed long enough on the next animal)
+  // (always taken, so none waits through the end to sound all at once when the carer adds time)
+  if (scene.later) for (const ev of scene.later()) if (!over_) sound(ev);
   if (scan && scan.auto && !scan.held && !turning && !ended() && scanTick(scan, Math.min(1, real))) {
     placeScan();
     say();

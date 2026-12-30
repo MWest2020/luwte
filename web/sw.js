@@ -6,7 +6,7 @@
 // - Cloudflare Access's own paths (/cdn-cgi/) are never touched, and a redirect (an expired Access session) is passed
 //   on as it is, so the browser can follow it to the login.
 // - VERSION changes with every release that changes a file (tests/unit/files.test.mjs checks the list).
-const VERSION = 'luwte-v0.6.1';
+const VERSION = 'luwte-v0.6.2';
 const FILES = [
   './',
   'app.css',
@@ -35,17 +35,39 @@ const FILES = [
   'js/core/air.js',
   'js/core/klank.js',
   'js/core/scale.js',
+  'js/core/strooi.js',
+  'js/core/geluiden.js',
   'js/scenes/stage.js',
   'js/scenes/water.js',
   'js/scenes/zand.js',
   'js/scenes/licht.js',
   'js/scenes/wind.js',
   'js/scenes/klank.js',
+  'js/scenes/strooien.js',
+  'js/scenes/geluiden.js',
   'img/water.jpg',
   'img/zand.jpg',
   'img/licht.jpg',
   'img/wind.jpg',
   'img/klank.jpg',
+  'img/strooien.jpg',
+  'img/geluiden.jpg',
+  'img/dieren/koe.png',
+  'img/dieren/schaap.png',
+  'img/dieren/paard.png',
+  'img/dieren/eend.png',
+  'img/dieren/kip.png',
+  'img/dieren/kat.png',
+  'img/dieren/varken.png',
+  'img/dieren/hond.png',
+  'snd/koe.mp3',
+  'snd/schaap.mp3',
+  'snd/paard.mp3',
+  'snd/eend.mp3',
+  'snd/kip.mp3',
+  'snd/kat.mp3',
+  'snd/varken.mp3',
+  'snd/hond.mp3',
 ];
 
 self.addEventListener('install', (e) => {
