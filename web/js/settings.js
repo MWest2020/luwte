@@ -65,6 +65,7 @@ export const DEFAULTS = Object.freeze({
   slide: 40,
   ignoreBig: false,
   seq: { on: false, strip: true, steps: [] },
+  preset: '', // the preset the carer chose last for this profile ('' never: the profile began at Gewoon)
 });
 
 // ---------- touch sensitivity (v4) ----------
@@ -184,6 +185,7 @@ function cleanFields(p = {}) {
     slide: pick(Number(p.slide), SLIDES, d.slide),
     ignoreBig: p.ignoreBig === true,
     seq: cleanSeq(p.seq),
+    preset: typeof p.preset === 'string' && Object.hasOwn(PRESETS, p.preset) ? p.preset : '',
   };
 }
 
@@ -388,7 +390,40 @@ export function applyPreset(state, name) {
   const p = state.profiles[id];
   const own = {};
   for (const [sc, o] of Object.entries(p.own || {})) own[sc] = Object.fromEntries(Object.entries(o).filter(([k]) => !PRESET_KEYS.includes(k)));
-  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...p, ...pr, own }) } };
+  return { ...state, profiles: { ...state.profiles, [id]: cleanProfile({ ...p, ...pr, own, preset: name }) } };
+}
+
+/**
+ * The preset "Instellingen terug" goes back to: the one the carer chose last for this profile, else the one it is at
+ * now, else Gewoon (where every profile begins).
+ */
+export function presetTarget(state) {
+  const p = state.profiles[state.device.profile];
+  return p.preset || presetOf(state) || nearestPreset(p);
+}
+
+/**
+ * The preset a profile lies nearest to (a profile from before 0.7 does not know which one the carer chose): the one
+ * with the most of its stimuli values; a tie goes to the calmer one (Prikkelarm, then Gewoon), never up.
+ */
+export function nearestPreset(p) {
+  let best = 'gewoon';
+  let most = -1;
+  for (const name of ['arm', 'gewoon', 'rijk']) {
+    const n = PRESET_KEYS.filter((k) => p[k] === PRESETS[name][k]).length;
+    if (n > most) (most = n), (best = name);
+  }
+  return best;
+}
+
+/**
+ * "Instellingen terug naar <preset>" (behind a second tap): the profile's stimuli back to its preset (presetTarget),
+ * in every scene (a scene's own values for those settings go, as with the preset's own button). What is about the
+ * person and not about stimuli stays, also where a scene has its own: contrast (sight), the way they play (touch,
+ * switches, keys, the scan's pace), the sequence, the start, the session's length and fade, the language, the pincode.
+ */
+export function resetToPreset(state) {
+  return applyPreset(state, presetTarget(state));
 }
 
 /** Which preset the active profile is at now (every scene, no scene's own value for a preset's settings), or ''. */

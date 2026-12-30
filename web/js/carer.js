@@ -44,13 +44,15 @@ function valueWord(k, c) {
 const list = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${t('and')} ${words[words.length - 1]}`);
 const NUMERIC = ['session', 'fade', 'accept', 'debounce', 'tapMin', 'repeatGap', 'slide'];
 
-export function createCarer({ get, set, session, setSession, now, resume, choose, playing, run, stale, runCtl, reduced }) {
+export function createCarer({ get, set, session, setSession, now, resume, choose, startOver, playing, run, stale, runCtl, reduced }) {
   const el = $('#carer');
   let beforeStill = null; // what "Alles stil" changed, to undo it
   let learning = null; // 'key1' | 'key2' while waiting for a switch press
   let scope = 'all'; // 'all': the settings for every scene; 'scene': the playing scene's own
   let wizard = 0; // 0: the whole screen; 1 to 3: the three-step setup's step
   let sureUntil = 0; // "Opnieuw vanaf stap 1" asks a second tap until then
+  let resetSure = 0; // "Instellingen terug naar …" asks a second tap until then
+  let resetFrom = 0; // when it asked
 
   const sceneNow = () => playing();
   const here = () => S.effective(get(), sceneNow());
@@ -169,6 +171,34 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     stopLearning();
     resume();
   });
+  // Opnieuw beginnen: one tap, nothing to confirm (no setting changes): what plays ends, and the profile starts as when
+  // the app opens (the sequence from step 1, the pictures, or its scene empty and calm), with a new session
+  $('#start-over').addEventListener('click', () => {
+    stopLearning();
+    startOver();
+  });
+  // Instellingen terug naar <preset>: a second tap within four seconds confirms it (it changes this profile's settings)
+  $('#preset-reset').addEventListener('click', () => {
+    const btn = $('#preset-reset');
+    const at = performance.now();
+    const name = t(`q.${S.presetTarget(get())}`);
+    if (at > resetSure) {
+      resetSure = at + 4000;
+      resetFrom = at;
+      btn.textContent = t('q.reset.sure', { p: name });
+      $('#preset-reset-done').textContent = t('q.reset.sure', { p: name }); // (a screen reader hears the question)
+      btn.classList.add('sure');
+      setTimeout(() => performance.now() > resetSure && render(), 4100);
+      return;
+    }
+    if (at - resetFrom < 500) return; // a bounce or a double tap is not a second, deliberate tap
+    resetSure = 0;
+    set(S.resetToPreset(get()), 'setting');
+    beforeStill = null;
+    render();
+    $('#preset-reset-done').textContent = t('q.reset.done', { p: name });
+    btn.focus();
+  });
   // hand the tablet over on the picture chooser: the player picks the scene
   $('#choose-now').addEventListener('click', () => {
     stopLearning();
@@ -179,6 +209,8 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     if (!b) return;
     set(S.useProfile(get(), b.dataset.profile), 'profile');
     beforeStill = null;
+    resetSure = 0; // a second tap never resets another profile than the one it asked for
+    $('#preset-reset-done').textContent = '';
     render();
   });
   // arrow keys move between the profiles (a radio group)
@@ -614,6 +646,15 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
     // presets: which one this profile is at now
     const pr = S.presetOf(st);
     for (const p of el.querySelectorAll('[data-preset]')) p.setAttribute('aria-pressed', String(p.dataset.preset === pr));
+    // Instellingen terug: to the preset chosen last; Opnieuw beginnen: its line says where it goes
+    const back = t(`q.${S.presetTarget(st)}`);
+    if (performance.now() > resetSure) {
+      $('#preset-reset').textContent = t('q.reset', { p: back });
+      $('#preset-reset').classList.remove('sure');
+      if ($('#preset-reset-done').textContent.startsWith(t('q.reset.sure', { p: '' }).split(':')[0])) $('#preset-reset-done').textContent = '';
+    }
+    setText('#preset-reset-note', t('q.reset.note', { p: back }));
+    setText('#over-sub', b.seq.on ? t('c.over.seq') : S.opensChooser(st) ? t('c.over.kiezen') : t('c.over.scene', { s: sceneName(b.scene) }));
     // touch
     const lv = S.touchLevel(b);
     $('#touch').value = String(lv < 0 ? nearestLevel(b) : lv);
@@ -735,6 +776,8 @@ export function createCarer({ get, set, session, setSession, now, resume, choose
   /** On opening: nothing half done from an earlier visit. `first`: the first visit on this device (the setup opens). */
   function open(first = false) {
     pinOpen = false;
+    resetSure = 0;
+    $('#preset-reset-done').textContent = '';
     beforeStill = null; // Alles stil's undo belongs to one visit
     scope = 'all'; // every visit starts on the settings for every scene
     stopLearning();

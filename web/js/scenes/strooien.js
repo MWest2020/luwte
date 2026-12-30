@@ -1,7 +1,8 @@
 // Strooien: soft sand poured from the hands, seen from the side, on a dark ledge in the evening: Luwte's second Bazibo
 // activity (the idea of Bazibo's Rusttafel "Strooien"; core/strooi.js). Every hand pours its own stream where it is;
 // each new touch pours the next colour, and a long pour turns slowly to the next, so the sand lies in soft layers. The
-// grains fall, heap up and slide gently off a steep side. Nothing is scored, nothing fails, nothing runs full: at the
+// grains fall, heap up and slide gently off a steep side; where two colours land on each other they blend into a soft
+// seam (0.7; fainter at Prikkelarm). Nothing is scored, nothing fails, nothing runs full: at the
 // cap a stream onto the high heap runs thinner and the whole sand sinks slowly as one body under the ledge. A touch on
 // the heap pours on top of it there.
 //
@@ -73,20 +74,31 @@ export function createStrooien() {
 
   const toCell = (x, y) => ({ x: (x / W) * tray.cols, y: (y / H) * tray.rows });
 
-  /** Every tone's colours, each in its own slots (core/strooi.js SLOT): a preset never recolours the sand poured. */
+  /**
+   * Every tone's colours, each in its own slots (core/strooi.js SLOT): a preset never recolours the sand poured. Then
+   * every blend of two of them (core/strooi.js mixOf): where two colours lay on each other, the grains in between.
+   */
   function palette() {
     ncol = P.POURS[tone].colours;
-    pal = new Uint32Array((P.SLOTS + 1) * 16);
+    pal = new Uint32Array(P.VALUES * 16);
+    const pure = [];
+    const shades = (v, [r, g, b]) => {
+      const at = v * 16;
+      for (let s = 0; s < 8; s++) {
+        const m = 0.9 + s * 0.028; // a grain's own shade: 0.90 .. 1.10
+        pal[at + s] = abgr(r * m, g * m, b * m);
+        const u = m * 1.08 + 0.02; // on the surface: lit from above
+        pal[at + 8 + s] = abgr(r * u + 6, g * u + 5, b * u + 3);
+      }
+    };
     for (const t of Object.keys(P.SLOT)) {
-      P.sandColours(t, contrast).forEach(([r, g, b], c) => {
-        const at = (P.SLOT[t] + c + 1) * 16;
-        for (let s = 0; s < 8; s++) {
-          const m = 0.9 + s * 0.028; // a grain's own shade: 0.90 .. 1.10
-          pal[at + s] = abgr(r * m, g * m, b * m);
-          const u = m * 1.08 + 0.02; // on the surface: lit from above
-          pal[at + 8 + s] = abgr(r * u + 6, g * u + 5, b * u + 3);
-        }
+      P.sandColours(t, contrast).forEach((rgb, c) => {
+        pure[P.SLOT[t] + c + 1] = rgb;
+        shades(P.SLOT[t] + c + 1, rgb);
       });
+    }
+    for (let a = 1; a <= P.SLOTS; a++) {
+      for (let b = 1; b <= P.SLOTS; b++) if (a !== b) shades(P.mixOf(a, b), P.mixRgb(pure[a], pure[b], P.mixWeight(a, b)));
     }
   }
 
@@ -386,6 +398,7 @@ export function createStrooien() {
       }
     }
     const T = P.POURS[tone];
+    tray.mix = T.mix; // (where two colours lie on each other they blend: less, and fainter, at Prikkelarm)
     // the model's clock: slower at Langzaam and as the session ends (motion.speed follows the fade)
     const rate = 22 + 24 * clamp(Number.isFinite(motion.speed) ? motion.speed : 0.6, 0.1, 1);
     // at the cap the streams onto the high heap run thinner, smoothly: together never more than the slow glide carries
@@ -511,6 +524,8 @@ export function createStrooien() {
       sink: Math.round(sinkOff * 1000) / 1000,
       shifts,
       atCap,
+      mixed: tray ? tray.mixed : 0,
+      blends: tray ? tray.g.reduce((n, v) => n + (v >= P.MIXED ? 1 : 0), 0) : 0,
       rowPx: tray ? H / tray.rows : 0,
       air: tray ? tray.g.reduce((n, v, i) => n + (v && i < tray.g.length - tray.cols && !tray.g[i + tray.cols] ? 1 : 0), 0) : 0,
     }),

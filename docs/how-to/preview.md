@@ -31,6 +31,20 @@ curl -s https://luwte-dwc.pages.dev/robots.txt                              # Al
 curl -s https://luwte-dwc.pages.dev/sw.js | grep VERSION                     # the version just deployed
 ```
 
+## A preview (a branch, never production)
+
+Mark sees a change first on a branch address; only his word puts it on production (the deploy above). `--branch`
+anything but `main` makes a preview deployment: production (`luwte-dwc.pages.dev`) does not change.
+
+```sh
+npx --yes wrangler@4 pages deploy web --project-name luwte --branch leelight-0-7 --commit-hash "$(git rev-parse HEAD)"
+curl -sI https://leelight-0-7.luwte-dwc.pages.dev/ | grep -i x-robots-tag   # noindex, nofollow
+curl -s https://luwte-dwc.pages.dev/sw.js | grep VERSION                     # production: still the version it had
+```
+
+The branch alias (`<branch>.luwte-dwc.pages.dev`, the branch name with dots and slashes as dashes) follows the newest
+deployment of that branch; the hash address (`<hash>.luwte-dwc.pages.dev`) stays on that one deployment.
+
 ## Rollback
 
 Instant, no data involved (the app keeps its settings on the tablet only):
@@ -46,11 +60,13 @@ Instant, no data involved (the app keeps its settings on the tablet only):
 
 ## Domain and name
 
-The name is open (Mark chooses; the working title of round 2 is "Leelight", nothing with "stil"). Until then
-everything shows "Luwte". The package id `work.westerweel.luwte` stays whatever the name: Play fixes it at the first
-upload and no user sees it.
+The name is **Leelight** (Mark, mail of 30 Dec 2026: "Leelight it is"), from 0.7.0 on; until 0.6.3 everything showed
+"Luwte". Done with `node tools/brand.mjs --name Leelight` (wordmark `leelight`), `node tools/store-art.mjs <port> og`
+and `feature`; `tests/unit/v7.test.mjs` checks that no page, text or store file a person sees still says Luwte. The
+address stays `luwte-dwc.pages.dev`, and the package id `work.westerweel.luwte` stays whatever the name: Play fixes it
+at the first upload and no user sees it. The Pages project and the repository keep the name `luwte` (not shown).
 
-When the name is chosen:
+For a later rename, or once a domain is chosen (none is bought or attached):
 
 1. `node tools/brand.mjs --name <Name> [--origin https://<domain>]`: title, Open Graph, manifest, the pages, the
    carer texts, the store texts, the Android app name. Then `node tools/store-art.mjs <port> og` and `feature` (the

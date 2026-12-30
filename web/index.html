@@ -6,19 +6,19 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1B262C">
-<title>Luwte · rustig aanraakspel zonder woorden</title>
+<title>Leelight · rustig aanraakspel zonder woorden</title>
 <meta name="description" content="Rustig spel zonder woorden op een tablet, voor volwassenen en jongeren met NAH of een beperking, en hun begeleiders. Elke aanraking een zacht antwoord; niets kan fout gaan.">
-<meta name="application-name" content="Luwte">
+<meta name="application-name" content="Leelight">
 <link rel="canonical" href="https://luwte-dwc.pages.dev/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Luwte">
-<meta property="og:title" content="Luwte · rustig aanraakspel zonder woorden">
+<meta property="og:site_name" content="Leelight">
+<meta property="og:title" content="Leelight · rustig aanraakspel zonder woorden">
 <meta property="og:description" content="Rustig spel zonder woorden op een tablet, voor volwassenen en jongeren met NAH of een beperking, en hun begeleiders.">
 <meta property="og:url" content="https://luwte-dwc.pages.dev/">
 <meta property="og:image" content="https://luwte-dwc.pages.dev/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Luwte: een vijver in de avond met zachte kringen in het water.">
+<meta property="og:image:alt" content="Leelight: een vijver in de avond met zachte kringen in het water.">
 <meta property="og:locale" content="nl_NL">
 <meta property="og:locale:alternate" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<p id="boot-note" class="boot-note" role="alert">Luwte start niet. Vernieuw de pagina. Helpt dat niet: Chrome › Instellingen › Site-instellingen › Alle sites › deze site › Wissen en resetten.</p>
+<p id="boot-note" class="boot-note" role="alert">Leelight start niet. Vernieuw de pagina. Helpt dat niet: Chrome › Instellingen › Site-instellingen › Alle sites › deze site › Wissen en resetten.</p>
 <main id="play" data-scene="water">
   <div id="stage" role="img" aria-label="Water: een vijver in de avond, van boven gezien. Raak het water aan.">
     <canvas id="base" aria-hidden="true"></canvas>
@@ -46,7 +46,7 @@
   <div id="strip" aria-hidden="true" hidden></div>
   <div id="kiezen" hidden data-mode="eerst" tabindex="-1" role="region" aria-label="Kies een scène of activiteit" data-t-label="k.title">
     <div class="k-head">
-      <p class="wordmark" aria-hidden="true">luwte</p>
+      <p class="wordmark" aria-hidden="true">leelight</p>
       <h1 id="kiezen-title" tabindex="-1" data-t="k.title">Kies een scène of activiteit</h1>
     </div>
     <div class="k-tiles" role="group" aria-label="Kies een scène of activiteit" data-t-label="k.title">
@@ -74,7 +74,7 @@
 
 <section id="lock" class="sheet" hidden aria-labelledby="lock-title">
   <div class="lock-box">
-    <p class="wordmark" aria-hidden="true">luwte</p>
+    <p class="wordmark" aria-hidden="true">leelight</p>
     <h1 id="lock-title" data-t="lock.title">Pincode</h1>
     <p class="note" id="lock-note" role="status" data-t="lock.note">Voor het scherm van de begeleider.</p>
     <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -91,7 +91,7 @@
 <section id="carer" class="sheet" hidden aria-labelledby="carer-title">
   <header class="bar">
     <div class="who">
-      <p class="wordmark" aria-hidden="true">luwte</p>
+      <p class="wordmark" aria-hidden="true">leelight</p>
       <h1 id="carer-title" tabindex="-1" data-t="c.title">Begeleider</h1>
     </div>
     <div class="profiles" role="radiogroup" aria-labelledby="profiles-label">
@@ -124,6 +124,11 @@
   </div>
 
   <div class="grid">
+    <section class="card restart" aria-labelledby="h-restart">
+      <h2 id="h-restart" class="sr" data-t="c.over">Opnieuw beginnen</h2>
+      <button type="button" id="start-over" class="big over" aria-describedby="over-note"><svg class="redo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.2 13.4a7 7 0 1 0 1.9-6.3"/><path d="M5.6 3.6v4.6h4.6"/></svg><span data-t="c.over">Opnieuw beginnen</span></button>
+      <p class="note" id="over-note"><b id="over-sub" data-t="c.over.sub">zoals bij het openen</b><span data-t="c.over.note">Stopt wat nu speelt. De instellingen blijven zoals ze zijn.</span></p>
+    </section>
     <section class="card seq-run" id="seq-run" hidden aria-labelledby="h-run">
       <h2 id="h-run" data-t="r.running">Reeks loopt</h2>
       <p class="seq-status" id="seq-status" aria-live="polite"></p>
@@ -141,10 +146,15 @@
       </div>
       <div class="presets" role="group" aria-labelledby="h-quick">
         <button type="button" class="preset arm" data-preset="arm" aria-pressed="false"><b data-t="q.arm">Prikkelarm</b><small data-t="q.arm.sub">grijs, heel zacht, gedimd, niets beweegt vanzelf</small></button>
-        <button type="button" class="preset gewoon" data-preset="gewoon" aria-pressed="false"><b data-t="q.gewoon">Gewoon</b><small data-t="q.gewoon.sub">zoals Luwte begint</small></button>
+        <button type="button" class="preset gewoon" data-preset="gewoon" aria-pressed="false"><b data-t="q.gewoon">Gewoon</b><small data-t="q.gewoon.sub">zoals Leelight begint</small></button>
         <button type="button" class="preset rijk" data-preset="rijk" aria-pressed="false"><b data-t="q.rijk">Prikkelrijk</b><small data-t="q.rijk.sub">meer kleur, geluid en beweging; nooit flitsen</small></button>
       </div>
       <button type="button" class="pill" id="wiz-open" data-t="q.wizard">Instellen in 3 stappen</button>
+      <div class="preset-reset">
+        <button type="button" class="out" id="preset-reset" aria-describedby="preset-reset-note">Instellingen terug naar Gewoon</button>
+        <p class="note" id="preset-reset-note">Geluid, licht, kleur en beweging weer zoals bij Gewoon, ook in elke scène. Contrast, aanraken, bediening en reeks blijven.</p>
+        <p class="note done" id="preset-reset-done" role="status"></p>
+      </div>
     </section>
     <section class="scope" aria-labelledby="scope-label">
       <fieldset class="plain">
@@ -296,11 +306,11 @@
             <label class="act"><input type="radio" name="scene" value="geluiden" aria-describedby="geluiden-note"><span><img class="pic" src="img/geluiden.jpg" alt="" width="300" height="400"><i data-t="s.geluiden">Geluiden</i><small class="kind" data-t="s.activity">activiteit</small></span></label>
           </div>
           <p class="note act-note" id="klank-note" data-t="s.klank.note">Klank: klankstaven over het hele scherm, elke aanraking een zachte toon; alle tonen passen bij elkaar. Prikkelarm: een zachtere toon, minder licht, geen kringen. Prikkelrijk: tot zeven staven en een vollere toon.</p>
-          <p class="note act-note" id="strooien-note" data-t="s.strooien.note">Strooien: elke hand strooit zacht zand, met een zacht ruisend geluid; elke aanraking een volgende kleur. Het loopt nooit vol. Prikkelarm (grijs en stil): drie rustige tinten, en het zand ligt meteen op zijn plek. Prikkelrijk: zeven kleuren.</p>
+          <p class="note act-note" id="strooien-note" data-t="s.strooien.note">Strooien: elke hand strooit zacht zand, met een zacht ruisend geluid; elke aanraking een volgende kleur, en waar twee kleuren op elkaar vallen mengen ze zacht. Het loopt nooit vol. Prikkelarm (grijs en stil): drie rustige tinten, en het zand ligt meteen op zijn plek. Prikkelrijk: zeven kleuren.</p>
           <p class="note act-note" id="geluiden-note" data-t="s.geluiden.note">Geluiden: raak een dier aan en het laat zijn geluid horen (een echte opname, alle even zacht) en beweegt even mee. Geen vragen, niets fout. Prikkelarm (grijs en stil): vier rustige dieren, niets beweegt. Prikkelrijk: acht, ook varken en blaffende hond.</p>
         </fieldset>
         <fieldset class="plain" id="start-pick">
-          <legend class="lab" data-t="s.open">Bij het openen van Luwte</legend>
+          <legend class="lab" data-t="s.open">Bij het openen van Leelight</legend>
           <div class="seg" data-key="start"><label><input type="radio" name="start" value="scene"><span data-t="s.now">Meteen spelen</span></label><label><input type="radio" name="start" value="kiezen"><span data-t="s.first">Eerst kiezen</span></label></div>
         </fieldset>
         <fieldset class="plain">
@@ -326,14 +336,14 @@
       </section>
     </div>
   </div>
-  <p class="c-foot" id="c-foot"><a href="over.html" data-t="c.about" data-t-href="c.about.href">Over Luwte</a><span aria-hidden="true"> · </span><a href="privacy.html" data-t="c.privacy" data-t-href="c.privacy.href">Privacy</a></p>
+  <p class="c-foot" id="c-foot"><a href="over.html" data-t="c.about" data-t-href="c.about.href">Over Leelight</a><span aria-hidden="true"> · </span><a href="privacy.html" data-t="c.privacy" data-t-href="c.privacy.href">Privacy</a></p>
   <div class="wiz-nav" id="wiz-nav" hidden>
     <button type="button" class="out" id="wiz-skip" data-t="w.skip">Overslaan</button>
     <button type="button" class="out" id="wiz-back" data-t="w.back">Vorige</button>
     <button type="button" class="big verder" id="wiz-next"><span data-t="w.next">Volgende</span><svg class="chev" viewBox="0 0 12 20" aria-hidden="true" focusable="false"><path d="M2 2l8 8-8 8"/></svg></button>
   </div>
 </section>
-<noscript><p class="no-js">Luwte heeft JavaScript nodig. <a href="over.html">Wat is Luwte?</a> · <a href="privacy.html">Privacy</a></p></noscript>
+<noscript><p class="no-js">Leelight heeft JavaScript nodig. <a href="over.html">Wat is Leelight?</a> · <a href="privacy.html">Privacy</a></p></noscript>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
