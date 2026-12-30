@@ -6,12 +6,19 @@
 // One calm scale (C major pentatonic, low), so any order of notes sounds fine; a slow attack (never a click), a long soft
 // tail; at most CALM_VOICES at once and at least CALM_GAP between two, so many hands on one tablet stay a soft hum.
 //
+// Strooien (`pour`): one steady, soft hiss of sand while anything pours, a little fuller for more hands; it comes and
+// goes over a fifth of a second (never a burst). Geluiden (`call`): the animals' recorded calls (Bazibo's CC0
+// recordings, already normalised to -16 LUFS), each at a gain measured offline so every call is as loud as a Water
+// note (core/geluiden.js), with a soft rise, one voice per animal and at most CALL_VOICES at once.
+//
 // Klank (`klankNote`) has its own path: every finger is its own note (no gap between two, so two hands together both
 // sound), one voice per bar (a new strike of a bar fades its tail first) and at most KLANK_VOICES at once, each new
 // one softer the more ring on (core/klank.js), then the master path's soft clipper (no compressor: see below). The
 // idea follows Bazibo's Drums (web/games/drums/sound.js, MIT, same maker); see NOTICE.
 import { CALM_SCALE } from './core/scale.js';
 import { TONES, KLANK_VOICES, planVoice, klankPeak } from './core/klank.js';
+import { POURS } from './core/strooi.js';
+import { CALL_VOICES, CALL_LATE, CALLS, callPeak, planCall } from './core/geluiden.js';
 
 let ac = null;
 let master = null;
@@ -43,7 +50,7 @@ export function unlock() {
       clip.curve = softClipCurve();
       clip.oversample = '2x';
       master.connect(pre).connect(clip).connect(ac.destination);
-      noise = ac.createBuffer(1, Math.floor(ac.sampleRate), ac.sampleRate);
+      noise = ac.createBuffer(1, Math.floor(ac.sampleRate * 2), ac.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
@@ -56,7 +63,7 @@ export function unlock() {
 const on = () => ac && level > 0.001;
 
 // what Klank played (the tests read it; nothing is kept about the player beyond this page's life)
-const heard = { klank: 0, peak: 0, most: 0, choked: 0 };
+const heard = { klank: 0, peak: 0, most: 0, choked: 0, pour: 0, pourMax: 0, calls: 0, callMost: 0, callFaded: 0, callBusy: 0, callPeak: 0 };
 /** Klank's count of notes, its loudest single peak and the most voices that rang at once (tests). */
 export const stats = () => ({ ...heard });
 
@@ -246,4 +253,183 @@ export function breeze(vol = 1) {
   const t = ac.currentTime + 0.01;
   if (!room(t, 1.4)) return;
   hiss(t, 1.4, 0.06 * vol, 520, 260, 0.7, 0.35);
+}
+
+// ---------- Strooien: the hiss of pouring sand ----------
+
+/**
+ * The hiss's gain for one stream at 'gewoon' (band-passed noise): its loudest 400 ms about 8 dB under a Water note's,
+ * five streams about 4 dB under (measured offline, tools/call-loudness.mjs): a quiet bed under the hands, not an answer.
+ */
+export const POUR_PEAK = 0.055;
+/** After 20 s of pouring on, the hiss eases this much lower (about 5 dB): a bed that recedes, never a drone. */
+export const EASE = 0.56;
+/** The hiss's gain for `n` streams in tone `tone` (core/strooi.js POURS): one stream, and at most 1.5x for many. */
+export function pourGain(n, tone = 'gewoon') {
+  if (!(n > 0)) return 0;
+  const T = POURS[tone] || POURS.gewoon;
+  return POUR_PEAK * T.hiss * Math.min(1.5, 1 + 0.25 * Math.log2(n));
+}
+
+/** The hiss's path in `ctx` into `dest`, from the looping noise `buf`: { src, lp, g } (g starts silent). */
+export function pourPath(ctx, dest, buf) {
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 420;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 1700;
+  bp.Q.value = 0.6;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = POURS.gewoon.dark;
+  const g = ctx.createGain();
+  g.gain.value = 0;
+  src.connect(hp).connect(bp).connect(lp).connect(g).connect(dest);
+  src.start();
+  return { src, lp, g };
+}
+
+let pp = null;
+let pourNow = '';
+/** The pouring sand: `n` streams now (0: quiet), in tone `tone`. Called every frame; acts only on a change. */
+export function pour(n = 0, tone = 'gewoon', ease = false) {
+  const key = `${n > 0 ? n : 0}|${tone}|${ease}`;
+  if (key === pourNow || !ac || !noise) return;
+  if (!pp && !(n > 0)) return;
+  pourNow = key;
+  if (!pp) pp = pourPath(ac, master, noise);
+  const g = pourGain(n, tone) * (ease && n > 0 ? EASE : 1);
+  const t = ac.currentTime;
+  const T = POURS[tone] || POURS.gewoon;
+  pp.lp.frequency.setTargetAtTime(T.dark, t, 0.1);
+  pp.g.gain.cancelScheduledValues(t);
+  pp.g.gain.setValueAtTime(pp.g.gain.value, t);
+  // in over ~0.2 s, out over ~0.3 s; a long pour eases down over about six seconds
+  pp.g.gain.setTargetAtTime(g, t, ease && n > 0 ? 2 : g > pp.g.gain.value ? 0.07 : 0.1);
+  heard.pour = g;
+  heard.pourMax = Math.max(heard.pourMax, g);
+}
+
+// ---------- Geluiden: the animals' calls ----------
+
+const callBytes = new Map(); // name -> Promise<ArrayBuffer> (fetched from the app's own files, before any sound)
+const callBufs = new Map(); // name -> AudioBuffer
+const callBroken = new Set();
+const cvoices = []; // { name, out, until, faded }
+
+/** Fetch the calls' files ahead (no sound, no audio context needed): `base` the folder, `names` the animals. */
+let lastBase = 'snd/';
+export function preloadCalls(base, names) {
+  lastBase = base;
+  for (const n of names) {
+    if (callBytes.has(n) || !CALLS[n]) continue;
+    callBytes.set(
+      n,
+      fetch(`${base}${CALLS[n].file}`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .catch((e) => {
+          callBytes.delete(n); // (a failed fetch is tried again at the next layout or call, never given up for good)
+          throw e;
+        }),
+    );
+    callBytes.get(n).catch(() => {});
+  }
+}
+
+/** The decoded call (in the app's audio context), or a promise of it. */
+const callDecoding = new Map(); // name -> Promise<AudioBuffer> (one decode at a time per call)
+function decodeCall(name) {
+  if (callBufs.has(name)) return Promise.resolve(callBufs.get(name));
+  if (callDecoding.has(name)) return callDecoding.get(name);
+  const bytes = callBytes.get(name);
+  if (!bytes || !ac) return Promise.reject(new Error('not loaded'));
+  const p = bytes
+    .then((b) => new Promise((res, rej) => {
+      // (the callback form for older Safari; decodeAudioData detaches the bytes, so a copy)
+      const p = ac.decodeAudioData(b.slice(0), res, rej);
+      if (p && typeof p.then === 'function') p.then(res, rej);
+    }))
+    .then((buf) => {
+      callBufs.set(name, buf);
+      return buf;
+    })
+    .catch((e) => {
+      if (callBytes.has(name)) callBroken.add(name); // (bytes there but not decodable: this browser cannot play it)
+      throw e;
+    })
+    .finally(() => callDecoding.delete(name));
+  callDecoding.set(name, p);
+  return p;
+}
+
+/**
+ * One call in `ctx` into `dest`: the recording `buf` at gain `peak`, rising evenly over `attack` s (never a click, a
+ * bark's start softened), through a low-pass at `dark` Hz (Prikkelarm: rounder). Returns { out, src, end }.
+ */
+export function callVoice(ctx, dest, buf, { peak, attack = 0.03, dark = 0, t = ctx.currentTime }) {
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0, t);
+  out.gain.linearRampToValueAtTime(peak, t + attack);
+  let tail = src;
+  if (dark > 0) {
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = dark;
+    lp.Q.value = 0.5;
+    tail = tail.connect(lp);
+  }
+  tail.connect(out).connect(dest);
+  src.start(t);
+  return { out, src, end: t + buf.duration };
+}
+
+/**
+ * An animal calls: `name` (core/geluiden.js CALLS), `vol` 0..1, `tone` 'zacht', 'gewoon' or 'rijk'. One voice per
+ * animal: while its call still sounds a touch adds nothing (no stacking, no stutter); at most CALL_VOICES at once (a
+ * new one fades the oldest over a moment). Returns 'played', 'busy' (it is calling already) or '' (no sound).
+ */
+export function call(name, { vol = 1, tone = 'gewoon' } = {}) {
+  if (!on() || !CALLS[name] || callBroken.has(name)) return '';
+  const asked = performance.now();
+  const t0 = ac.currentTime;
+  for (let k = cvoices.length - 1; k >= 0; k--) if (cvoices[k].until <= t0) cvoices.splice(k, 1);
+  if (cvoices.some((v) => v.name === name && !v.faded)) {
+    heard.callBusy++;
+    return 'busy';
+  }
+  const start = (buf) => {
+    if (performance.now() - asked > CALL_LATE * 1000 || !on()) return; // too late to belong to the touch
+    const t = ac.currentTime + 0.005;
+    if (cvoices.some((v) => v.name === name && !v.faded && v.until > t)) return;
+    const plan = planCall(cvoices.map((v) => ({ name: v.name, until: v.until, faded: v.faded })), name, t, CALL_VOICES);
+    for (const k of plan.fade) {
+      const v = cvoices[k];
+      v.faded = true;
+      v.out.gain.cancelScheduledValues(t);
+      v.out.gain.setValueAtTime(v.out.gain.value, t);
+      v.out.gain.setTargetAtTime(0.0001, t, 0.05);
+      heard.callFaded++;
+    }
+    const peak = callPeak(name, plan.ringing, vol, tone);
+    const { out, end } = callVoice(ac, master, buf, { peak, attack: tone === 'zacht' ? 0.09 : 0.03, dark: tone === 'zacht' ? 2600 : 0, t });
+    cvoices.push({ name, out, until: end, faded: false });
+    heard.calls++;
+    heard.callPeak = Math.max(heard.callPeak, peak);
+    heard.callMost = Math.max(heard.callMost, cvoices.filter((v) => v.until > t && !v.faded).length);
+  };
+  const buf = callBufs.get(name);
+  if (buf) start(buf);
+  else {
+    if (!callBytes.has(name)) preloadCalls(lastBase, [name]);
+    decodeCall(name).then(start, () => {});
+  }
+  // the others decoded now too, so the next first touch on another animal sounds at once
+  for (const n of callBytes.keys()) if (!callBufs.has(n) && n !== name) decodeCall(n).catch(() => {});
+  return 'played';
 }

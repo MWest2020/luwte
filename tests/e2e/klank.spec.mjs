@@ -316,7 +316,7 @@ for (const [name, w, h, n] of [['phone', 390, 844, 5], ['tablet portrait', 820, 
   });
 }
 
-test('axe: the chooser with five tiles has no violations', async ({ page }) => {
+test('axe: the chooser with seven tiles has no violations', async ({ page }) => {
   await open(page, { start: 'kiezen' });
   const r = await new AxeBuilder({ page }).include('#kiezen').analyze();
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
@@ -346,7 +346,7 @@ test('klank: with Aanraken at its calmest (slide 120 px), a 2 x 50 px tremor on 
   expect((await K(page)).strikes).toBeLessThanOrEqual(2);
 });
 
-test('the chooser upright on a tablet: five pictures, each still 3 x 4 (never cut to a strip)', async ({ page }) => {
+test('the chooser upright on a tablet: seven pictures, each still 3 x 4 (never cut to a strip)', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   for (const start of ['kiezen']) {
     await open(page, { start });

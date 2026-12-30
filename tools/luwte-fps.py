@@ -11,9 +11,13 @@ and the script's time in each frame), always with hands moving:
   wind   sweep (two hands sweeping through the grass), scan (switch presses sending gusts)
   klank  slide (two hands sliding over the tone bars: a note, a bar's light and rings at every bar they come to), scan
          (switch presses playing the ringed bar)
+  strooien  pour (two hands pouring sand and moving: two streams falling, heaping, sliding, the layer drawn again round
+         them), scan (switch presses pouring a short stream from the ringed spout)
+  geluiden tap (two hands touching animal after animal: a call, a light and a lift each), scan (switch presses calling
+         the ringed animal)
   every scene: fingers (v2: five fingers drawn together, each answering on its own: five grooves, rings, clusters, gusts)
   water, licht, wind, klank: idle (v3: what moves by itself with nobody touching: fish and reeds, breathing lights, the breeze,
-                       leaves and the dragonfly)
+                       leaves and the dragonfly; Klank, Strooien and Geluiden: nothing, they sleep once still)
 
     uv run --with playwright python tools/luwte-fps.py [--rate 4] [--seconds 3] [--calibrate]
 
@@ -118,6 +122,8 @@ def run(rate, seconds):
                 "licht": ("hold", lambda: moving(page, cdp, w, h, [(0.3, 0.7), (0.7, 0.6)], seconds, sway(60))),
                 "wind": ("sweep", lambda: moving(page, cdp, w, h, [(0.2, 0.7), (0.6, 0.75)], seconds, lambda k, i: (w * 0.25 * math.sin(k / 8 + i), 20 * math.sin(k / 5)))),
                 "klank": ("slide", lambda: moving(page, cdp, w, h, [(0.3, 0.4), (0.7, 0.6)], seconds, lambda k, i: ((w * 0.25 * math.sin(k / 6 + i), 20 * math.sin(k / 5)) if w >= h else (20 * math.sin(k / 5), h * 0.25 * math.sin(k / 6 + i))))),
+                "strooien": ("pour", lambda: moving(page, cdp, w, h, [(0.3, 0.2), (0.7, 0.3)], seconds, lambda k, i: (w * 0.15 * math.sin(k / 30 + i), 10 * math.sin(k / 9)))),
+                "geluiden": ("tap", lambda: moving(page, cdp, w, h, [(0.25, 0.3), (0.6, 0.75)], seconds, lambda k, i: ((w * 0.35 * math.sin(k / 12 + i), h * 0.1 * math.sin(k / 9)) if w >= h else (w * 0.2 * math.sin(k / 12 + i), h * 0.35 * math.sin(k / 9 + i))))),
             }
             for scene, (moment, run_it) in plan.items():
                 if ONLY and scene != ONLY:
@@ -128,7 +134,7 @@ def run(rate, seconds):
                 five = [(0.2 + 0.09 * i, 0.55 + 0.04 * (i % 2)) for i in range(5)]
                 out.append((scene, "fingers", moving(page, cdp, w, h, five, seconds, lambda k, i: (min(w, h) * 0.25 * math.sin(k / 10), min(w, h) * 0.08 * math.sin(k / 7)))))
                 out.append((scene, "scan", switching(page, seconds)))
-                if scene != "zand":
+                if scene not in ("zand", "strooien"):
                     # v3: what moves by itself, nobody touching (Zand sleeps then: no frames to count)
                     start(page, url, scene)
                     page.evaluate(f"{HOOK}.resetStats()")
@@ -153,7 +159,7 @@ if __name__ == "__main__":
     a.add_argument("--rate", type=float, default=4)
     a.add_argument("--seconds", type=float, default=3)
     a.add_argument("--calibrate", action="store_true")
-    a.add_argument("--only", choices=["water", "zand", "licht", "wind", "klank"])
+    a.add_argument("--only", choices=["water", "zand", "licht", "wind", "klank", "strooien", "geluiden"])
     a.add_argument("--palette", choices=["grijs", "gedempt", "kleur", "rijk"], help="v4: the scene's colours (a filter over the stage)")
     a.add_argument("--strip", action="store_true", help="v4: play the scene as a sequence's first step, its strip shown")
     args = a.parse_args()

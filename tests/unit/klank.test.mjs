@@ -255,7 +255,7 @@ test('klank: Klank is an activity in the settings, in a sequence and as a profil
 test('klank: the carer screen marks exactly the activities as "activiteit" and says what Klank does', async () => {
   const { readFileSync } = await import('node:fs');
   const html = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
-  const marked = [...html.matchAll(/value="(\w+)"><span><img class="pic"[^>]*><i[^>]*>[^<]*<\/i><small class="kind"/g)].map((m) => m[1]);
+  const marked = [...html.matchAll(/value="(\w+)"[^>]*><span><img class="pic"[^>]*><i[^>]*>[^<]*<\/i><small class="kind"/g)].map((m) => m[1]);
   assert.deepEqual(marked, [...S.ACTIVITIES]);
   assert.match(html, /id="klank-note"/);
 });

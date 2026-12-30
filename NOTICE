@@ -23,4 +23,18 @@ finger sliding on plays each key it comes to; web/games/drums/sound.js: one voic
 tail, a limiter before the clipper), at commit 8d61217f; its code, its sounds (synthesised, no recordings) and its
 pictures are Luwte's own.
 
+Strooien (web/js/core/strooi.js, web/js/scenes/strooien.js, and `pour` in web/js/audio.js), Luwte's second Bazibo
+activity, takes the ideas of Bazibo's Rusttafel "Strooien" (web/games/rusttafel/sand.js: a grid of cells, each empty
+or a grain; from the bottom row up a grain falls into the empty cell under it, else slides down to one side; a finger
+pours grains round it; the sand runs out slowly at the bottom; web/games/rusttafel/sand-draw.js: each pixel taking the
+cells round it, so a heap's side is a slope), at commit 8d61217f; its code, its sound (synthesised) and its look are
+Luwte's own.
+
+Geluiden (web/js/core/geluiden.js, web/js/scenes/geluiden.js, and `call` in web/js/audio.js), Luwte's third Bazibo
+activity, takes the idea of Bazibo's Boerderijgeluiden without its quiz (web/games/geluiden/: a tap on an animal plays
+its real call, decoded once, one voice at a time), at commit 8d61217f. Its eight recordings (web/snd/) are Bazibo's,
+copied unchanged: each a Freesound sound under CC0 1.0, every source, author and change listed in
+docs/reference/sound-credits.md. Its pictures of the animals (web/img/dieren/) are Luwte's own, made for it (see
+docs/reference/art-credits.md); its code is Luwte's own.
+
 Each of those files names its source in its header. Everything the player sees is drawn anew for Luwte.
